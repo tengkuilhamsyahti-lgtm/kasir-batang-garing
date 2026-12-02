@@ -167,7 +167,9 @@ Nomor struk berisi kode perangkat, mis. `261021-A-007` (tanggal-kode-urutan). Se
 
 ## Catatan
 
-- Data menu dan transaksi tersimpan di perangkat kasir (browser). Spreadsheet adalah cadangan dan rekapnya.
+- Data menu dan transaksi tersimpan di perangkat kasir, di IndexedDB (kapasitas besar). Versi lama memakai localStorage yang hanya muat ±5 MB; data lama dipindahkan otomatis saat versi baru pertama dibuka. Ukuran data terlihat di Atur → Data. Kalau penyimpanan gagal, muncul pita merah di atas layar.
+- Nomor struk tidak pernah dipakai ulang di hari yang sama, walau transaksi dihapus. Struk yang dicetak ulang dari laporan diberi tanda **SALINAN**.
+- Spreadsheet adalah cadangan dan rekapnya; antrean panjang dikirim bertahap 200 catatan sekali kirim.
 - Menu dimulai kosong. Isi lewat tab **Menu → + Tambah menu**; tombol **Simpan & tambah lagi** mempercepat input banyak menu.
 - Cadangkan menu lewat Atur → Salin data menu setelah selesai mengisi.
 - Bluetooth di iPhone/iPad belum didukung Safari; pakai tablet Android atau PC untuk printer Bluetooth.
