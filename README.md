@@ -46,6 +46,11 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **Cetak tagihan:** mencetak tagihan sementara untuk diantar ke meja. **Batalkan** hanya bisa dilakukan pemilik.
 - Saat tutup shift, aplikasi mengingatkan kalau masih ada pesanan belum dibayar dan menyebutkannya di laporan WhatsApp.
 
+## Indikator internet
+
+- Di bagian atas layar Kasir selalu ada tanda **Online** (hijau) atau **Offline** (merah). Aplikasi mengecek internet sungguhan tiap 30 detik, jadi WiFi yang tersambung tapi tanpa internet tetap terbaca Offline.
+- Kalau ada transaksi yang belum terkirim ke spreadsheet, jumlahnya ikut tampil (mis. *Online · 3 belum terkirim*). Ketuk tandanya untuk mengirim sekarang. Saat offline kasir tetap jalan; data dikirim otomatis begitu online lagi.
+
 ## Member Gold & Platinum
 
 - **Daftar member** (pemilik): tab **Member → + Tambah member**. Isi nama, no WhatsApp, dan level (Gold atau Platinum). Setiap member mendapat kode kartu acak, mis. `BG-7K3P-9QXM`, yang juga tercetak sebagai QR.

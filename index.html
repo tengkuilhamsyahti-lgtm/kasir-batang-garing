@@ -137,8 +137,10 @@ button{cursor:pointer}
 .topbar h1{font-size:22px;margin:0;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
 .topbar .sub{color:var(--muted);font-size:13px}
 .clock{font-family:var(--f-mono);font-weight:700;font-size:22px;letter-spacing:-.02em;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 12px;line-height:1.1}
-.netpill{font-size:12px;font-weight:700;border-radius:999px;padding:7px 12px;background:var(--chili-soft);color:var(--chili)}
-.netpill.sending{background:var(--brand-soft);color:var(--brand)}
+.netpill{font-size:12px;font-weight:700;border-radius:999px;padding:7px 12px;background:var(--chili-soft);color:var(--chili);display:inline-flex;align-items:center;gap:7px;border:0;white-space:nowrap}
+.netpill.on{background:var(--brand-soft);color:var(--brand)}
+.netpill::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
+.netpill.on::before{box-shadow:0 0 0 3px rgba(21,122,70,.18)}
 .clock small{font-size:12px;color:var(--muted);font-weight:600;margin-left:4px}
 .search{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 12px}
 .search input{border:0;background:none;outline:0;padding:11px 0;width:100%}
@@ -398,7 +400,7 @@ td.r,th.r{text-align:right}
         <div class="topbar">
           <div><h1 id="storeName">Batang Garing Coffee</h1><div class="sub" id="today"></div></div>
           <div class="clock num" id="clock" aria-label="Jam sekarang"></div>
-          <span class="netpill" id="netPill" role="status" hidden></span>
+          <button class="netpill" id="netPill" role="status" title="Status internet"></button>
           <button class="btn ghost sm" id="ordersBtn" title="Pesanan belum dibayar">Belum bayar<span class="badge" id="ordersCount" hidden>0</span></button>
           <button class="btn ghost sm" id="quickPrinter" title="Printer struk"><span class="status-dot" id="qpDot"></span><span id="qpText">Sambung printer</span></button>
           <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Cari menu…" autocomplete="off"></label>
@@ -1045,13 +1047,25 @@ async function syncOnce(manual){
   updateNet();
 }
 // Tanda offline: kasir tetap jalan, data disimpan di tablet dan dikirim saat online lagi.
+// Indikator internet selalu tampil: hijau Online / merah Offline (+ jumlah transaksi yang belum terkirim ke spreadsheet).
+// navigator.onLine bisa "online" walau WiFi tanpa internet, jadi dicek juga dengan memanggil server kecil tiap 30 detik.
+let netOk=navigator.onLine,netT=null;
+const isOnline=()=>navigator.onLine&&netOk;
+async function pingNet(){if(!navigator.onLine){setNet(false);return}
+  const c=new AbortController(),to=setTimeout(()=>c.abort(),6000);
+  try{await fetch("https://www.gstatic.com/generate_204?t="+Date.now(),{mode:"no-cors",cache:"no-store",signal:c.signal});setNet(true)}catch(e){setNet(false)}finally{clearTimeout(to)}}
+function setNet(v){const was=isOnline();netOk=v;const now=isOnline();updateNet();
+  if(was!==now){toast(now?"Internet tersambung lagi":"Internet terputus. Kasir tetap bisa dipakai, data disimpan di tablet.");if(now)syncPending(false)}}
 function updateNet(){
-  const off=!navigator.onLine,n=trx.filter(t=>!t.synced&&!t.sample).length,p=$("#netPill");
-  p.hidden=!off&&!(cfg.sheet&&n);p.classList.toggle("sending",!off);
-  p.textContent=off?"Offline · kasir tetap jalan"+(cfg.sheet&&n?`, ${n} transaksi menunggu dikirim`:""):`${n} transaksi menunggu dikirim`;
+  const on=isOnline(),n=cfg.sheet?trx.filter(t=>!t.synced&&!t.sample).length:0,p=$("#netPill");if(!p)return;
+  p.hidden=false;p.classList.toggle("on",on);
+  p.textContent=(on?"Online":"Offline")+(n?` · ${n} belum terkirim`:"");
+  p.title=on?(n?"Internet tersambung. Ketuk untuk mengirim transaksi ke spreadsheet sekarang.":"Internet tersambung"):"Tidak ada internet. Kasir tetap bisa dipakai; data disimpan di tablet dan dikirim otomatis saat online lagi.";
 }
-addEventListener("offline",()=>{updateNet();toast("Internet terputus. Kasir tetap bisa dipakai, data disimpan di tablet.")});
-addEventListener("online",()=>{updateNet();toast("Internet tersambung lagi")});
+$("#netPill").onclick=()=>{if(isOnline()){if(cfg.sheet)syncPending(true);else toast("Internet tersambung")}else toast("Offline: kasir tetap jalan, data disimpan di tablet dan dikirim otomatis saat internet kembali.")};
+addEventListener("offline",()=>setNet(false));
+addEventListener("online",()=>pingNet());
+setInterval(pingNet,30000);setTimeout(pingNet,1500);
 $("#syncNow").onclick=()=>syncPending(true);
 setInterval(()=>syncPending(false),60000);
 addEventListener("online",()=>syncPending(false));
@@ -2169,7 +2183,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-11-43";
+const BUILD="2026-12-11-44";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
