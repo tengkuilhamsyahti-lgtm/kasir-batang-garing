@@ -36,7 +36,8 @@ import java.util.Map;
 // jadi tidak butuh Chrome. File kasir dibawa di dalam APK, jadi jalan tanpa internet sejak awal. Printer Bluetooth, simpan file, salin teks, dan cetak
 // lewat jembatan native (NativeBridge) karena WebView tidak punya Web Bluetooth.
 public class MainActivity extends Activity {
-    static final int REQ_FILE = 11, REQ_PERM = 12;
+    static final int REQ_FILE = 11, REQ_PERM = 12, REQ_CAM = 13;
+    android.webkit.PermissionRequest camReq;
 
     WebView web;
     NativeBridge bridge;
@@ -53,12 +54,13 @@ public class MainActivity extends Activity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#F3F6E9"));
+        web.setBackgroundColor(Color.parseColor("#F8F3F1"));
         setContentView(web);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false); // video kamera saat scan kartu member
         s.setDatabaseEnabled(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(true);
@@ -169,6 +171,16 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == REQ_CAM) {
+            // kamera untuk scan kartu member
+            android.webkit.PermissionRequest pr = camReq;
+            camReq = null;
+            if (pr == null) return;
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED)
+                pr.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            else pr.deny();
+            return;
+        }
         if (req != REQ_PERM) return;
         boolean connectOk = true;
         for (int i = 0; i < perms.length; i++) {
@@ -247,6 +259,22 @@ public class MainActivity extends Activity {
             ((WebView.WebViewTransport) msg.obj).setWebView(tmp);
             msg.sendToTarget();
             return true;
+        }
+
+        // getUserMedia: hanya kamera (scan QR kartu member), hanya untuk halaman kasir sendiri
+        @Override
+        public void onPermissionRequest(android.webkit.PermissionRequest r) {
+            runOnUiThread(() -> {
+                boolean video = false;
+                for (String x : r.getResources())
+                    if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) video = true;
+                if (!video || !isOwnPage(r.getOrigin().buildUpon().path(Uri.parse(siteUrl).getPath()).build())) { r.deny(); return; }
+                String[] cam = {android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE};
+                if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) { r.grant(cam); return; }
+                if (camReq != null) camReq.deny();
+                camReq = r;
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
+            });
         }
 
         // <input type="file"> (muat file menu / pulihkan cadangan)
