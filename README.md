@@ -66,6 +66,13 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **Kartu hilang:** buka *Ubah* → *Ganti kartu (kode baru)*; kode lama langsung tidak berlaku. Matikan *Member aktif* untuk menghentikan keanggotaan tanpa menghapus riwayat belanjanya.
 - File sumber: `src/app.html`, `src/kartu-src.js` (gambar kartu), `src/kartu-page.html` (halaman kartu digital), `src/qrcode.min.js` (pustaka QR, MIT). Susun ulang `index.html` dan `kartu.html` dengan `sh src/build.sh`.
 
+**Tambahan (Desember 2026):**
+- Bayar campuran: kalau saldo kurang, saldo dipakai habis lalu sisanya Tunai/QRIS/Transfer (struk dan setoran shift memisahkan keduanya).
+- Bayar pakai saldo wajib verifikasi 4 angka terakhir no WhatsApp member (bisa diubah pemilik di aturan member).
+- Promo ulang tahun: isi tanggal lahir member; di bulan ulang tahunnya diskon ekstra (default 10%) otomatis sekali dalam tahun itu.
+- Ketentuan saldo: tanpa batas waktu, hanya untuk belanja, tidak dapat diuangkan (tercetak di kartu, kartu digital, dan struk deposit).
+- Struk "Info saldo deposit" dan tombol "Pindai kartu" di halaman Member.
+
 ## Konsumsi owner & pegawai
 
 - **Mencatat:** masukkan menu ke pesanan seperti biasa, lalu ketuk **Konsumsi staf** (di atas daftar pesanan). Pilih untuk siapa (nama pemilik/kasir yang terdaftar, atau *Lainnya* untuk nama lain), isi keterangan bila perlu, lalu **Catat konsumsi**.

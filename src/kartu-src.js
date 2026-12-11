@@ -43,7 +43,7 @@
         c.font="500 23px "+FONT;c.fillStyle="#333";y+=104;
         lines(c,"Tunjukkan kartu ini (fisik atau di HP) ke kasir sebelum membayar.",W-72-300-48).forEach(function(s){c.fillText(s,72,y);y+=32});
         y+=6;c.fillStyle="#666";c.font="500 20px "+FONT;
-        lines(c,"RAHASIAKAN nomor & QR kartu ini, jangan difoto atau dibagikan: saldo dan diskon bisa dipakai orang lain. Kartu tidak dapat dipindahtangankan.",W-72-300-48).forEach(function(s){c.fillText(s,72,y);y+=28});
+        lines(c,"RAHASIAKAN nomor & QR kartu ini, jangan difoto atau dibagikan. Kartu tidak dapat dipindahtangankan. Saldo deposit berlaku tanpa batas waktu, hanya untuk belanja, tidak dapat diuangkan.",W-72-300-48).forEach(function(s){c.fillText(s,72,y);y+=28});
         c.fillStyle="#555";c.font="600 21px "+FONT;var foot=store+(o.addr?" · "+o.addr:"");c.fillText(fit(c,foot,W-144),72,H-62);
         return canvas}
       bg(c,t);
