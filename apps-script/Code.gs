@@ -110,6 +110,14 @@ function doPost(e) {
       });
       if (rowsD2.length) sd.getRange(sd.getLastRow() + 1, 1, rowsD2.length, rowsD2[0].length).setValues(aman_(rowsD2));
     }
+    if (data.members && data.members.length) {
+      // daftar member + sisa saldo terbaru (ditulis ulang setiap sinkron)
+      const sm = sheet_('Member', ['Kode kartu', 'Nama', 'No WhatsApp', 'Level', 'Member sejak', 'Status', 'Sisa saldo', 'Diperbarui']);
+      if (sm.getLastRow() > 1) sm.getRange(2, 1, sm.getLastRow() - 1, 8).clearContent();
+      const now = new Date();
+      const rows = data.members.map(m => [m.code, m.name, m.phone ? "'" + m.phone : '', m.tier, m.since ? new Date(m.since) : '', m.active ? 'Aktif' : 'Nonaktif', m.saldo || 0, now]);
+      sm.getRange(2, 1, rows.length, 8).setValues(aman_(rows));
+    }
     if (data.stock && data.stock.length) {
       const ss = sheet_('Sisa Stok', ['Bahan', 'Sisa', 'Satuan', 'Batas menipis', 'Harga per satuan', 'Nilai stok', 'Status', 'Diperbarui', 'Bagian']);
       if (ss.getLastRow() > 1) ss.getRange(2, 1, ss.getLastRow() - 1, 9).clearContent();

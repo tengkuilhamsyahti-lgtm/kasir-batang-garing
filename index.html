@@ -1045,7 +1045,7 @@ async function syncOnce(manual){
       const pendE=head(exps.filter(x=>!x.synced&&shifts.some(s=>s.id===x.shift&&s.end))),pendM=head(moves.filter(x=>!x.synced));
       const pendK=head(kons.filter(x=>!x.synced)),pendR=head(refunds.filter(x=>!x.synced)),pendD=head(deps.filter(x=>!x.synced));
       if(!pend.length&&!pendS.length&&!pendE.length&&!pendM.length&&!pendK.length&&!pendR.length&&!pendD.length){if(manual&&!round)toast("Semua transaksi sudah terkirim");break}
-      const res=await sheetPost(cfg.sheet,{key:cfg.key,store:cfg.name,transactions:pend,shifts:pendS,expenses:pendE,moves:pendM,konsumsi:pendK,refunds:pendR,deposits:pendD,stock:bahan.map(b=>({id:b.id,name:b.name,unit:b.unit,stock:b.stock,min:b.min,cost:b.cost,div:bDiv(b)}))});
+      const res=await sheetPost(cfg.sheet,{key:cfg.key,store:cfg.name,transactions:pend,shifts:pendS,expenses:pendE,moves:pendM,konsumsi:pendK,refunds:pendR,deposits:pendD,members:members.map(m=>({code:m.code,name:m.name,phone:m.phone||"",tier:m.tier,since:m.since||"",active:m.active!==false,saldo:saldoOf(m.id)})),stock:bahan.map(b=>({id:b.id,name:b.name,unit:b.unit,stock:b.stock,min:b.min,cost:b.cost,div:bDiv(b)}))});
       if(!/^ok\b/.test(res))throw new Error(sheetMsg(res));
       shUi("");pend.forEach(t=>t.synced=true);saveTrx();pendS.forEach(x=>x.synced=true);saveShifts();pendE.forEach(x=>x.synced=true);saveExps();pendM.forEach(x=>x.synced=true);saveMoves();pendK.forEach(x=>x.synced=true);saveKons();pendR.forEach(x=>x.synced=true);saveRefunds();pendD.forEach(x=>x.synced=true);saveDeps();
       sent+=pend.length;
@@ -1977,6 +1977,7 @@ function memberForm(id){
     const dep=id?0:numOf($("#mfDep").value);let tier=$("#mfTier")?($("#mfTier").value==="Platinum"?"Platinum":"Gold"):m.tier;
     if(byDep){tier=tierFor(dep);if(!tier)return err(`Deposit awal minimal ${rp(cfg.depGold)} (Gold) atau ${rp(cfg.depPlat)} (Platinum)`)}
     if(!id&&dep&&!openShift())return err("Buka shift dulu untuk menerima deposit");
+    if(id&&!$("#mfAct").checked&&m.active!==false&&saldoOf(m.id)>0)return err(`Saldo masih ${rp(saldoOf(m.id))}. Kalau kartu hilang, pakai "Ganti kartu" (saldo tetap aman). Kalau berhenti jadi member, tarik saldonya dulu lewat Deposit.`);
     Object.assign(m,{name,phone,tier,note:$("#mfNote").value.trim(),updated:new Date().toISOString()});
     if(id)m.active=$("#mfAct").checked;else{Object.assign(m,{id:uid(),code:memberCode(),since:new Date().toISOString(),by:me?.name||""});members.push(m)}
     saveMembers();let d=null;if(dep)d=addDep(m,"Isi",dep,{method:pm()});
@@ -2261,7 +2262,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-11-51";
+const BUILD="2026-12-11-52";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
