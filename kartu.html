@@ -86,7 +86,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         c.font="500 23px "+FONT;c.fillStyle="#333";y+=104;
         lines(c,"Tunjukkan kartu ini (fisik atau di HP) ke kasir sebelum membayar.",W-72-300-48).forEach(function(s){c.fillText(s,72,y);y+=32});
         y+=6;c.fillStyle="#666";c.font="500 20px "+FONT;
-        lines(c,"RAHASIAKAN nomor & QR kartu ini, jangan difoto atau dibagikan: saldo dan diskon bisa dipakai orang lain. Kartu tidak dapat dipindahtangankan.",W-72-300-48).forEach(function(s){c.fillText(s,72,y);y+=28});
+        lines(c,"RAHASIAKAN nomor & QR kartu ini, jangan difoto atau dibagikan. Kartu tidak dapat dipindahtangankan. Saldo deposit berlaku tanpa batas waktu, hanya untuk belanja, tidak dapat diuangkan.",W-72-300-48).forEach(function(s){c.fillText(s,72,y);y+=28});
         c.fillStyle="#555";c.font="600 21px "+FONT;var foot=store+(o.addr?" · "+o.addr:"");c.fillText(fit(c,foot,W-144),72,H-62);
         return canvas}
       bg(c,t);
@@ -124,6 +124,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         <a class="btn ghost" id="save" download="kartu-member.png">Simpan gambar kartu</a>
       </div>
       <div class="box secret"><b>🔒 Rahasiakan kartu Anda</b><br>Nomor kartu dan QR ini sama seperti kunci saldo deposit dan diskon member Anda. Jangan bagikan tautan, tangkapan layar, atau foto kartu ini kepada siapa pun. Tunjukkan QR hanya kepada kasir Batang Garing saat membayar. Kalau kartu hilang atau tautannya tersebar, segera hubungi kasir untuk mengganti nomor kartu.</div>
+      <div class="box"><b>Ketentuan saldo deposit:</b> saldo berlaku tanpa batas waktu, hanya bisa dipakai untuk belanja di Batang Garing, dan tidak dapat diuangkan.</div>
       <div class="box"><b>Cara pakai:</b> sebelum membayar, buka halaman ini lalu ketuk <b>Tampilkan QR untuk kasir</b>. Kasir akan memindai QR atau mengetik kode di bawah kartu.
         <div style="margin-top:10px"><b>Supaya mudah dibuka lagi:</b><ol><li>Android (Chrome): ketuk menu ⋮ → <b>Tambahkan ke layar utama</b>.</li><li>iPhone (Safari): ketuk tombol Bagikan → <b>Tambah ke Layar Utama</b>.</li></ol></div></div>
     </div>
