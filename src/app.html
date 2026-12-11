@@ -365,7 +365,7 @@ td.r,th.r{text-align:right}
     <div class="page"><div class="page-in">
       <div class="row" style="justify-content:space-between;align-items:end">
         <div><h1>Member</h1><p class="lead">Pelanggan member mendapat diskon otomatis saat kartunya di-scan di layar Kasir. Member bisa menyimpan deposit (saldo) dan membayar dari saldo itu. Setiap member punya kartu fisik (dicetak) dan kartu digital (tautan WhatsApp).</p></div>
-        <div class="row" style="gap:8px;flex-wrap:nowrap;white-space:nowrap"><button class="btn ghost" id="scanMember"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg> Pindai kartu</button><button class="btn primary" id="addMember">+ Tambah member</button></div>
+        <div class="row" style="gap:8px;white-space:nowrap;justify-content:flex-end"><button class="btn ghost" id="scanMember"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg> Pindai kartu</button><button class="btn ghost" id="typeMember">Masukkan nomor kartu</button><button class="btn primary" id="addMember">+ Tambah member</button></div>
       </div>
       <div class="kpis">
         <div class="kpi"><div class="l">Member Gold</div><div class="v num" id="kMemGold">0</div></div>
@@ -2086,21 +2086,22 @@ function memberShow(m){
   $("#msSaldo").onclick=()=>saldoModal(m.id,()=>memberShow(m));
   $("#msCard").onclick=()=>cardModal(m.id);
   if($("#msEdit"))$("#msEdit").onclick=()=>memberForm(m.id);
-  $("#msAgain").onclick=memberLookup;
+  $("#msAgain").onclick=()=>memberLookup(false);
 }
-function memberLookup(){
-  modal(`<h3>Pindai kartu member</h3>
-    <div class="field"><label for="mlQ">Arahkan alat scan ke QR kartu, atau ketik kodenya</label><input id="mlQ" placeholder="mis. BG-7K3P-9QXM" autocomplete="off" enterkeyhint="search"></div>
+function memberLookup(typing){
+  modal(`<h3>${typing?"Masukkan nomor kartu":"Pindai kartu member"}</h3>
+    <div class="field"><label for="mlQ">${typing?"Nomor kartu (tertulis di bawah QR, mis. BG-7K3P-9QXM)":"Arahkan alat scan ke QR kartu, atau ketik nomor kartunya"}</label><input id="mlQ" placeholder="BG-XXXX-XXXX" autocomplete="off" autocapitalize="characters" enterkeyhint="search" style="text-transform:uppercase;font-family:var(--mono,monospace);letter-spacing:.05em"></div>
     <div class="scanbox" id="mlCam" hidden><video id="mlVid" playsinline muted></video></div>
     <p class="hint" id="mlErr" style="margin:0"></p>
-    <div class="row">${CAN_CAM?`<button class="btn primary" id="mlScan">Scan pakai kamera</button>`:""}<button class="btn ghost" data-close>Tutup</button></div>`);
+    <div class="row"><button class="btn primary" id="mlGo">Cari</button>${CAN_CAM?`<button class="btn ghost" id="mlScan">Scan pakai kamera</button>`:""}<button class="btn ghost" data-close>Tutup</button></div>`);
   const go=()=>{const v=$("#mlQ").value.trim();if(!v)return;const m=findCode(v)||(()=>{const r=members.filter(x=>memberMatch(x,v));return r.length===1?r[0]:null})();
     if(m)memberShow(m);else{$("#mlErr").textContent="Kartu tidak ditemukan. Periksa kodenya lagi.";$("#mlQ").select()}};
   $("#mlQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}};
   if($("#mlScan"))$("#mlScan").onclick=()=>camScan("#mlScan","#mlCam","#mlVid",memberShow);
-  if(CAN_CAM)$("#mlScan").click();else setTimeout(()=>$("#mlQ")?.focus(),50);
+  $("#mlGo").onclick=go;
+  if(CAN_CAM&&!typing)$("#mlScan").click();else setTimeout(()=>$("#mlQ")?.focus(),50);
 }
-$("#scanMember").onclick=memberLookup;
+$("#scanMember").onclick=()=>memberLookup(false);$("#typeMember").onclick=()=>memberLookup(true);
 // alat scan USB/Bluetooth bekerja seperti keyboard: kode diketik cepat lalu Enter. Tangkap di layar kasir tanpa membuka kotak apa pun.
 let scanBuf="",scanT=0;
 document.addEventListener("keydown",e=>{
@@ -2205,7 +2206,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-12-56";
+const BUILD="2026-12-12-57";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
