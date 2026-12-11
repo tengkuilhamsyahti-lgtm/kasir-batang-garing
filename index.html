@@ -844,7 +844,7 @@ $("#payBtn").onclick=()=>{
     const tr={cashier:me.name,cashierId:me.id,shift:sh.id,no:nextNo(true),time:new Date().toISOString(),items:cart.map(l=>({...l,div:divOf(l)})),gross:t.gross,disc:t.disc,sub:t.sub,tax:t.tax,total:t.total,method,paid:method==="Tunai"?paid:t.total,change:method==="Tunai"?paid-t.total:0,synced:false};
     tr.table=cur.table;if(cur.name)tr.customer=cur.name;
     if(t.m)tr.member={id:t.m.id,code:t.m.code,name:t.m.name,tier:t.m.tier,pct:t.pct};
-    if(method===SALDO)tr.saldo=addDep(t.m,"Pakai",-t.total,{trxNo:tr.no}).saldo;
+    if(method===SALDO)tr.saldo=addDep(t.m,"Pakai",-t.total,{trxNo:tr.no}).saldo;else if(t.m)tr.saldo=saldoOf(t.m.id);
     applySale(tr);trx.push(tr);saveTrx();cart=[];
     if(cur.id){orders=orders.filter(o=>o.id!==cur.id);saveOrders()}cur={id:null,table:"",name:""};$("#cart").classList.remove("open");renderPos();
     syncPending();
@@ -869,11 +869,11 @@ function receiptText(tr,copy){
     lr("Jam",jam(d,true)+(TZ?" "+TZ:"")),...(tr.cashier?[lr("Kasir",tr.cashier)]:[]),...(tr.table?[lr(tr.table==="TA"?"Pesanan":"Meja",tr.table==="TA"?"Bawa pulang":tr.table)]:[]),...(tr.customer?[lr("Nama",tr.customer)]:[]),...(tr.member?[lr("Member "+tr.member.tier,tr.member.name)]:[]),line];
   tr.items.forEach(i=>{out.push(...wrap(i.name,W));out.push(lr(`  ${i.qty} x ${n(i.price)}`,n(i.qty*i.price)))});
   out.push(line,lr("Subtotal",n(tr.gross||tr.sub)));
-  if(tr.disc)out.push(lr(`Diskon member ${tr.member?tr.member.pct+"%":""}`.trim(),"-"+n(tr.disc)));
+  if(tr.disc)out.push(lr(tr.member?`Diskon ${tr.member.tier} ${tr.member.pct}%`:"Diskon member","-"+n(tr.disc)));
   if(tr.tax)out.push(lr(`Pajak ${cfg.tax}%`,n(tr.tax)));
   out.push(lr("TOTAL","Rp"+n(tr.total)),lr(tr.method,n(tr.paid)));
   if(tr.method==="Tunai")out.push(lr("Kembali",n(tr.change)));
-  if(tr.method===SALDO&&tr.saldo!=null)out.push(lr("Sisa saldo",n(tr.saldo)));
+  if(tr.member&&tr.saldo!=null)out.push(line,lr("Kartu "+tr.member.tier,tr.member.code),lr("Sisa saldo deposit","Rp"+n(tr.saldo)));
   const rfs=tr.no?refunds.filter(r=>r.trxNo===tr.no):[];
   if(rfs.length){out.push(line);rfs.forEach(r=>out.push(lr("Refund "+new Date(r.time).toLocaleDateString("id-ID",{day:"2-digit",month:"short"}),"-"+n(r.amount))));out.push(lr("BERSIH","Rp"+n(tr.total-rfs.reduce((a,r)=>a+r.amount,0))))}
   out.push(line,...wrap(cfg.footer||"",W).map(center));
@@ -2169,7 +2169,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-11-42";
+const BUILD="2026-12-11-43";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
