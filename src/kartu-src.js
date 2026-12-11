@@ -26,7 +26,7 @@
     c.strokeStyle=t.line;c.lineWidth=2;for(var i=0;i<7;i++){c.beginPath();c.arc(W+40,H*.15,220+i*58,0,Math.PI*2);c.stroke()}
     var s=c.createLinearGradient(0,0,W,0);s.addColorStop(0,"rgba(255,255,255,0)");s.addColorStop(.5,"rgba(255,255,255,.16)");s.addColorStop(1,"rgba(255,255,255,0)");
     c.fillStyle=s;c.beginPath();c.moveTo(W*.18,0);c.lineTo(W*.34,0);c.lineTo(W*.12,H);c.lineTo(-W*.04,H);c.closePath();c.fill();c.restore()}
-  function logo(c,l,x,y,d,ring){c.save();c.beginPath();c.arc(x+d/2,y+d/2,d/2+6,0,Math.PI*2);c.fillStyle=ring;c.fill();c.beginPath();c.arc(x+d/2,y+d/2,d/2,0,Math.PI*2);c.fillStyle="#fff";c.fill();c.clip();if(l)c.drawImage(l,x,y,d,d);c.restore()}
+  function logo(c,l,x,y,d,ring){c.save();c.beginPath();c.arc(x+d/2,y+d/2,d/2+6,0,Math.PI*2);c.fillStyle=ring;c.fill();c.beginPath();c.arc(x+d/2,y+d/2,d/2,0,Math.PI*2);c.fillStyle="#fff";c.fill();c.clip();c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";if(l)c.drawImage(l,x,y,d,d);c.restore()}
   // m: {name,tier,code,since}; o: {side:"front"|"back", logo, store, addr, pct}
   function draw(canvas,m,o){o=o||{};var t=TIERS[m.tier]||TIERS.Gold,tier=(m.tier==="Platinum"?"PLATINUM":"GOLD");
     canvas.width=W;canvas.height=H;var c=canvas.getContext("2d");
@@ -35,7 +35,7 @@
       if(o.side==="back"){
         bg(c,t);c.save();rr(c,0,0,W,H,R);c.clip();c.fillStyle="rgba(255,255,255,.93)";rr(c,34,150,W-68,H-184,26);c.fill();c.restore();
         c.fillStyle=t.ink;c.font="800 40px "+FONT;spaced(c,"KARTU MEMBER "+tier,56,100,4);
-        logo(c,l,W-56-78,40,78,"rgba(255,255,255,.85)");
+        logo(c,l,W-56-90,32,90,"rgba(255,255,255,.85)");
         var qx=W-70-220;qr(c,m.code,qx,182,220,18);
         c.fillStyle="#222";c.font="600 24px "+MONO;c.textAlign="center";c.fillText(m.code,qx+110,440);c.textAlign="left";
         var y=212;c.fillStyle="#1b1b1b";c.font="800 44px "+FONT;c.fillText(o.pct?"Diskon "+o.pct+"%":"Member "+(m.tier||"Gold"),72,y+10);
@@ -47,9 +47,9 @@
         c.fillStyle="#555";c.font="600 21px "+FONT;var foot=store+(o.addr?" · "+o.addr:"");c.fillText(fit(c,foot,W-144),72,H-62);
         return canvas}
       bg(c,t);
-      logo(c,l,56,52,116,"rgba(255,255,255,.85)");
-      c.fillStyle=t.ink;c.font="800 40px "+FONT;c.fillText(fit(c,(first||store).toUpperCase(),420),196,106);
-      if(last){c.font="600 22px "+FONT;c.fillStyle=t.soft;spaced(c,last.toUpperCase(),198,142,9)}
+      logo(c,l,52,44,150,"rgba(255,255,255,.85)");
+      c.fillStyle=t.ink;c.font="800 40px "+FONT;c.fillText(fit(c,(first||store).toUpperCase(),400),228,114);
+      if(last){c.font="600 22px "+FONT;c.fillStyle=t.soft;spaced(c,last.toUpperCase(),230,150,9)}
       c.fillStyle=t.ink;c.font="800 46px "+FONT;spaced(c,tier,W-56,100,6,"right");
       c.font="600 22px "+FONT;c.fillStyle=t.soft;spaced(c,"MEMBER",W-56,136,10,"right");
       var qs=236;qr(c,m.code,W-56-qs,H-52-qs,qs,16);

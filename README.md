@@ -11,6 +11,7 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 | `apps-script/Code.gs` | Kode untuk Google Spreadsheet: rekap otomatis + dashboard pemilik |
 | `src/app.html` | Sumber tampilan (dipakai untuk membangun `index.html` lewat `sh src/build.sh`) |
 | `kartu.html` | Kartu member digital untuk HP pelanggan |
+| `logo-kartu.svg` | Logo versi vektor (tajam di ukuran berapa pun), dipakai di kartu member |
 
 ## Fitur
 

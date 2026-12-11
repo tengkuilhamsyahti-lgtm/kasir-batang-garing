@@ -42,7 +42,7 @@ button,a.btn{font:700 16px var(--f);border-radius:14px;padding:15px 16px;border:
 </head>
 <body>
 <main>
-  <header><img src="logo-192.png" alt=""><div><b id="store">Batang Garing Coffee</b><span>Kartu member digital</span></div></header>
+  <header><img src="logo-kartu.svg" alt=""><div><b id="store">Batang Garing Coffee</b><span>Kartu member digital</span></div></header>
   <div id="ok" hidden>
     <div style="display:grid;gap:18px">
       <div class="card" id="card" role="button" aria-label="Balik kartu"><div class="flip"><img id="f" class="f" alt="Kartu member sisi depan"><img id="b" class="b" alt="Kartu member sisi belakang"></div></div>
@@ -66,7 +66,7 @@ button,a.btn{font:700 16px var(--f);border-radius:14px;padding:15px 16px;border:
   if(!d){document.getElementById("bad").hidden=false;return}
   var m=d.m,o=d.o,store=o.store||"Batang Garing Coffee";
   document.getElementById("store").textContent=store;document.title="Kartu "+m.tier+" · "+store;
-  var opt=function(side){return{side:side,logo:"logo-512.png",store:store,addr:o.addr,pct:o.pct}};
+  var opt=function(side){return{side:side,logo:"logo-kartu.svg",store:store,addr:o.addr,pct:o.pct}};
   var cf=document.createElement("canvas"),cb=document.createElement("canvas");
   Promise.all([BGCard.draw(cf,m,opt("front")),BGCard.draw(cb,m,opt("back"))]).then(function(){
     var f=cf.toDataURL("image/png");document.getElementById("f").src=f;document.getElementById("b").src=cb.toDataURL("image/png");

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/**', '.github/workflows/apk.yml', 'index.html', 'kartu.html', 'manifest.json', 'icon.svg', 'logo-*.png', 'icon-maskable-512.png']
+    paths: ['android/**', '.github/workflows/apk.yml', 'index.html', 'kartu.html', 'logo-kartu.svg', 'manifest.json', 'icon.svg', 'logo-*.png', 'icon-maskable-512.png']
   pull_request:
-    paths: ['android/**', '.github/workflows/apk.yml', 'index.html', 'kartu.html', 'manifest.json', 'icon.svg', 'logo-*.png', 'icon-maskable-512.png']
+    paths: ['android/**', '.github/workflows/apk.yml', 'index.html', 'kartu.html', 'logo-kartu.svg', 'manifest.json', 'icon.svg', 'logo-*.png', 'icon-maskable-512.png']
 
 permissions:
   contents: write

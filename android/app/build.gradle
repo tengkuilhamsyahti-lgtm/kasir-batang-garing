@@ -53,7 +53,7 @@ android {
 // salin file kasir web dari akar repo ke dalam APK (assets/www) supaya jalan tanpa internet
 def copyWeb = tasks.register('copyWeb', Copy) {
     from(rootProject.file('..')) {
-        include 'index.html', 'kartu.html', 'manifest.json', 'icon.svg', 'logo-192.png', 'logo-512.png', 'icon-maskable-512.png'
+        include 'index.html', 'kartu.html', 'logo-kartu.svg', 'manifest.json', 'icon.svg', 'logo-192.png', 'logo-512.png', 'icon-maskable-512.png'
     }
     into "$buildDir/generated/web/www"
 }
