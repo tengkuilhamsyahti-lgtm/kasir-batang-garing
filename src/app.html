@@ -379,6 +379,7 @@ td.r,th.r{text-align:right}
         <div class="field"><label for="mDepGold">Deposit min. Gold (Rp)</label><input id="mDepGold" class="money" inputmode="numeric"></div>
         <div class="field"><label for="mDepPlat">Deposit min. Platinum (Rp)</label><input id="mDepPlat" class="money" inputmode="numeric"></div></div>
         <label class="hint" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mDepTier" style="width:auto"> Level ditentukan dari deposit awal saat daftar (isi ulang berikutnya tidak mengubah level; pemilik tetap bisa mengubah level lewat Ubah)</label>
+        <div class="field" style="margin-top:8px"><label for="mSaldoPin">Verifikasi bayar pakai saldo</label><select id="mSaldoPin"><option value="1">Selalu tanya 4 angka terakhir no WA</option><option value="2">Hanya belanja di atas Rp100.000</option><option value="0">Tidak perlu</option></select></div>
         <label class="hint" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="mWaAuto" style="width:auto"> Kirim struk ke WhatsApp member otomatis setelah bayar (WhatsApp terbuka, kasir tinggal ketuk Kirim)</label>
         <div class="field" style="margin-top:10px"><label for="mWaNote">Pesan di bawah struk WhatsApp</label><textarea id="mWaNote" rows="3" style="border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;width:100%;font:inherit;resize:vertical"></textarea></div>
         <div class="row" style="margin-top:12px;align-items:center"><p class="hint" style="flex:1;min-width:220px">Diskon dihitung dari harga menu sebelum pajak. Perubahan hanya berlaku untuk transaksi berikutnya.</p><button class="btn ghost" id="mDiscSave">Simpan aturan member</button></div></div>
@@ -610,7 +611,7 @@ let trx=store.get("trx",[]);
 let refunds=store.get("refunds",[]);const saveRefunds=()=>store.set("refunds",refunds);
 // pesan penutup di bawah struk WhatsApp (bisa diubah di halaman Member)
 const WA_NOTE="Terima kasih sudah mampir dan jajan di Batang Garing Coffee! ☕✨\nSemoga kopinya bisa nemenin harimu jadi lebih semangat. Ditunggu kedatangannya kembali ya!";
-let cfg=Object.assign({name:"Batang Garing Coffee",addr:"",tax:0,footer:"Terima kasih sudah ngopi di Batang Garing!",paper:32,autoPrint:1,sheet:"",key:"",wa:"",memberGold:5,memberPlat:10,depTier:1,depGold:200000,depPlat:500000,waNote:WA_NOTE},store.get("cfg",{}));
+let cfg=Object.assign({name:"Batang Garing Coffee",addr:"",tax:0,footer:"Terima kasih sudah ngopi di Batang Garing!",paper:32,autoPrint:1,sheet:"",key:"",wa:"",memberGold:5,memberPlat:10,depTier:1,depGold:200000,depPlat:500000,waNote:WA_NOTE,saldoPin:1,saldoPinMin:100000},store.get("cfg",{}));
 let cart=[];let cat="Semua";let q="";
 // Bagian usaha: menu & stok Kafe dipisah dari Ice Cream
 const DIVS=["Kafe","Ice Cream"];let div=store.get("div","Kafe");if(!DIVS.includes(div))div="Kafe";
@@ -743,15 +744,16 @@ $("#payBtn").onclick=()=>{
   let kp="";
   modal(`<h3>Pembayaran · ${esc(tableLabel(cur.table))}${cur.name?" · "+esc(cur.name):""}</h3>${t.m?`<div class="memline"><span class="tier ${t.m.tier==="Platinum"?"plat":"gold"}">${t.m.tier}</span> <b>${esc(t.m.name)}</b> · diskon ${t.pct}% (−${rp(t.disc)})</div>`:""}<div><div class="hint">Total tagihan</div><div class="big-total num">${rp(t.total)}</div></div>
     <div class="methods">${["Tunai","QRIS","Transfer",...(t.m?[SALDO]:[])].map(m=>`<button data-m="${m}" aria-pressed="${m==="Tunai"}">${m===SALDO?`Saldo<small style="display:block;font-size:11px;font-weight:600">${rp(saldoOf(t.m.id))}</small>`:m}</button>`).join("")}</div>
+    <div class="field" id="pinBox" hidden><label for="sPin">4 angka terakhir no WhatsApp member (tanyakan ke pelanggan)</label><input id="sPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="mis. 7890"></div>
     <div id="restBox" hidden style="display:grid;gap:8px"><div class="hint">Saldo ${rp(t.m?Math.min(saldoOf(t.m.id),t.total):0)} dipakai semua. <b>Sisa ${rp(t.m?Math.max(0,t.total-saldoOf(t.m.id)):0)}</b> dibayar dengan:</div><div class="methods" id="restM">${["Tunai","QRIS","Transfer"].map(m=>`<button data-r="${m}" aria-pressed="${m==="Tunai"}">${m}</button>`).join("")}</div></div>
     <div id="cashBox" style="display:grid;gap:10px"><div class="field"><label for="paid">Uang diterima</label><input id="paid" class="money" inputmode="none" readonly value="${t.total.toLocaleString("id-ID")}" autocomplete="off"></div>
     <div class="quick paybtns">${round.map(v=>`<button class="btn ghost" data-v="${v}" aria-pressed="${v===t.total}">${v===t.total?"Uang pas":rp(v)}</button>`).join("")}<button class="btn ghost" id="paidOther" aria-pressed="false">Lainnya</button></div>
     <div id="paidPad" hidden><p class="hint" style="margin:0 0 6px">Ketik jumlah uang yang diterima dari pelanggan.</p><div class="keypad cashpad">${["1","2","3","000","4","5","6","0","7","8","9","del"].map(k=>`<button type="button" data-k="${k}"${k==="del"?' aria-label="Hapus"':""}>${k==="del"?"⌫":k}</button>`).join("")}</div></div></div>
     <div class="change" id="chg"><span>Kembalian</span><b class="num">Rp0</b></div>
     <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="confirmPay">Selesaikan</button></div>`);
-  let rest="Tunai";const sAmt=()=>t.m?Math.max(0,Math.min(saldoOf(t.m.id),t.total)):0,due=()=>method===SALDO?t.total-sAmt():t.total;
+  let rest="Tunai";const needPin=()=>method===SALDO&&!!t.m&&(+(cfg.saldoPin??1)===1||(+cfg.saldoPin===2&&t.total>(+cfg.saldoPinMin||100000)));const sAmt=()=>t.m?Math.max(0,Math.min(saldoOf(t.m.id),t.total)):0,due=()=>method===SALDO?t.total-sAmt():t.total;
   const upd=()=>{paid=+String($("#paid").value).replace(/\D/g,"")||0;
-    const split=method===SALDO&&due()>0;$("#restBox").hidden=!split;
+    const split=method===SALDO&&due()>0;$("#restBox").hidden=!split;$("#pinBox").hidden=!needPin();
     if(method===SALDO&&!split){$("#cashBox").hidden=true;const k=saldoOf(t.m.id)-t.total;$("#chg").classList.remove("short");$("#chg").innerHTML=`<span>Sisa saldo</span><b class="num">${rp(k)}</b>`;$("#confirmPay").disabled=false;return}
     if(method===SALDO&&!sAmt()){$("#chg").classList.add("short");$("#chg").innerHTML=`<span>Saldo kosong · pilih cara bayar lain</span><b class="num">Rp0</b>`;$("#confirmPay").disabled=true;return}
     const cm=split?rest:method;$("#cashBox").hidden=cm!=="Tunai";
@@ -774,6 +776,8 @@ $("#payBtn").onclick=()=>{
     const sh=openShift();
     if(!sh||!me){closeModal();return toast("Buka shift dulu sebelum menerima pembayaran")}
     if(method===SALDO&&(!t.m||!sAmt()))return toast("Saldo member kosong");
+    if(needPin()){const want=String(t.m.phone||"").replace(/\D/g,"").slice(-4),got=$("#sPin").value.replace(/\D/g,"");
+      if(!want||got!==want){$("#sPin").value="";$("#sPin").focus();return toast(got?"4 angka WA tidak cocok. Saldo tidak dipakai.":"Isi 4 angka terakhir no WhatsApp member")}}
     const sa=method===SALDO?sAmt():0,rm=sa&&sa<t.total?rest:"",cashDue=rm?t.total-sa:t.total,isCash=rm?rm==="Tunai":method==="Tunai";
     if(isCash&&paid<cashDue)return toast("Uang kurang");
     const tr={cashier:me.name,cashierId:me.id,shift:sh.id,no:nextNo(true),time:new Date().toISOString(),items:cart.map(l=>({...l,div:divOf(l)})),gross:t.gross,disc:t.disc,sub:t.sub,tax:t.tax,total:t.total,method:rm?SALDO+" + "+rm:method,paid:isCash?paid:cashDue,change:isCash?paid-cashDue:0,synced:false};
@@ -1854,7 +1858,7 @@ function renderMembers(){
   $("#kMemSales").textContent=rp(mt.reduce((a,t)=>a+t.total,0));$("#kMemDisc").textContent=rp(mt.reduce((a,t)=>a+(t.disc||0),0));
   $("#mRules").hidden=!owner;
   if(owner&&!$("#mRules").contains(document.activeElement)){$("#mGold").value=cfg.memberGold;$("#mPlat").value=cfg.memberPlat;
-    $("#mDepGold").value=(+cfg.depGold||0).toLocaleString("id-ID");$("#mDepPlat").value=(+cfg.depPlat||0).toLocaleString("id-ID");$("#mDepTier").checked=!!+cfg.depTier;$("#mWaAuto").checked=!!+cfg.waAuto;$("#mWaNote").value=cfg.waNote??""}
+    $("#mDepGold").value=(+cfg.depGold||0).toLocaleString("id-ID");$("#mDepPlat").value=(+cfg.depPlat||0).toLocaleString("id-ID");$("#mDepTier").checked=!!+cfg.depTier;$("#mWaAuto").checked=!!+cfg.waAuto;$("#mSaldoPin").value=String(cfg.saldoPin??1);$("#mWaNote").value=cfg.waNote??""}
   const q=$("#mQ").value.trim(),tf=$("#mTier").value;
   const list=members.filter(m=>(tf==="off"?m.active===false:(m.active!==false&&(!tf||m.tier===tf)))&&memberMatch(m,q)).sort((a,b)=>a.name.localeCompare(b.name,"id"));
   $("#memberRows").innerHTML=list.map(m=>{const s=st[m.id]||{n:0,total:0};return `<tr><td><b>${esc(m.name)}</b>${m.phone?`<div class="hint">${esc(m.phone)}</div>`:""}</td>
@@ -1872,7 +1876,7 @@ moneyIn($("#mDepGold"));moneyIn($("#mDepPlat"));
 const numOf=v=>+String(v||"").replace(/\D/g,"")||0;
 $("#mDiscSave").onclick=()=>{if(!isOwner())return;const g=numOf($("#mGold").value),p=numOf($("#mPlat").value),dg=numOf($("#mDepGold").value),dp=numOf($("#mDepPlat").value);
   if(g>100||p>100)return toast("Diskon maksimal 100%");if($("#mDepTier").checked&&(!dg||dp<dg))return toast("Deposit Platinum harus lebih besar dari deposit Gold");
-  Object.assign(cfg,{memberGold:g,memberPlat:p,depGold:dg,depPlat:dp,depTier:$("#mDepTier").checked?1:0,waAuto:$("#mWaAuto").checked?1:0,waNote:$("#mWaNote").value.trim()});saveCfg();renderMembers();toast("Aturan member disimpan")};
+  Object.assign(cfg,{memberGold:g,memberPlat:p,depGold:dg,depPlat:dp,depTier:$("#mDepTier").checked?1:0,waAuto:$("#mWaAuto").checked?1:0,saldoPin:+$("#mSaldoPin").value,waNote:$("#mWaNote").value.trim()});saveCfg();renderMembers();toast("Aturan member disimpan")};
 // level hanya ditentukan dari deposit awal saat daftar; isi ulang berikutnya tidak mengubah level
 const tierFor=v=>v>=(+cfg.depPlat||Infinity)?"Platinum":v>=(+cfg.depGold||0)?"Gold":null;
 const methodBtns=(id,list,sel)=>`<div class="methods" id="${id}">${list.map(m=>`<button type="button" data-pm="${m}" aria-pressed="${m===sel}">${m}</button>`).join("")}</div>`;
@@ -2192,7 +2196,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-12-53";
+const BUILD="2026-12-12-54";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
