@@ -894,7 +894,7 @@ function showReceipt(tr,fresh){
   modal(`<h3>${fresh?"Pembayaran berhasil":"Struk "+tr.no}</h3>
     ${fresh&&tr.method==="Tunai"?`<div class="change"><span>Kembalian</span><b class="num">${rp(tr.change)}</b></div>`:""}
     ${waBox("rWa",trxPhone(tr))}
-    <div class="receipt">${useLogo()?`<img class="rlogo" src="${LOGO}" alt="">`:""}${esc(txt)}</div>
+    <div class="receipt">${rlogo()}${esc(txt)}</div>
     <div class="row">${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}<button class="btn ghost" id="rPrint">Cetak struk</button><button class="btn primary" data-close>${fresh?"Pesanan baru":"Tutup"}</button></div>`);
   $("#rPrint").onclick=()=>printReceipt(tr,!fresh);if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
   waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}});
@@ -904,12 +904,12 @@ function showReceipt(tr,fresh){
 
 // ---------- printer ESC/POS (USB / Bluetooth) ----------
 let printer=null; // {write(bytes), name}
-// logo struk: gambar hitam-putih untuk printer thermal (GS v 0), dibuat sekali dari LOGO
+// logo struk: gambar hitam-putih untuk printer thermal (GS v 0), dibuat sekali dari logo vektor (tajam); cadangan LOGO png
 let logoRaster=null;
 (()=>{const img=new Image();img.onload=()=>{try{const W=+cfg.paper===48?256:192,c=document.createElement("canvas");c.width=W;c.height=W;const x=c.getContext("2d");
   x.fillStyle="#fff";x.fillRect(0,0,W,W);x.drawImage(img,0,0,W,W);const px=x.getImageData(0,0,W,W).data,bw=W/8,out=new Uint8Array(bw*W);
   for(let y=0;y<W;y++)for(let i=0;i<W;i++){const k=(y*W+i)*4,lum=.299*px[k]+.587*px[k+1]+.114*px[k+2];if(lum<175)out[y*bw+(i>>3)]|=0x80>>(i&7)}
-  logoRaster={bw,h:W,data:out}}catch(e){}};img.src=LOGO})();
+  logoRaster={bw,h:W,data:out}}catch(e){}};img.onerror=()=>{if(img.src.indexOf("data:")!==0)img.src=LOGO};img.src="logo-kartu.svg"})();
 function escpos(lines,withLogo){
   const enc=s=>Array.from(s.normalize("NFD").replace(/[̀-ͯ]/g,""),c=>{const k=c.charCodeAt(0);return k<128?k:63});
   const b=[0x1b,0x40];
@@ -923,6 +923,7 @@ function escpos(lines,withLogo){
   return new Uint8Array(b);
 }
 const useLogo=()=>+(cfg.receiptLogo??1)===1;
+const rlogo=()=>useLogo()?`<img class="rlogo" src="logo-kartu.svg" alt="">`:"";
 const printReceipt=(tr,copy)=>printLines(receiptText(tr,copy),useLogo());
 async function printLines(lines,withLogo){
   if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
@@ -931,7 +932,7 @@ async function printLines(lines,withLogo){
     // koneksi Bluetooth sering putus saat printer/tablet hemat daya: sambung ulang sekali lalu coba lagi
     if(btDev)try{await btAttach(btDev,true);await printer.write(escpos(lines,withLogo));toast("Struk dicetak");return}catch(e2){}
     toast("Printer terputus, cetak lewat browser");printer=null;setPrinterUi()}}
-  $("#printArea").innerHTML=(withLogo?`<img src="${LOGO}" alt="">`:"")+esc(lines.join("\n"));
+  $("#printArea").innerHTML=(withLogo?`<img src="logo-kartu.svg" alt="">`:"")+esc(lines.join("\n"));
   if(APP)return APP.print(); // dialog cetak Android membaca halaman belakangan, jadi isi struk tidak dihapus
   try{window.print()}catch(e){}
   setTimeout(()=>{$("#printArea").innerHTML=""},1500);
@@ -1887,9 +1888,9 @@ function refundLines(rf){
 function showRefund(rf,fresh){
   modal(`<h3>${fresh?"Refund berhasil":"Refund "+esc(rf.no)}</h3>
     <div class="change"><span>${rf.method==="Tunai"?"Kembalikan tunai dari laci":"Kembalikan lewat "+esc(rf.method)}</span><b class="num">${rp(rf.amount)}</b></div>
-    <div class="receipt">${esc(refundLines(rf).join("\n"))}</div>
+    <div class="receipt">${rlogo()}${esc(refundLines(rf).join("\n"))}</div>
     <div class="row"><button class="btn ghost" id="rfPrint">Cetak bukti refund</button><button class="btn primary" data-close>Selesai</button></div>`);
-  $("#rfPrint").onclick=()=>printLines(refundLines(rf));
+  $("#rfPrint").onclick=()=>printLines(refundLines(rf),useLogo());
 }
 function renderRefunds(){
   const today=new Date().toDateString(),list=refunds.filter(r=>new Date(r.time).toDateString()===today);
@@ -1980,7 +1981,7 @@ function memberForm(id){
     if(id)m.active=$("#mfAct").checked;else{Object.assign(m,{id:uid(),code:memberCode(),since:new Date().toISOString(),by:me?.name||""});members.push(m)}
     saveMembers();let d=null;if(dep)d=addDep(m,"Isi",dep,{method:pm()});
     closeModal();renderMembers();renderPosSoft();toast(id?"Member disimpan":`Member ${m.tier} ${m.name} terdaftar${dep?" · saldo "+rp(dep):""}`);
-    if(!id){if(d&&printer)printLines(depLines(d));cardModal(m.id)}});
+    if(!id){if(d&&printer)printLines(depLines(d),useLogo());cardModal(m.id)}});
 }
 // ---- deposit
 function addDep(m,type,amount,o={}){const sh=openShift();
@@ -2009,10 +2010,10 @@ function saldoLines(m){
 }
 function saldoModal(id,back){
   const m=members.find(x=>x.id===id);if(!m)return;const L=saldoLines(m);
-  modal(`<h3>Sisa saldo · ${esc(m.name)}</h3><div class="receipt">${esc(L.join("\n"))}</div>
+  modal(`<h3>Sisa saldo · ${esc(m.name)}</h3><div class="receipt">${rlogo()}${esc(L.join("\n"))}</div>
     ${waBox("slWa",m.phone)}
     <div class="row"><button class="btn primary" id="sPrint">Cetak struk saldo</button><button class="btn ghost" id="sBack">Kembali</button></div>`);
-  $("#sPrint").onclick=()=>printLines(L);
+  $("#sPrint").onclick=()=>printLines(L,useLogo());
   waBoxBind("slWa",()=>[`*Info saldo deposit ${cfg.name}*`,"```",...L,"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[])].join("\n"));
   $("#sBack").onclick=()=>back?back():closeModal();
 }
@@ -2028,7 +2029,7 @@ function depModal(id){
     <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
   $("#dSaldo").onclick=()=>saldoModal(m.id,()=>depModal(m.id));
   if($("#dIsi"))$("#dIsi").onclick=()=>depForm(m,"Isi");if($("#dTarik"))$("#dTarik").onclick=()=>depForm(m,"Tarik");
-  document.querySelectorAll("[data-dp]").forEach(b=>b.onclick=()=>printLines(depLines(deps.find(x=>x.id===b.dataset.dp))));
+  document.querySelectorAll("[data-dp]").forEach(b=>b.onclick=()=>printLines(depLines(deps.find(x=>x.id===b.dataset.dp)),useLogo()));
 }
 function depForm(m,type,back){
   if(!openShift())return toast("Buka shift dulu untuk mencatat deposit");
@@ -2050,11 +2051,11 @@ function depForm(m,type,back){
   $("#dGo").onclick=once(async()=>{const v=numOf($("#dAmt").value),err=t=>$("#dErr").textContent=t;
     if(!v)return err("Isi jumlahnya");if(tarik&&v>saldoOf(m.id))return err("Melebihi saldo");
     const d=addDep(m,type,tarik?-v:v,{method:pm()});renderPosSoft();if(!$("#v-member").hidden)renderMembers();
-    modal(`<h3>${tarik?"Saldo ditarik":"Deposit tersimpan"}</h3><div class="receipt">${esc(depLines(d).join("\n"))}</div>
+    modal(`<h3>${tarik?"Saldo ditarik":"Deposit tersimpan"}</h3><div class="receipt">${rlogo()}${esc(depLines(d).join("\n"))}</div>
       ${waBox("dWa",m.phone)}
       <div class="row"><button class="btn ghost" id="dPrint">Cetak bukti</button><button class="btn primary" id="dDone">Selesai</button></div>`);
-    $("#dPrint").onclick=()=>printLines(depLines(d));waBoxBind("dWa",()=>[`*Bukti ${tarik?"tarik saldo":"isi deposit"} ${cfg.name}*`,"```",...depLines(d),"```"].join("\n"));$("#dDone").onclick=()=>back?back():closeModal();
-    if(+cfg.autoPrint&&printer)printLines(depLines(d))});
+    $("#dPrint").onclick=()=>printLines(depLines(d),useLogo());waBoxBind("dWa",()=>[`*Bukti ${tarik?"tarik saldo":"isi deposit"} ${cfg.name}*`,"```",...depLines(d),"```"].join("\n"));$("#dDone").onclick=()=>back?back():closeModal();
+    if(+cfg.autoPrint&&printer)printLines(depLines(d),useLogo())});
 }
 const cardOpt=(side)=>({side,logo:"logo-kartu.svg",store:cfg.name,addr:cfg.addr,pct:0});
 async function cardImages(m){const pct=memberPct(m),a=document.createElement("canvas"),b=document.createElement("canvas");
@@ -2260,7 +2261,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-11-50";
+const BUILD="2026-12-11-51";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
