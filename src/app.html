@@ -375,7 +375,7 @@ td.r,th.r{text-align:right}
         <div class="field"><label for="mPlat">Diskon Platinum (%)</label><input id="mPlat" inputmode="numeric" maxlength="3"></div>
         <div class="field"><label for="mDepGold">Deposit min. Gold (Rp)</label><input id="mDepGold" class="money" inputmode="numeric"></div>
         <div class="field"><label for="mDepPlat">Deposit min. Platinum (Rp)</label><input id="mDepPlat" class="money" inputmode="numeric"></div></div>
-        <label class="hint" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mDepTier" style="width:auto"> Level ditentukan dari deposit (daftar member wajib isi deposit awal; naik ke Platinum otomatis saat total deposit mencapai batas Platinum)</label>
+        <label class="hint" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mDepTier" style="width:auto"> Level ditentukan dari deposit awal saat daftar (isi ulang berikutnya tidak mengubah level; pemilik tetap bisa mengubah level lewat Ubah)</label>
         <div class="row" style="margin-top:12px;align-items:center"><p class="hint" style="flex:1;min-width:220px">Diskon dihitung dari harga menu sebelum pajak. Perubahan hanya berlaku untuk transaksi berikutnya.</p><button class="btn ghost" id="mDiscSave">Simpan aturan member</button></div></div>
       <div class="row" style="align-items:center"><label class="search" style="flex:1;min-width:220px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mQ" type="search" placeholder="Cari nama, no HP, atau kode kartu…" autocomplete="off"></label>
         <select id="mTier" style="width:auto;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="">Semua level</option><option>Gold</option><option>Platinum</option><option value="off">Nonaktif</option></select></div>
@@ -1825,8 +1825,7 @@ const numOf=v=>+String(v||"").replace(/\D/g,"")||0;
 $("#mDiscSave").onclick=()=>{if(!isOwner())return;const g=numOf($("#mGold").value),p=numOf($("#mPlat").value),dg=numOf($("#mDepGold").value),dp=numOf($("#mDepPlat").value);
   if(g>100||p>100)return toast("Diskon maksimal 100%");if($("#mDepTier").checked&&(!dg||dp<dg))return toast("Deposit Platinum harus lebih besar dari deposit Gold");
   Object.assign(cfg,{memberGold:g,memberPlat:p,depGold:dg,depPlat:dp,depTier:$("#mDepTier").checked?1:0});saveCfg();renderMembers();toast("Aturan member disimpan")};
-// level dari total deposit yang pernah diisi (tidak turun saat saldo dipakai)
-const isiTotal=id=>deps.reduce((a,x)=>x.member===id&&x.type==="Isi"?a+x.amount:a,0);
+// level hanya ditentukan dari deposit awal saat daftar; isi ulang berikutnya tidak mengubah level
 const tierFor=v=>v>=(+cfg.depPlat||Infinity)?"Platinum":v>=(+cfg.depGold||0)?"Gold":null;
 const methodBtns=(id,list,sel)=>`<div class="methods" id="${id}">${list.map(m=>`<button type="button" data-pm="${m}" aria-pressed="${m===sel}">${m}</button>`).join("")}</div>`;
 function pickMethod(id,cb){let v=$("#"+id+" [aria-pressed=true]")?.dataset.pm;document.querySelectorAll(`#${id} [data-pm]`).forEach(b=>b.onclick=()=>{v=b.dataset.pm;document.querySelectorAll(`#${id} [data-pm]`).forEach(x=>x.setAttribute("aria-pressed",x===b));cb&&cb(v)});return()=>v}
@@ -1869,7 +1868,6 @@ function memberForm(id){
 function addDep(m,type,amount,o={}){const sh=openShift();
   const d={id:uid(),member:m.id,memberName:m.name,code:m.code,tier:m.tier,type,amount,method:o.method||"",time:new Date().toISOString(),shift:sh?sh.id:"",by:me?.name||"",trxNo:o.trxNo||"",note:o.note||"",synced:false};
   d.saldo=saldoOf(m.id)+amount;deps.push(d);saveDeps();
-  if(type==="Isi"&&+cfg.depTier&&m.tier!=="Platinum"&&tierFor(isiTotal(m.id))==="Platinum"){m.tier="Platinum";m.updated=d.time;saveMembers();setTimeout(()=>toast(`${m.name} naik ke Platinum! Cetak dan kirim ulang kartunya.`),1600)}
   return d}
 const DEP_LABEL={Isi:"Isi deposit",Pakai:"Bayar pakai saldo",Kembali:"Refund ke saldo",Tarik:"Tarik saldo"};
 function depLines(d){
@@ -2086,7 +2084,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-11-41";
+const BUILD="2026-12-11-42";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
