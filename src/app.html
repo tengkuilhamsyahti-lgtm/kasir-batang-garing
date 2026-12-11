@@ -4,11 +4,11 @@
 <style>
 /* Layout: layar kasir dua panel (menu kiri, keranjang kanan), tab bawah di HP */
 :root{
-  --bg:#f3f6e9; --surface:#ffffff; --surface-2:#e7eed8; --line:#d6e0c4;
-  --fg:#13211a; --muted:#56664f;
-  --brand:#1d6b45; --brand-ink:#ffffff; --brand-soft:#dcefe3;
+  --bg:#f8f3f1; --surface:#ffffff; --surface-2:#f1e5e2; --line:#e4d3ce;
+  --fg:#241316; --muted:#6c5558;
+  --brand:#7b1e2b; --brand-ink:#ffffff; --brand-soft:#f6e2e4;
   --gold:#f2b705; --gold-ink:#2b2100; --gold-soft:#fdf0c2;
-  --rail:#1d6b45; --rail-fg:#d8ecdf;
+  --rail:#6e1825; --rail-fg:#f3dade;
   --chili:#c8501e; --chili-soft:#fbe5d8;
   --ok:#157a46; --warn:#a96300;
   --f-ui:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -16,18 +16,18 @@
   --r:14px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0f1610; --surface:#171f17; --surface-2:#202b1e; --line:#30402c;
-  --fg:#e9f0e2; --muted:#a3b39a;
-  --brand:#5ccf8e; --brand-ink:#08170e; --brand-soft:#1b3727;
+  --bg:#160d0f; --surface:#21161a; --surface-2:#2c1e22; --line:#46302f;
+  --fg:#f4e9e8; --muted:#bba2a3;
+  --brand:#e8909c; --brand-ink:#2a0a10; --brand-soft:#3e1a21;
   --gold:#f5c518; --gold-ink:#231a00; --gold-soft:#3a3110;
-  --rail:#123d28; --rail-fg:#b9d8c4;
+  --rail:#4b111b; --rail-fg:#f0d3d8;
   --chili:#ff7a5c; --chili-soft:#3a2019; --ok:#5fd18a; --warn:#f0b357; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0f1610; --surface:#171f17; --surface-2:#202b1e; --line:#30402c;
-  --fg:#e9f0e2; --muted:#a3b39a;
-  --brand:#5ccf8e; --brand-ink:#08170e; --brand-soft:#1b3727;
+  --bg:#160d0f; --surface:#21161a; --surface-2:#2c1e22; --line:#46302f;
+  --fg:#f4e9e8; --muted:#bba2a3;
+  --brand:#e8909c; --brand-ink:#2a0a10; --brand-soft:#3e1a21;
   --gold:#f5c518; --gold-ink:#231a00; --gold-soft:#3a3110;
-  --rail:#123d28; --rail-fg:#b9d8c4;
+  --rail:#4b111b; --rail-fg:#f0d3d8;
   --chili:#ff7a5c; --chili-soft:#3a2019; --ok:#5fd18a; --warn:#f0b357; color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -53,7 +53,7 @@ button{cursor:pointer}
 .topbar .sub{color:var(--muted);font-size:13px}
 .clock{font-family:var(--f-mono);font-weight:700;font-size:22px;letter-spacing:-.02em;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 12px;line-height:1.1}
 .netpill{font-size:12px;font-weight:700;border-radius:999px;padding:7px 12px;background:var(--chili-soft);color:var(--chili);display:inline-flex;align-items:center;gap:7px;border:0;white-space:nowrap}
-.netpill.on{background:var(--brand-soft);color:var(--brand)}
+.netpill.on{background:rgba(21,122,70,.13);color:var(--ok)}
 .netpill::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
 .netpill.on::before{box-shadow:0 0 0 3px rgba(21,122,70,.18)}
 .clock small{font-size:12px;color:var(--muted);font-weight:600;margin-left:4px}
@@ -233,7 +233,7 @@ td.r,th.r{text-align:right}
 .diff-bad{color:var(--chili);font-weight:700}
 #meBtn{margin-top:auto}
 @media (max-width:860px){#meBtn{margin-top:0}}
-/* Tema hijau-kuning */
+/* Tema merah maroon + emas */
 .rail{background:var(--rail);border-color:transparent}
 .rail .nav{color:var(--rail-fg)}
 .rail .nav[aria-current="page"]{background:var(--gold);color:var(--gold-ink)}
@@ -2098,7 +2098,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-11-44";
+const BUILD="2026-12-11-45";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub

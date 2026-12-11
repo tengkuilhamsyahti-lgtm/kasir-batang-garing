@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#F3F6E9"));
+        web.setBackgroundColor(Color.parseColor("#F8F3F1"));
         setContentView(web);
 
         WebSettings s = web.getSettings();
