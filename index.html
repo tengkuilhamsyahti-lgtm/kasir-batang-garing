@@ -1995,16 +1995,38 @@ function depLines(d){
   return [center(cfg.name),center(d.type==="Tarik"?"BUKTI TARIK SALDO":"BUKTI ISI DEPOSIT"),line,lr("Tanggal",t.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})),lr("Jam",jam(t,true)+(TZ?" "+TZ:"")),lr("Kasir",d.by),
     line,lr("Member",d.memberName),lr("Kode",maskCode(d.code)),...(d.tier?[lr("Level",d.tier)]:[]),line,lr(d.type==="Tarik"?"Ditarik":"Deposit","Rp"+n(Math.abs(d.amount))),lr("Lewat",d.method||"-"),lr("SALDO SEKARANG","Rp"+n(d.saldo)),line,...wrap("Saldo bisa dipakai membayar di kasir. Rahasiakan nomor & QR kartu member Anda.",W).map(center)];
 }
+// struk info sisa saldo: kapan saja, tanpa transaksi. Menampilkan 5 mutasi terakhir supaya pelanggan bisa mencocokkan.
+function saldoLines(m){
+  const W=+cfg.paper,line="-".repeat(W),n=v=>Math.round(v).toLocaleString("id-ID"),t=new Date(),sh=openShift();
+  const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
+  const center=x=>{x=String(x).slice(0,W);return " ".repeat(Math.max(0,Math.floor((W-x.length)/2)))+x};
+  const h=deps.filter(x=>x.member===m.id).slice(-5).reverse(),dt=x=>new Date(x).toLocaleDateString("id-ID",{day:"2-digit",month:"2-digit",year:"2-digit"});
+  const SH={Isi:"Isi deposit",Pakai:"Belanja",Kembali:"Refund",Tarik:"Tarik saldo"};
+  return [center(cfg.name),center("INFO SALDO DEPOSIT"),line,lr("Tanggal",t.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})),lr("Jam",jam(t,true)+(TZ?" "+TZ:"")),lr("Kasir",me?me.name:(sh&&sh.name)||"-"),
+    line,lr("Member",m.name),lr("Kode",maskCode(m.code)),lr("Level",m.tier),line,
+    ...(h.length?["Riwayat terakhir",...h.map(x=>lr(dt(x.time)+" "+(SH[x.type]||x.type),(x.amount<0?"-":"+")+n(Math.abs(x.amount)))),line]:[]),
+    lr("SISA SALDO","Rp"+n(saldoOf(m.id))),line,...wrap("Saldo bisa dipakai membayar di kasir. Rahasiakan nomor & QR kartu member Anda.",W).map(center)];
+}
+function saldoModal(id,back){
+  const m=members.find(x=>x.id===id);if(!m)return;const L=saldoLines(m);
+  modal(`<h3>Sisa saldo · ${esc(m.name)}</h3><div class="receipt">${esc(L.join("\n"))}</div>
+    ${waBox("slWa",m.phone)}
+    <div class="row"><button class="btn primary" id="sPrint">Cetak struk saldo</button><button class="btn ghost" id="sBack">Kembali</button></div>`);
+  $("#sPrint").onclick=()=>printLines(L);
+  waBoxBind("slWa",()=>[`*Info saldo deposit ${cfg.name}*`,"```",...L,"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[])].join("\n"));
+  $("#sBack").onclick=()=>back?back():closeModal();
+}
 function depModal(id){
   const m=members.find(x=>x.id===id);if(!m)return;const owner=isOwner(),h=deps.filter(x=>x.member===id).slice().reverse(),saldo=saldoOf(id);
   modal(`<h3>Deposit · ${esc(m.name)}</h3>
     <div class="memline">${tierPill(m.tier)} <span class="num">${esc(m.code)}</span><span style="margin-left:auto">Saldo <b class="num">${rp(saldo)}</b></span></div>
-    <div class="row">${m.active===false?"":`<button class="btn primary" id="dIsi">Isi deposit</button>`}${owner&&saldo>0?`<button class="btn ghost" id="dTarik">Tarik saldo</button>`:""}</div>
+    <div class="row">${m.active===false?"":`<button class="btn primary" id="dIsi">Isi deposit</button>`}<button class="btn ghost" id="dSaldo">Cetak sisa saldo</button>${owner&&saldo>0?`<button class="btn ghost" id="dTarik">Tarik saldo</button>`:""}</div>
     <div class="panel table-wrap" style="padding:8px;max-height:44vh;overflow:auto"><table><thead><tr><th>Waktu</th><th>Keterangan</th><th class="r">Jumlah</th><th class="r">Saldo</th><th></th></tr></thead><tbody>
     ${h.map(x=>`<tr><td class="num">${new Date(x.time).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td>${DEP_LABEL[x.type]||x.type}${x.trxNo?` <span class="hint num">${esc(x.trxNo)}</span>`:""}${x.method?` <span class="hint">· ${esc(x.method)}</span>`:""}</td>
       <td class="r num" style="color:${x.amount<0?"var(--chili)":"var(--ok)"}">${x.amount<0?"−":"+"}${rp(Math.abs(x.amount))}</td><td class="r num">${rp(x.saldo??0)}</td><td class="r">${x.type==="Isi"||x.type==="Tarik"?`<button class="btn ghost sm" data-dp="${x.id}">Cetak</button>`:""}</td></tr>`).join("")||`<tr><td colspan="5" class="hint" style="padding:16px 8px">Belum ada riwayat deposit.</td></tr>`}
     </tbody></table></div>
     <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
+  $("#dSaldo").onclick=()=>saldoModal(m.id,()=>depModal(m.id));
   if($("#dIsi"))$("#dIsi").onclick=()=>depForm(m,"Isi");if($("#dTarik"))$("#dTarik").onclick=()=>depForm(m,"Tarik");
   document.querySelectorAll("[data-dp]").forEach(b=>b.onclick=()=>printLines(depLines(deps.find(x=>x.id===b.dataset.dp))));
 }
@@ -2088,7 +2110,7 @@ function useMember(m){
 function memberPicker(){
   const cm=memberOf(cur.member),canCam=CAN_CAM;
   modal(`<h3>Member</h3>
-    ${cm?`<div class="memline">${tierPill(cm.tier)} <b>${esc(cm.name)}</b> · diskon ${memberPct(cm)}%<span style="margin-left:auto">Saldo <b class="num">${rp(saldoOf(cm.id))}</b></span><button class="btn ghost sm" id="mpIsi">Isi deposit</button></div>`:""}
+    ${cm?`<div class="memline">${tierPill(cm.tier)} <b>${esc(cm.name)}</b> · diskon ${memberPct(cm)}%<span style="margin-left:auto">Saldo <b class="num">${rp(saldoOf(cm.id))}</b></span><button class="btn ghost sm" id="mpIsi">Isi deposit</button><button class="btn ghost sm" id="mpSaldo">Cetak saldo</button></div>`:""}
     <div class="field"><label for="mpQ">Scan kartu, atau ketik kode / nama / no HP</label><input id="mpQ" placeholder="mis. BG-7K3P-9QXM atau Rina" autocomplete="off" enterkeyhint="search"></div>
     <div class="scanbox" id="mpCam" hidden><video id="mpVid" playsinline muted></video></div>
     <div class="mlist" id="mpList"></div>
@@ -2099,6 +2121,7 @@ function memberPicker(){
     $("#mpList").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>useMember(members.find(x=>x.id===b.dataset.pick)));return r};
   $("#mpQ").oninput=list;
   $("#mpQ").onkeydown=e=>{if(e.key!=="Enter")return;e.preventDefault();const v=$("#mpQ").value,c=findCode(v);if(c)return useMember(c);const r=list();if(r.length===1)useMember(r[0]);else if(!r.length&&normCode(v).length>=10)toast("Kartu tidak terdaftar")};
+  if($("#mpSaldo"))$("#mpSaldo").onclick=()=>saldoModal(cm.id,memberPicker);
   if($("#mpIsi"))$("#mpIsi").onclick=()=>depForm(cm,"Isi",memberPicker);
   if($("#mpOff"))$("#mpOff").onclick=()=>{cur.member=null;closeModal();renderPos();toast("Member dilepas dari pesanan")};
   if($("#mpScan"))$("#mpScan").onclick=()=>camScan("#mpScan","#mpCam","#mpVid",useMember);
@@ -2112,9 +2135,10 @@ function memberShow(m){
   modal(`<h3>Kartu member</h3>
     <div class="memline" style="font-size:15px">${off?`<span class="pill wait">Nonaktif</span>`:tierPill(m.tier)} <b>${esc(m.name)}</b><span style="margin-left:auto">Saldo <b class="num">${rp(saldoOf(m.id))}</b></span></div>
     <p class="hint" style="margin:0">Kode ${esc(m.code)}${m.phone?" · WA "+esc(m.phone):""} · diskon ${memberPct(m)}% · member sejak ${new Date(m.since||Date.now()).toLocaleDateString("id-ID")}</p>
-    <div class="row">${off?"":`<button class="btn primary" id="msUse">Pakai di kasir</button><button class="btn ghost" id="msDep">Deposit</button>`}<button class="btn ghost" id="msCard">Kartu</button>${owner?`<button class="btn ghost" id="msEdit">Ubah</button>`:""}<button class="btn ghost" id="msAgain">Pindai lagi</button><button class="btn ghost" data-close>Tutup</button></div>`);
+    <div class="row">${off?"":`<button class="btn primary" id="msUse">Pakai di kasir</button><button class="btn ghost" id="msDep">Deposit</button>`}<button class="btn ghost" id="msSaldo">Cetak saldo</button><button class="btn ghost" id="msCard">Kartu</button>${owner?`<button class="btn ghost" id="msEdit">Ubah</button>`:""}<button class="btn ghost" id="msAgain">Pindai lagi</button><button class="btn ghost" data-close>Tutup</button></div>`);
   if($("#msUse"))$("#msUse").onclick=()=>{show("pos");useMember(m)};
   if($("#msDep"))$("#msDep").onclick=()=>depModal(m.id);
+  $("#msSaldo").onclick=()=>saldoModal(m.id,()=>memberShow(m));
   $("#msCard").onclick=()=>cardModal(m.id);
   if($("#msEdit"))$("#msEdit").onclick=()=>memberForm(m.id);
   $("#msAgain").onclick=memberLookup;
@@ -2236,7 +2260,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-11-49";
+const BUILD="2026-12-11-50";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
