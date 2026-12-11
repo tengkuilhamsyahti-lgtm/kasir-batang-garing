@@ -9,7 +9,9 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 | `index.html` | Aplikasi kasir (satu file) |
 | `manifest.json`, `sw.js`, `icon.svg` | Supaya bisa dipasang sebagai aplikasi dan jalan offline |
 | `apps-script/Code.gs` | Kode untuk Google Spreadsheet: rekap otomatis + dashboard pemilik |
-| `src/app.html` | Sumber tampilan (dipakai untuk membangun `index.html`) |
+| `src/app.html` | Sumber tampilan (dipakai untuk membangun `index.html` lewat `sh src/build.sh`) |
+| `kartu.html` | Kartu member digital untuk HP pelanggan |
+| `logo-kartu.svg` | Logo versi vektor (tajam di ukuran berapa pun), dipakai di kartu member |
 
 ## Fitur
 
@@ -43,6 +45,26 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **Bayar:** dari daftar Belum bayar → **Bayar**. Setelah dibayar, tanda BELUM BAYAR hilang dan pesanan keluar dari daftar. Nomor meja dan nama pemesan tercetak di struk.
 - **Cetak tagihan:** mencetak tagihan sementara untuk diantar ke meja. **Batalkan** hanya bisa dilakukan pemilik.
 - Saat tutup shift, aplikasi mengingatkan kalau masih ada pesanan belum dibayar dan menyebutkannya di laporan WhatsApp.
+
+## Indikator internet
+
+- Di bagian atas layar Kasir selalu ada tanda **Online** (hijau) atau **Offline** (merah). Aplikasi mengecek internet sungguhan tiap 30 detik, jadi WiFi yang tersambung tapi tanpa internet tetap terbaca Offline.
+- Kalau ada transaksi yang belum terkirim ke spreadsheet, jumlahnya ikut tampil (mis. *Online · 3 belum terkirim*). Ketuk tandanya untuk mengirim sekarang. Saat offline kasir tetap jalan; data dikirim otomatis begitu online lagi.
+
+## Member Gold & Platinum
+
+- **Daftar member** (pemilik): tab **Member → + Tambah member**. Isi nama, no WhatsApp, dan level (Gold atau Platinum). Setiap member mendapat kode kartu acak, mis. `BG-7K3P-9QXM`, yang juga tercetak sebagai QR.
+- **Diskon:** Gold 5% dan Platinum 10% (bisa diubah di halaman Member). Diskon dihitung dari harga menu sebelum pajak, tercetak di struk, dan ikut ke laporan, refund, dan spreadsheet (kolom *Diskon member*, *Member*, *Level member*, *Kode kartu*; tempel ulang `apps-script/Code.gs` lalu deploy versi baru).
+- **Di kasir:** ketuk **+ Member** di atas daftar pesanan, lalu scan QR pakai kamera tablet, atau ketik kode / nama / no HP. Alat scan USB/Bluetooth bisa langsung dipakai di layar Kasir tanpa membuka apa pun. Member juga ikut tersimpan di pesanan *Belum bayar*.
+- **Kartu fisik:** tombol **Kartu** di baris member → *Simpan gambar untuk percetakan* (depan dan belakang, 85,6 × 54 mm, 300 dpi, siap dibawa ke percetakan kartu PVC) atau *Cetak kartu* (ukuran asli di kertas A4, gunting lalu laminasi).
+- **Kartu digital:** *Kirim lewat WhatsApp* mengirim tautan `kartu.html` ke pelanggan. Pelanggan membukanya di HP, menekan *Tampilkan QR untuk kasir*, dan bisa menambahkannya ke layar utama. Semua isi kartu ada di tautan itu, tanpa server; kartu palsu tidak berguna karena kasir hanya menerima kode yang terdaftar.
+- **Deposit (saldo) member:** tombol **Deposit** di daftar member, atau **Isi deposit** di kotak Member saat di layar Kasir. Isi lewat Tunai, QRIS, atau Transfer; bukti isi deposit bisa dicetak. Saat bayar, pilih metode **Saldo** (muncul kalau ada member di pesanan); sisa saldo tercetak di struk. Refund transaksi yang dibayar dengan saldo bisa dikembalikan ke saldo. Pemilik bisa **Tarik saldo** (mengembalikan uang ke pelanggan).
+- **Level dari deposit** (bawaan, bisa dimatikan di halaman Member): daftar member wajib isi deposit awal, minimal Rp200.000 untuk Gold dan Rp500.000 untuk Platinum. Level hanya ditentukan dari deposit awal; isi ulang berikutnya tidak mengubah level (pemilik tetap bisa mengubahnya lewat *Ubah*).
+- **Kas & laporan:** deposit bukan omzet. Deposit tunai masuk hitungan *Seharusnya di laci*; struk tutup shift dan laporan WhatsApp menampilkan bagian *Deposit member*. Omzet tercatat saat saldo dipakai membayar (metode *Saldo member*). Spreadsheet mendapat sheet `Deposit`.
+- Kasir juga bisa membuka halaman Member untuk mendaftarkan member dan mengisi deposit; mengubah data, aturan diskon/deposit, dan menarik saldo hanya untuk pemilik.
+- **WhatsApp:** no WhatsApp wajib saat daftar member. Kartu digital dikirim lewat tombol *Kirim lewat WhatsApp*. Setiap struk (member atau bukan) punya kotak **Kirim ke WhatsApp**: nomor member terisi otomatis, untuk pelanggan biasa ketik nomornya. Bukti isi deposit juga bisa dikirim ke WhatsApp. Pilihan di halaman Member: *Kirim struk ke WhatsApp member otomatis setelah bayar* (WhatsApp terbuka, kasir tinggal ketuk Kirim).
+- **Kartu hilang:** buka *Ubah* → *Ganti kartu (kode baru)*; kode lama langsung tidak berlaku. Matikan *Member aktif* untuk menghentikan keanggotaan tanpa menghapus riwayat belanjanya.
+- File sumber: `src/app.html`, `src/kartu-src.js` (gambar kartu), `src/kartu-page.html` (halaman kartu digital), `src/qrcode.min.js` (pustaka QR, MIT). Susun ulang `index.html` dan `kartu.html` dengan `sh src/build.sh`.
 
 ## Konsumsi owner & pegawai
 
@@ -114,10 +136,13 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 
 ## Aplikasi Android (APK)
 
-- Unduh dari tablet: https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk lalu buka file-nya. Izinkan *pasang dari sumber tidak dikenal* untuk Chrome bila diminta.
-- APK ini membuka kasir web di Chrome (Trusted Web Activity), jadi printer Bluetooth tetap jalan, data yang sudah ada di Chrome ikut terbaca, dan pembaruan web langsung ikut tanpa memasang ulang.
-- Butuh Google Chrome terpasang di tablet.
-- APK dibangun otomatis oleh GitHub Actions (`.github/workflows/apk.yml`) dari folder `android/`.
+- Unduh dari tablet: https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk lalu buka file-nya. Izinkan *pasang dari sumber tidak dikenal* bila diminta.
+- APK ini berjalan sendiri **tanpa Chrome dan tanpa internet**: tampilan kasir dibawa di dalam APK, dan semua data tersimpan di tablet. Pembaruan tampilan kasir datang lewat APK baru; aplikasi menampilkan pemberitahuan *Versi baru aplikasi tersedia* lalu tinggal unduh dan pasang di atasnya (data tetap ada).
+- **Cadangan otomatis:** setiap hari dan setiap tutup shift, aplikasi menyimpan cadangan lengkap ke folder `Download/BatangGaring` (7 file terakhir disimpan). Salin folder itu sesekali ke HP/Google Drive supaya aman kalau tablet hilang atau rusak. Memulihkan: di layar *Buat akun pemilik* ketuk **Pulihkan dari file cadangan**, atau **Atur → Data → Pulihkan cadangan**, lalu pilih file terbaru. Android juga ikut mencadangkan data aplikasi ke akun Google kalau *Cadangan Google* di pengaturan tablet aktif.
+- Printer Bluetooth disambung langsung oleh aplikasi (Bluetooth klasik/SPP, atau BLE kalau printernya hanya BLE). Ketuk **Sambung printer**, pilih printer yang sudah dipasangkan di pengaturan Bluetooth tablet, atau ketuk **Cari printer baru**. Saat pertama kali, izinkan *Perangkat sekitar*. Aplikasi mengingat printernya dan menyambung ulang sendiri.
+- **Pindah dari APK lama (versi Chrome):** data lama tersimpan di Chrome, bukan di aplikasi. Sebelum memasang APK baru, buka aplikasi lama → **Atur → Data → Simpan cadangan lengkap** (file masuk ke folder Download). Pasang APK baru di atas yang lama (tidak perlu hapus), buka, lalu di layar *Buat akun pemilik* ketuk **Pindah dari aplikasi lama? Pulihkan dari file cadangan** dan pilih file tadi. Cara lain: ambil dari Supabase kalau data sudah tersinkron ke cloud.
+- APK ditandatangani dengan kunci tetap (secret `KEYSTORE_BASE64`), jadi versi baru selalu bisa dipasang di atas versi lama.
+- APK dibangun otomatis oleh GitHub Actions (`.github/workflows/apk.yml`) dari folder `android/`: di pull request hanya dibangun untuk diperiksa, di `main` diterbitkan ke Releases.
 
 ## Monitor pemilik (APK HP)
 
@@ -143,7 +168,21 @@ Aplikasi terpisah untuk HP pemilik: hanya melihat, tidak bisa mengubah data kasi
 4. **Deploy → New deployment → Web app**. Execute as: *Me*. Who has access: *Anyone*. Izinkan akses saat diminta.
 5. Salin URL yang berakhiran `/exec`.
 6. Di aplikasi kasir: tab **Atur**, tempel URL dan kunci yang sama, **Simpan**.
-7. Tombol **Buka dashboard pemilik** memberi link untuk HP pemilik.
+7. Ketuk **Tes koneksi**. Kalau muncul "Tersambung. Kunci rahasia cocok", sambungan sudah benar.
+8. Tombol **Buka dashboard pemilik** memberi link untuk HP pemilik.
+
+Aplikasi sekarang membaca balasan Apps Script: data baru ditandai terkirim kalau Apps Script menjawab "ok". Kalau kunci tidak cocok, data tetap disimpan di tablet dan muncul peringatan merah di **Atur**.
+
+## Rekap otomatis ke Google Drive
+
+1. Buka Apps Script dalam keadaan masuk ke akun Google pemilik (mis. batanggaringcoffe@gmail.com) dan pastikan isi `Code.gs` sudah versi terbaru.
+2. Di atas editor, pilih fungsi **pasangRekapOtomatis**, klik **Run**, lalu izinkan akses Google Drive.
+3. Folder **Rekap Aplikasi Kasir** muncul di Google Drive dengan subfolder per bulan. Setiap pagi (pukul 06–07) rekap hari kemarin disimpan sebagai spreadsheet + PDF: ringkasan omzet per metode bayar, refund, pengeluaran, HPP, laba, menu terjual, transaksi, shift.
+4. Setelah mengganti `Code.gs`, jangan lupa **Deploy → Manage deployments → Edit → New version** supaya Web App ikut diperbarui.
+
+## Dua perangkat kasir
+
+Nomor struk berisi kode perangkat, mis. `261021-A-007` (tanggal-kode-urutan). Setiap perangkat mendapat kode acak otomatis; ganti di **Atur → Toko → Kode perangkat ini** (mis. tablet utama `A`, HP `B`). Kode ini tidak ikut sinkron, jadi dua perangkat tidak pernah membuat nomor struk yang sama.
 
 ## Menjalankan
 
@@ -159,7 +198,9 @@ Aplikasi terpisah untuk HP pemilik: hanya melihat, tidak bisa mengubah data kasi
 
 ## Catatan
 
-- Data menu dan transaksi tersimpan di perangkat kasir (browser). Spreadsheet adalah cadangan dan rekapnya.
+- Data menu dan transaksi tersimpan di perangkat kasir, di IndexedDB (kapasitas besar). Versi lama memakai localStorage yang hanya muat ±5 MB; data lama dipindahkan otomatis saat versi baru pertama dibuka. Ukuran data terlihat di Atur → Data. Kalau penyimpanan gagal, muncul pita merah di atas layar.
+- Nomor struk tidak pernah dipakai ulang di hari yang sama, walau transaksi dihapus. Struk yang dicetak ulang dari laporan diberi tanda **SALINAN**.
+- Spreadsheet adalah cadangan dan rekapnya; antrean panjang dikirim bertahap 200 catatan sekali kirim.
 - Menu dimulai kosong. Isi lewat tab **Menu → + Tambah menu**; tombol **Simpan & tambah lagi** mempercepat input banyak menu.
 - Cadangkan menu lewat Atur → Salin data menu setelah selesai mengisi.
 - Bluetooth di iPhone/iPad belum didukung Safari; pakai tablet Android atau PC untuk printer Bluetooth.
