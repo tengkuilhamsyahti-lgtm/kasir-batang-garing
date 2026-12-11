@@ -445,24 +445,27 @@ td.r,th.r{text-align:right}
   <section class="view" id="v-member" hidden>
     <div class="page"><div class="page-in">
       <div class="row" style="justify-content:space-between;align-items:end">
-        <div><h1>Member</h1><p class="lead">Pelanggan member mendapat diskon otomatis saat kartunya di-scan di layar Kasir. Setiap member punya kartu fisik (dicetak) dan kartu digital (tautan yang dikirim lewat WhatsApp).</p></div>
+        <div><h1>Member</h1><p class="lead">Pelanggan member mendapat diskon otomatis saat kartunya di-scan di layar Kasir. Member bisa menyimpan deposit (saldo) dan membayar dari saldo itu. Setiap member punya kartu fisik (dicetak) dan kartu digital (tautan WhatsApp).</p></div>
         <button class="btn primary" id="addMember">+ Tambah member</button>
       </div>
       <div class="kpis">
         <div class="kpi"><div class="l">Member Gold</div><div class="v num" id="kMemGold">0</div></div>
         <div class="kpi"><div class="l">Member Platinum</div><div class="v num" id="kMemPlat">0</div></div>
+        <div class="kpi"><div class="l">Total saldo deposit</div><div class="v num" id="kMemSaldo">Rp0</div></div>
         <div class="kpi"><div class="l">Belanja member bulan ini</div><div class="v num" id="kMemSales">Rp0</div></div>
         <div class="kpi"><div class="l">Diskon diberikan bulan ini</div><div class="v num" id="kMemDisc">Rp0</div></div>
       </div>
-      <div class="panel"><div class="form-grid" style="align-items:end">
+      <div class="panel" id="mRules"><div class="form-grid" style="align-items:end">
         <div class="field"><label for="mGold">Diskon Gold (%)</label><input id="mGold" inputmode="numeric" maxlength="3"></div>
         <div class="field"><label for="mPlat">Diskon Platinum (%)</label><input id="mPlat" inputmode="numeric" maxlength="3"></div>
-        <div><button class="btn ghost" id="mDiscSave" style="width:100%">Simpan diskon</button></div></div>
-        <p class="hint" style="margin-top:8px">Diskon dihitung dari harga menu sebelum pajak. Mengubah persen hanya berlaku untuk transaksi berikutnya.</p></div>
+        <div class="field"><label for="mDepGold">Deposit min. Gold (Rp)</label><input id="mDepGold" class="money" inputmode="numeric"></div>
+        <div class="field"><label for="mDepPlat">Deposit min. Platinum (Rp)</label><input id="mDepPlat" class="money" inputmode="numeric"></div></div>
+        <label class="hint" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mDepTier" style="width:auto"> Level ditentukan dari deposit (daftar member wajib isi deposit awal; naik ke Platinum otomatis saat total deposit mencapai batas Platinum)</label>
+        <div class="row" style="margin-top:12px;align-items:center"><p class="hint" style="flex:1;min-width:220px">Diskon dihitung dari harga menu sebelum pajak. Perubahan hanya berlaku untuk transaksi berikutnya.</p><button class="btn ghost" id="mDiscSave">Simpan aturan member</button></div></div>
       <div class="row" style="align-items:center"><label class="search" style="flex:1;min-width:220px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mQ" type="search" placeholder="Cari nama, no HP, atau kode kartu…" autocomplete="off"></label>
         <select id="mTier" style="width:auto;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="">Semua level</option><option>Gold</option><option>Platinum</option><option value="off">Nonaktif</option></select></div>
       <div class="panel table-wrap"><table>
-        <thead><tr><th>Member</th><th>Level</th><th>Kode kartu</th><th class="r">Kunjungan</th><th class="r">Total belanja</th><th></th></tr></thead>
+        <thead><tr><th>Member</th><th>Level</th><th class="r">Saldo deposit</th><th>Kode kartu</th><th class="r">Kunjungan</th><th class="r">Total belanja</th><th></th></tr></thead>
         <tbody id="memberRows"></tbody>
       </table></div>
     </div></div>
@@ -685,7 +688,7 @@ let bahan=store.get("bahan",[]),moves=store.get("moves",[]);
 const saveBahan=()=>store.set("bahan",bahan),saveMoves=()=>store.set("moves",moves);
 let trx=store.get("trx",[]);
 let refunds=store.get("refunds",[]);const saveRefunds=()=>store.set("refunds",refunds);
-let cfg=Object.assign({name:"Batang Garing Coffee",addr:"",tax:0,footer:"Terima kasih sudah ngopi di Batang Garing!",paper:32,autoPrint:1,sheet:"",key:"",wa:"",memberGold:5,memberPlat:10},store.get("cfg",{}));
+let cfg=Object.assign({name:"Batang Garing Coffee",addr:"",tax:0,footer:"Terima kasih sudah ngopi di Batang Garing!",paper:32,autoPrint:1,sheet:"",key:"",wa:"",memberGold:5,memberPlat:10,depTier:1,depGold:500000,depPlat:1000000},store.get("cfg",{}));
 let cart=[];let cat="Semua";let q="";
 // Bagian usaha: menu & stok Kafe dipisah dari Ice Cream
 const DIVS=["Kafe","Ice Cream"];let div=store.get("div","Kafe");if(!DIVS.includes(div))div="Kafe";
@@ -700,6 +703,10 @@ let cur={id:null,table:"",name:""};
 let kons=store.get("kons",[]);const saveKons=()=>store.set("kons",kons);
 // member: {id,code,name,phone,tier:"Gold"|"Platinum",since,active,note}. Diskon per level diatur di halaman Member.
 let members=store.get("members",[]);const saveMembers=()=>store.set("members",members);
+// deposit member: {id,member,memberName,code,type:"Isi"|"Pakai"|"Kembali"|"Tarik",amount (+ menambah saldo, - mengurangi),method,time,shift,by,trxNo,saldo,synced}
+let deps=store.get("deps",[]);const saveDeps=()=>store.set("deps",deps);
+const SALDO="Saldo member";
+const saldoOf=id=>deps.reduce((a,d)=>d.member===id?a+d.amount:a,0);
 // Jam berjalan di layar kasir
 const TZ=(()=>{const o=-new Date().getTimezoneOffset()/60;return o===7?"WIB":o===8?"WITA":o===9?"WIT":""})();
 const jam=(d,sec)=>d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",...(sec?{second:"2-digit"}:{})}).replace(/\./g,":");
@@ -732,7 +739,7 @@ function toast(msg){const t=document.createElement("div");t.className="toast";t.
 
 // ---------- navigasi ----------
 document.querySelectorAll(".nav[data-view]").forEach(b=>b.onclick=()=>show(b.dataset.view));
-const OWNER_VIEWS=["menu","member","settings"];
+const OWNER_VIEWS=["menu","settings"];
 function renderDivTabs(){
   document.querySelectorAll(".divtabs").forEach(t=>{t.innerHTML=DIVS.map(d=>`<button role="tab" aria-selected="${d===div}" data-div="${d}">${d}<span class="n">${menu.filter(m=>mDiv(m)===d).length}</span></button>`).join("");
     t.querySelectorAll("[data-div]").forEach(b=>b.onclick=()=>{div=b.dataset.div;store.set("div",div);cat="Semua";renderDivTabs();
@@ -810,13 +817,16 @@ $("#payBtn").onclick=()=>{
   const round=[t.total,Math.ceil(t.total/5000)*5000,Math.ceil(t.total/10000)*10000,Math.ceil(t.total/50000)*50000,Math.ceil(t.total/100000)*100000,Math.ceil(t.total/100000)*100000+50000].filter((v,i,a)=>v>=t.total&&a.indexOf(v)===i).slice(0,5);
   let kp="";
   modal(`<h3>Pembayaran · ${esc(tableLabel(cur.table))}${cur.name?" · "+esc(cur.name):""}</h3>${t.m?`<div class="memline"><span class="tier ${t.m.tier==="Platinum"?"plat":"gold"}">${t.m.tier}</span> <b>${esc(t.m.name)}</b> · diskon ${t.pct}% (−${rp(t.disc)})</div>`:""}<div><div class="hint">Total tagihan</div><div class="big-total num">${rp(t.total)}</div></div>
-    <div class="methods">${["Tunai","QRIS","Transfer"].map(m=>`<button data-m="${m}" aria-pressed="${m==="Tunai"}">${m}</button>`).join("")}</div>
+    <div class="methods">${["Tunai","QRIS","Transfer",...(t.m?[SALDO]:[])].map(m=>`<button data-m="${m}" aria-pressed="${m==="Tunai"}">${m===SALDO?`Saldo<small style="display:block;font-size:11px;font-weight:600">${rp(saldoOf(t.m.id))}</small>`:m}</button>`).join("")}</div>
     <div id="cashBox" style="display:grid;gap:10px"><div class="field"><label for="paid">Uang diterima</label><input id="paid" class="money" inputmode="none" readonly value="${t.total.toLocaleString("id-ID")}" autocomplete="off"></div>
     <div class="quick paybtns">${round.map(v=>`<button class="btn ghost" data-v="${v}" aria-pressed="${v===t.total}">${v===t.total?"Uang pas":rp(v)}</button>`).join("")}<button class="btn ghost" id="paidOther" aria-pressed="false">Lainnya</button></div>
     <div id="paidPad" hidden><p class="hint" style="margin:0 0 6px">Ketik jumlah uang yang diterima dari pelanggan.</p><div class="keypad cashpad">${["1","2","3","000","4","5","6","0","7","8","9","del"].map(k=>`<button type="button" data-k="${k}"${k==="del"?' aria-label="Hapus"':""}>${k==="del"?"⌫":k}</button>`).join("")}</div></div></div>
     <div class="change" id="chg"><span>Kembalian</span><b class="num">Rp0</b></div>
     <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="confirmPay">Selesaikan</button></div>`);
-  const upd=()=>{paid=+String($("#paid").value).replace(/\D/g,"")||0;const c=method==="Tunai"?paid-t.total:0;
+  const upd=()=>{paid=+String($("#paid").value).replace(/\D/g,"")||0;
+    if(method===SALDO){const sd=saldoOf(t.m.id),k=sd-t.total;$("#chg").classList.toggle("short",k<0);
+      $("#chg").innerHTML=k<0?`<span>Saldo kurang · isi deposit dulu</span><b class="num">${rp(-k)}</b>`:`<span>Sisa saldo</span><b class="num">${rp(k)}</b>`;$("#confirmPay").disabled=k<0;return}
+    const c=method==="Tunai"?paid-t.total:0;
     $("#chg").classList.toggle("short",c<0);$("#chg").innerHTML=c<0?`<span>Uang kurang</span><b class="num">${rp(-c)}</b>`:`<span>Kembalian</span><b class="num">${rp(c)}</b>`;$("#confirmPay").disabled=c<0};
   const setPaid=v=>{$("#paid").value=v?(+v).toLocaleString("id-ID"):"";upd()};
   const pressed=el=>document.querySelectorAll(".paybtns button").forEach(b=>b.setAttribute("aria-pressed",b===el));
@@ -830,9 +840,11 @@ $("#payBtn").onclick=()=>{
   $("#confirmPay").onclick=()=>{
     const sh=openShift();
     if(!sh||!me){closeModal();return toast("Buka shift dulu sebelum menerima pembayaran")}
+    if(method===SALDO&&(!t.m||saldoOf(t.m.id)<t.total))return toast("Saldo member tidak cukup");
     const tr={cashier:me.name,cashierId:me.id,shift:sh.id,no:nextNo(true),time:new Date().toISOString(),items:cart.map(l=>({...l,div:divOf(l)})),gross:t.gross,disc:t.disc,sub:t.sub,tax:t.tax,total:t.total,method,paid:method==="Tunai"?paid:t.total,change:method==="Tunai"?paid-t.total:0,synced:false};
     tr.table=cur.table;if(cur.name)tr.customer=cur.name;
     if(t.m)tr.member={id:t.m.id,code:t.m.code,name:t.m.name,tier:t.m.tier,pct:t.pct};
+    if(method===SALDO)tr.saldo=addDep(t.m,"Pakai",-t.total,{trxNo:tr.no}).saldo;
     applySale(tr);trx.push(tr);saveTrx();cart=[];
     if(cur.id){orders=orders.filter(o=>o.id!==cur.id);saveOrders()}cur={id:null,table:"",name:""};$("#cart").classList.remove("open");renderPos();
     syncPending();
@@ -861,6 +873,7 @@ function receiptText(tr,copy){
   if(tr.tax)out.push(lr(`Pajak ${cfg.tax}%`,n(tr.tax)));
   out.push(lr("TOTAL","Rp"+n(tr.total)),lr(tr.method,n(tr.paid)));
   if(tr.method==="Tunai")out.push(lr("Kembali",n(tr.change)));
+  if(tr.method===SALDO&&tr.saldo!=null)out.push(lr("Sisa saldo",n(tr.saldo)));
   const rfs=tr.no?refunds.filter(r=>r.trxNo===tr.no):[];
   if(rfs.length){out.push(line);rfs.forEach(r=>out.push(lr("Refund "+new Date(r.time).toLocaleDateString("id-ID",{day:"2-digit",month:"short"}),"-"+n(r.amount))));out.push(lr("BERSIH","Rp"+n(tr.total-rfs.reduce((a,r)=>a+r.amount,0))))}
   out.push(line,...wrap(cfg.footer||"",W).map(center));
@@ -1019,11 +1032,11 @@ async function syncOnce(manual){
     for(let round=0;round<50;round++){
       const pend=head(trx.filter(t=>!t.synced&&!t.sample)),pendS=head(shifts.filter(s=>s.end&&!s.synced));
       const pendE=head(exps.filter(x=>!x.synced&&shifts.some(s=>s.id===x.shift&&s.end))),pendM=head(moves.filter(x=>!x.synced));
-      const pendK=head(kons.filter(x=>!x.synced)),pendR=head(refunds.filter(x=>!x.synced));
-      if(!pend.length&&!pendS.length&&!pendE.length&&!pendM.length&&!pendK.length&&!pendR.length){if(manual&&!round)toast("Semua transaksi sudah terkirim");break}
-      const res=await sheetPost(cfg.sheet,{key:cfg.key,store:cfg.name,transactions:pend,shifts:pendS,expenses:pendE,moves:pendM,konsumsi:pendK,refunds:pendR,stock:bahan.map(b=>({id:b.id,name:b.name,unit:b.unit,stock:b.stock,min:b.min,cost:b.cost,div:bDiv(b)}))});
+      const pendK=head(kons.filter(x=>!x.synced)),pendR=head(refunds.filter(x=>!x.synced)),pendD=head(deps.filter(x=>!x.synced));
+      if(!pend.length&&!pendS.length&&!pendE.length&&!pendM.length&&!pendK.length&&!pendR.length&&!pendD.length){if(manual&&!round)toast("Semua transaksi sudah terkirim");break}
+      const res=await sheetPost(cfg.sheet,{key:cfg.key,store:cfg.name,transactions:pend,shifts:pendS,expenses:pendE,moves:pendM,konsumsi:pendK,refunds:pendR,deposits:pendD,stock:bahan.map(b=>({id:b.id,name:b.name,unit:b.unit,stock:b.stock,min:b.min,cost:b.cost,div:bDiv(b)}))});
       if(!/^ok\b/.test(res))throw new Error(sheetMsg(res));
-      shUi("");pend.forEach(t=>t.synced=true);saveTrx();pendS.forEach(x=>x.synced=true);saveShifts();pendE.forEach(x=>x.synced=true);saveExps();pendM.forEach(x=>x.synced=true);saveMoves();pendK.forEach(x=>x.synced=true);saveKons();pendR.forEach(x=>x.synced=true);saveRefunds();
+      shUi("");pend.forEach(t=>t.synced=true);saveTrx();pendS.forEach(x=>x.synced=true);saveShifts();pendE.forEach(x=>x.synced=true);saveExps();pendM.forEach(x=>x.synced=true);saveMoves();pendK.forEach(x=>x.synced=true);saveKons();pendR.forEach(x=>x.synced=true);saveRefunds();pendD.forEach(x=>x.synced=true);saveDeps();
       sent+=pend.length;
     }
     if(manual&&sent)toast(`${sent} transaksi terkirim ke spreadsheet`);
@@ -1369,8 +1382,11 @@ function closeShiftForm(){
     const rf=refunds.filter(r=>r.shift===s.id),rfCash=rf.filter(r=>r.method==="Tunai").reduce((a,r)=>a+r.amount,0);
     s.refund={n:rf.length,total:rf.reduce((a,r)=>a+r.amount,0),cash:rfCash,sub:rf.reduce((a,r)=>a+r.sub,0),hppBack:rf.reduce((a,r)=>a+r.hppBack,0),list:rf.map(r=>({no:r.trxNo,amount:r.amount,method:r.method,reason:r.reason,by:r.approvedBy}))};
     s.byDiv=divSales(list,rf);s.items=shiftItems(list,rf);
+    const dp=deps.filter(x=>x.shift===s.id&&(x.type==="Isi"||x.type==="Tarik")),dpCash=dp.filter(x=>x.method==="Tunai").reduce((a,x)=>a+x.amount,0);
+    s.deposit={n:dp.filter(x=>x.type==="Isi").length,isi:dp.filter(x=>x.type==="Isi").reduce((a,x)=>a+x.amount,0),tarik:-dp.filter(x=>x.type==="Tarik").reduce((a,x)=>a+x.amount,0),cash:dpCash,
+      byMethod:dp.filter(x=>x.type==="Isi").reduce((o,x)=>(o[x.method]=(o[x.method]||0)+x.amount,o),{})};
     Object.assign(s,{end:new Date().toISOString(),counted:+raw,cashSales:cash,nonCash:list.reduce((a,t)=>a+t.total,0)-cash,byMethod,trxCount:list.length,
-      expTotal:ex.reduce((a,x)=>a+x.amount,0),expCash:exCash,expected:s.openCash+cash-exCash-rfCash,closedBy:me.name,
+      expTotal:ex.reduce((a,x)=>a+x.amount,0),expCash:exCash,expected:s.openCash+cash-exCash-rfCash+dpCash,closedBy:me.name,
       kons:konsSummary(kons.filter(k=>k.shift===s.id)),unpaid:{n:orders.length,total:orders.reduce((a,o)=>a+orderTotal(o),0)},netSales:list.reduce((a,t)=>a+t.sub,0)-s.refund.sub,hpp:list.reduce((a,t)=>a+(t.hpp||0),0)-s.refund.hppBack,usage:shiftUsage(s.id),low:bahan.filter(isLow).map(b=>`${b.name} (${fq(b.stock)} ${b.unit})`)});
     s.diff=s.counted-s.expected;saveShifts();syncPending(false);showShiftRecap(s);autoBackup(true);
     if(+(cfg.autoShift??1)){if(printer)printLines(shiftLines(s));else setTimeout(()=>toast("Printer belum tersambung. Ketuk Cetak struk total setelah printer disambung."),1200)}
@@ -1401,11 +1417,12 @@ function shiftLines(s){
     "PEMBAYARAN",...Object.entries(s.byMethod).map(([m,v])=>lr(m,n(v))),lr("TOTAL PENJUALAN",n(gross)),...(rfT?[lr("Refund","-"+n(rfT)),lr("TOTAL BERSIH",n(gross-rfT))]:[]),line,
     ...(s.byDiv&&s.byDiv["Ice Cream"]?["PER BAGIAN (sblm pajak)",...DIVS.map(d=>lr(d,n(s.byDiv[d]||0))),line]:[]),
     ...(s.refund&&s.refund.n?["REFUND",...s.refund.list.map(r=>lr(r.no+(r.method==="Tunai"?"":"*"),"-"+n(r.amount))),lr("Total refund","-"+n(s.refund.total)),line]:[]),
+    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik)?["DEPOSIT MEMBER (bukan omzet)",...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>lr("Isi "+m,n(v))),...(s.deposit.tarik?[lr("Tarik saldo","-"+n(s.deposit.tarik))]:[]),line]:[]),
     ...(shiftExps(s).length?["PENGELUARAN",...shiftExps(s).map(x=>lr(x.cat+(x.src==="Laci"?"":"*"),n(x.amount))),lr("Total pengeluaran",n(s.expTotal||0)),line]:[]),
     ...(s.hpp?[lr("Penjualan (tanpa pajak)",n(s.netSales)),lr("HPP",n(s.hpp)),lr("LABA KOTOR",n(s.netSales-s.hpp)),line]:[]),
     ...(s.kons&&s.kons.qty?["KONSUMSI OWNER/PEGAWAI",...s.kons.people.map(p=>lr(`${p.who} (${p.qty})`,n(p.value))),lr("Nilai jual",n(s.kons.value)),lr("HPP konsumsi",n(s.kons.hpp)),line]:[]),
     ...(s.usage&&s.usage.length?["STOK KELUAR / SISA",...s.usage.map(u=>lr(u.name,fq(u.qty)+" / "+fq(u.left)+" "+u.unit)),line]:[]),
-    lr("Modal awal",n(s.openCash)),lr("Penjualan tunai",n(s.cashSales)),lr("Pengeluaran dr laci",n(s.expCash||0)),...(s.refund&&s.refund.cash?[lr("Refund tunai",n(s.refund.cash))]:[]),
+    lr("Modal awal",n(s.openCash)),lr("Penjualan tunai",n(s.cashSales)),lr("Pengeluaran dr laci",n(s.expCash||0)),...(s.refund&&s.refund.cash?[lr("Refund tunai",n(s.refund.cash))]:[]),...(s.deposit&&s.deposit.cash?[lr("Deposit member tunai",n(s.deposit.cash))]:[]),
     lr("Seharusnya di laci",n(s.expected)),lr("Uang dihitung",n(s.counted)),lr("SELISIH",(s.diff>0?"+":"")+n(s.diff)),line,lr("Ditutup oleh",s.closedBy),lr("Dicetak",t(new Date())),...(shiftExps(s).some(x=>x.src!=="Laci")?["* bukan dari laci kasir"]:[]),"",center("Tanda tangan kasir"),"","",center("(____________________)")];
 }
 function showShiftRecap(s){
@@ -1415,11 +1432,12 @@ function showShiftRecap(s){
     ${Object.entries(s.byMethod).map(([m,v])=>`<div><span>${esc(m)}</span><span>${rp(v)}</span></div>`).join("")}
     ${s.byDiv&&s.byDiv["Ice Cream"]?DIVS.map(d=>`<div><span>Penjualan ${d}</span><span>${rp(s.byDiv[d]||0)}</span></div>`).join(""):""}
     ${s.refund&&s.refund.n?`<div><span>Refund (${s.refund.n})</span><span>−${rp(s.refund.total)}</span></div>`:""}
+    ${s.deposit&&s.deposit.isi?`<div><span>Deposit member masuk (${s.deposit.n})</span><span>${rp(s.deposit.isi)}</span></div>`:""}
     <div><span>Pengeluaran (${shiftExps(s).length})</span><span>${rp(s.expTotal||0)}</span></div>
     ${s.kons&&s.kons.qty?`<div><span>Konsumsi staf (${s.kons.qty} item)</span><span>${rp(s.kons.value)}</span></div>`:""}
     ${s.hpp?`<div><span>HPP</span><span>${rp(s.hpp)}</span></div><div><span>Laba kotor</span><span>${rp(s.netSales-s.hpp)}</span></div>`:""}
     <div><span>Modal awal</span><span>${rp(s.openCash)}</span></div><div><span>Penjualan tunai</span><span>${rp(s.cashSales)}</span></div>
-    <div><span>Pengeluaran dari laci</span><span>−${rp(s.expCash||0)}</span></div>${s.refund&&s.refund.cash?`<div><span>Refund tunai</span><span>−${rp(s.refund.cash)}</span></div>`:""}
+    <div><span>Pengeluaran dari laci</span><span>−${rp(s.expCash||0)}</span></div>${s.refund&&s.refund.cash?`<div><span>Refund tunai</span><span>−${rp(s.refund.cash)}</span></div>`:""}${s.deposit&&s.deposit.cash?`<div><span>Deposit member tunai</span><span>${s.deposit.cash<0?"−":"+"}${rp(Math.abs(s.deposit.cash))}</span></div>`:""}
     <div><span>Seharusnya di laci</span><span>${rp(s.expected)}</span></div><div><span>Uang dihitung</span><span>${rp(s.counted)}</span></div></div>
     <div class="change ${d===0?"":"short"}"><span>${d===0?"Kas pas":d>0?"Kas lebih":"Kas kurang"}</span><b class="num">${rp(Math.abs(d))}</b></div>
     ${waNum(cfg.wa)?`<p class="hint">Laporan sudah dibuka di WhatsApp. Kalau belum terkirim, ketuk Kirim ke WhatsApp.${navigator.onLine?"":" Saat ini offline: tekan Kirim di WhatsApp, pesan akan terkirim otomatis begitu internet kembali."}</p>`:`<p class="hint">Nomor WhatsApp penerima belum diisi. Pemilik bisa mengisinya di Atur.</p>`}
@@ -1753,8 +1771,9 @@ function waText(s){
     ...(s.usage&&s.usage.length?[`*Stok keluar (sisa)*`,...s.usage.map(u=>`- ${u.name}: ${fq(u.qty)} ${u.unit} (sisa ${fq(u.left)} ${u.unit})`),``]:[]),
     ...(s.low&&s.low.length?[`*Stok menipis, perlu belanja:*`,...s.low.map(x=>`- ${x}`),``]:[]),
     ...(s.kons&&s.kons.qty?[`*Konsumsi owner & pegawai* (${s.kons.qty} item)`,...s.kons.people.map(p=>`- ${p.who}: ${p.items} (${rp(p.value)})`),`Nilai jual: ${rp(s.kons.value)} · HPP: ${rp(s.kons.hpp)}`,``]:[]),
+    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik)?[`*Deposit member* (bukan omzet)`,...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>`- Isi via ${m}: ${rp(v)}`),...(s.deposit.tarik?[`- Tarik saldo: -${rp(s.deposit.tarik)}`]:[]),``]:[]),
     ...(s.unpaid&&s.unpaid.n?[`*Pesanan belum dibayar:* ${s.unpaid.n} (${rp(s.unpaid.total)})`,``]:[]),
-    `*Kas laci*`,`Modal awal: ${rp(s.openCash)}`,`+ Penjualan tunai: ${rp(s.cashSales)}`,`- Pengeluaran dari laci: ${rp(s.expCash||0)}`,...(s.refund&&s.refund.cash?[`- Refund tunai: ${rp(s.refund.cash)}`]:[]),`= Seharusnya: ${rp(s.expected)}`,`Dihitung kasir: ${rp(s.counted)}`,
+    `*Kas laci*`,`Modal awal: ${rp(s.openCash)}`,`+ Penjualan tunai: ${rp(s.cashSales)}`,`- Pengeluaran dari laci: ${rp(s.expCash||0)}`,...(s.refund&&s.refund.cash?[`- Refund tunai: ${rp(s.refund.cash)}`]:[]),...(s.deposit&&s.deposit.cash?[`${s.deposit.cash<0?"-":"+"} Deposit member tunai: ${rp(Math.abs(s.deposit.cash))}`]:[]),`= Seharusnya: ${rp(s.expected)}`,`Dihitung kasir: ${rp(s.counted)}`,
     `Selisih: *${d===0?"PAS":(d>0?"LEBIH ":"KURANG ")+rp(Math.abs(d))}*`,``,`Bersih shift (penjualan - pengeluaran): *${omzet<(s.expTotal||0)?"-":""}${rp(Math.abs(omzet-(s.expTotal||0)))}*`].join("\n");
 }
 
@@ -1815,6 +1834,7 @@ function refundForm(tr){
       items:tr.items.map((l,i)=>({idx:i,id:l.id,name:l.name,price:l.price,qty:q[i],hpp:l.hpp||0})).filter(x=>x.qty>0),
       sub:c.sub,tax:c.tax,amount:c.amount,method:$("#rfMethod").value,reason:$("#rfWhy").value,note:$("#rfNote").value.trim(),restock,hppBack:0,table:tr.table||"",customer:tr.customer||"",synced:false};
     if(tr.disc)rf.f=trF(tr); // refund dari transaksi berdiskon member: nilai item dihitung setelah diskon
+    if(rf.method===SALDO&&tr.member){const mm=members.find(x=>x.id===tr.member.id)||{id:tr.member.id,name:tr.member.name,code:tr.member.code,tier:tr.member.tier};rf.saldo=addDep(mm,"Kembali",rf.amount,{trxNo:tr.no,note:rf.no}).saldo}
     rf.hpp=rf.items.reduce((a,x)=>a+x.hpp*x.qty,0);
     if(restock){rf.hppBack=rf.hpp;const use={};
       rf.items.forEach(x=>{const m=menu.find(y=>y.id===x.id);((m&&m.recipe)||[]).forEach(r=>{if(bahan.some(b=>b.id===r.b))use[r.b]=(use[r.b]||0)+r.q*x.qty})});
@@ -1862,44 +1882,125 @@ const pctOfTier=t=>memberPct({tier:t});
 function memberStats(){const o={};trx.forEach(t=>{if(t.member&&!t.sample){const x=o[t.member.id]=o[t.member.id]||{n:0,total:0,last:null};x.n++;x.total+=t.total-trxRefund(t);x.last=t.time}});return o}
 function memberMatch(m,q){if(!q)return true;const n=normCode(q),d=String(q).replace(/\D/g,"");
   return m.name.toLowerCase().includes(q.toLowerCase())||(n.length>=3&&normCode(m.code).includes(n))||(d.length>=4&&String(m.phone||"").replace(/\D/g,"").includes(d))}
+const isOwner=()=>!!me&&me.role==="owner";
 function renderMembers(){
-  const act=members.filter(m=>m.active!==false),st=memberStats(),d=new Date(),from=new Date(d.getFullYear(),d.getMonth(),1);
+  const act=members.filter(m=>m.active!==false),st=memberStats(),d=new Date(),from=new Date(d.getFullYear(),d.getMonth(),1),owner=isOwner();
   const mt=trx.filter(t=>t.member&&!t.sample&&new Date(t.time)>=from);
   $("#kMemGold").textContent=act.filter(m=>m.tier!=="Platinum").length;$("#kMemPlat").textContent=act.filter(m=>m.tier==="Platinum").length;
+  $("#kMemSaldo").textContent=rp(deps.reduce((a,x)=>a+x.amount,0));
   $("#kMemSales").textContent=rp(mt.reduce((a,t)=>a+t.total,0));$("#kMemDisc").textContent=rp(mt.reduce((a,t)=>a+(t.disc||0),0));
-  if(document.activeElement!==$("#mGold"))$("#mGold").value=cfg.memberGold;if(document.activeElement!==$("#mPlat"))$("#mPlat").value=cfg.memberPlat;
+  $("#mRules").hidden=!owner;
+  if(owner&&!$("#mRules").contains(document.activeElement)){$("#mGold").value=cfg.memberGold;$("#mPlat").value=cfg.memberPlat;
+    $("#mDepGold").value=(+cfg.depGold||0).toLocaleString("id-ID");$("#mDepPlat").value=(+cfg.depPlat||0).toLocaleString("id-ID");$("#mDepTier").checked=!!+cfg.depTier}
   const q=$("#mQ").value.trim(),tf=$("#mTier").value;
   const list=members.filter(m=>(tf==="off"?m.active===false:(m.active!==false&&(!tf||m.tier===tf)))&&memberMatch(m,q)).sort((a,b)=>a.name.localeCompare(b.name,"id"));
   $("#memberRows").innerHTML=list.map(m=>{const s=st[m.id]||{n:0,total:0};return `<tr><td><b>${esc(m.name)}</b>${m.phone?`<div class="hint">${esc(m.phone)}</div>`:""}</td>
-    <td>${m.active===false?`<span class="pill wait">Nonaktif</span>`:tierPill(m.tier)}</td><td class="num">${esc(m.code)}</td><td class="r num">${s.n}</td><td class="r num">${rp(s.total)}</td>
-    <td class="r"><div class="row" style="justify-content:end;gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" data-card="${m.id}">Kartu</button><button class="btn ghost sm" data-me="${m.id}">Ubah</button></div></td></tr>`}).join("")
-    ||`<tr><td colspan="6" class="hint" style="padding:24px 8px">${members.length?"Member tidak ditemukan.":"Belum ada member. Ketuk <b>+ Tambah member</b> untuk mendaftarkan pelanggan pertama."}</td></tr>`;
+    <td>${m.active===false?`<span class="pill wait">Nonaktif</span>`:tierPill(m.tier)}</td><td class="r num"><b>${rp(saldoOf(m.id))}</b></td><td class="num">${esc(m.code)}</td><td class="r num">${s.n}</td><td class="r num">${rp(s.total)}</td>
+    <td class="r"><div class="row" style="justify-content:end;gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" data-dep="${m.id}">Deposit</button><button class="btn ghost sm" data-card="${m.id}">Kartu</button>${owner?`<button class="btn ghost sm" data-me="${m.id}">Ubah</button>`:""}</div></td></tr>`}).join("")
+    ||`<tr><td colspan="7" class="hint" style="padding:24px 8px">${members.length?"Member tidak ditemukan.":"Belum ada member. Ketuk <b>+ Tambah member</b> untuk mendaftarkan pelanggan pertama."}</td></tr>`;
+  $("#memberRows").querySelectorAll("[data-dep]").forEach(b=>b.onclick=()=>depModal(b.dataset.dep));
   $("#memberRows").querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>cardModal(b.dataset.card));
   $("#memberRows").querySelectorAll("[data-me]").forEach(b=>b.onclick=()=>memberForm(b.dataset.me));
 }
 $("#mQ").oninput=renderMembers;$("#mTier").onchange=renderMembers;
 $("#addMember").onclick=()=>memberForm(null);
-$("#mDiscSave").onclick=()=>{const g=+$("#mGold").value.replace(/\D/g,""),p=+$("#mPlat").value.replace(/\D/g,"");
-  if(g>100||p>100)return toast("Diskon maksimal 100%");cfg.memberGold=g;cfg.memberPlat=p;saveCfg();renderMembers();toast(`Diskon disimpan: Gold ${g}%, Platinum ${p}%`)};
+const moneyIn=el=>el&&(el.oninput=()=>{const v=el.value.replace(/\D/g,"");el.value=v?(+v).toLocaleString("id-ID"):""});
+moneyIn($("#mDepGold"));moneyIn($("#mDepPlat"));
+const numOf=v=>+String(v||"").replace(/\D/g,"")||0;
+$("#mDiscSave").onclick=()=>{if(!isOwner())return;const g=numOf($("#mGold").value),p=numOf($("#mPlat").value),dg=numOf($("#mDepGold").value),dp=numOf($("#mDepPlat").value);
+  if(g>100||p>100)return toast("Diskon maksimal 100%");if($("#mDepTier").checked&&(!dg||dp<dg))return toast("Deposit Platinum harus lebih besar dari deposit Gold");
+  Object.assign(cfg,{memberGold:g,memberPlat:p,depGold:dg,depPlat:dp,depTier:$("#mDepTier").checked?1:0});saveCfg();renderMembers();toast("Aturan member disimpan")};
+// level dari total deposit yang pernah diisi (tidak turun saat saldo dipakai)
+const isiTotal=id=>deps.reduce((a,x)=>x.member===id&&x.type==="Isi"?a+x.amount:a,0);
+const tierFor=v=>v>=(+cfg.depPlat||Infinity)?"Platinum":v>=(+cfg.depGold||0)?"Gold":null;
+const methodBtns=(id,list,sel)=>`<div class="methods" id="${id}">${list.map(m=>`<button type="button" data-pm="${m}" aria-pressed="${m===sel}">${m}</button>`).join("")}</div>`;
+function pickMethod(id,cb){let v=$("#"+id+" [aria-pressed=true]")?.dataset.pm;document.querySelectorAll(`#${id} [data-pm]`).forEach(b=>b.onclick=()=>{v=b.dataset.pm;document.querySelectorAll(`#${id} [data-pm]`).forEach(x=>x.setAttribute("aria-pressed",x===b));cb&&cb(v)});return()=>v}
+const quickAmt=(id,vals)=>`<div class="quick" id="${id}">${vals.map(v=>`<button type="button" class="btn ghost sm" data-qa="${v}">${v>=1e6?(v/1e6)+" jt":(v/1000)+" rb"}</button>`).join("")}</div>`;
 function memberForm(id){
-  const m=id?members.find(x=>x.id===id):{name:"",phone:"",tier:"Gold",note:"",active:true};
+  const m=id?members.find(x=>x.id===id):{name:"",phone:"",tier:"Gold",note:"",active:true},byDep=!id&&!!+cfg.depTier,owner=isOwner();
+  if(!id&&!openShift())return toast("Buka shift dulu: deposit awal dicatat di shift yang sedang berjalan");
   modal(`<h3>${id?"Ubah member":"Member baru"}</h3>
     <div class="field"><label for="mfName">Nama pelanggan</label><input id="mfName" value="${esc(m.name)}" placeholder="mis. Rina Wulandari" autocomplete="off"></div>
     <div class="form-grid"><div class="field"><label for="mfPhone">No WhatsApp</label><input id="mfPhone" inputmode="tel" value="${esc(m.phone||"")}" placeholder="08xx" autocomplete="off"></div>
-    <div class="field"><label for="mfTier">Level</label><select id="mfTier">${["Gold","Platinum"].map(t=>`<option value="${t}" ${t===m.tier?"selected":""}>${t} (diskon ${pctOfTier(t)}%)</option>`).join("")}</select></div></div>
+    ${byDep?"":`<div class="field"><label for="mfTier">Level</label><select id="mfTier" ${id&&!owner?"disabled":""}>${["Gold","Platinum"].map(t=>`<option value="${t}" ${t===m.tier?"selected":""}>${t} (diskon ${pctOfTier(t)}%)</option>`).join("")}</select></div>`}</div>
+    ${id?"":`<div class="field"><label for="mfDep">Deposit awal (Rp)${byDep?"":" · boleh kosong"}</label><input id="mfDep" class="money" inputmode="numeric" placeholder="${byDep?(+cfg.depGold).toLocaleString("id-ID"):"0"}" autocomplete="off"></div>
+      ${quickAmt("mfQuick",byDep?[+cfg.depGold,+cfg.depPlat].filter(Boolean):[100000,200000,500000])}
+      ${methodBtns("mfPm",["Tunai","QRIS","Transfer"],"Tunai")}
+      <div class="memline" id="mfTierInfo">${byDep?`Gold mulai ${rp(cfg.depGold)} · Platinum mulai ${rp(cfg.depPlat)}`:"Deposit menjadi saldo yang bisa dipakai membayar."}</div>`}
     <div class="field"><label for="mfNote">Catatan (opsional)</label><input id="mfNote" value="${esc(m.note||"")}" placeholder="mis. ulang tahun 12 Mei" autocomplete="off"></div>
-    ${id?`<p class="hint">Kode kartu: <b class="num">${esc(m.code)}</b></p><label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mfAct" style="width:auto" ${m.active!==false?"checked":""}> Member aktif (matikan kalau kartu hilang atau keanggotaan berhenti)</label>`:""}
+    ${id?`<p class="hint">Kode kartu: <b class="num">${esc(m.code)}</b> · Saldo deposit: <b class="num">${rp(saldoOf(m.id))}</b></p><label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mfAct" style="width:auto" ${m.active!==false?"checked":""}> Member aktif (matikan kalau kartu hilang atau keanggotaan berhenti)</label>`:""}
     <p class="err" id="mfErr"></p>
     <div class="row">${id?`<button class="btn ghost" id="mfNew">Ganti kartu (kode baru)</button>`:""}<button class="btn ghost" data-close>Batal</button><button class="btn primary" id="mfSave">${id?"Simpan":"Simpan &amp; buat kartu"}</button></div>`);
   $("#mfName").focus();
+  const pm=$("#mfPm")?pickMethod("mfPm"):null;
+  const depInfo=()=>{$("#mfErr").textContent="";if(!byDep)return;const v=numOf($("#mfDep").value),t=tierFor(v);$("#mfTierInfo").innerHTML=t?`Level: ${tierPill(t)} · diskon ${pctOfTier(t)}%`:`Deposit minimal ${rp(cfg.depGold)} untuk Gold, ${rp(cfg.depPlat)} untuk Platinum`};
+  if($("#mfDep")){moneyIn($("#mfDep"));const f=$("#mfDep").oninput;$("#mfDep").oninput=()=>{f();depInfo()};
+    document.querySelectorAll("#mfQuick [data-qa]").forEach(b=>b.onclick=()=>{$("#mfDep").value=(+b.dataset.qa).toLocaleString("id-ID");depInfo()})}
   if($("#mfNew"))$("#mfNew").onclick=()=>{if(!$("#mfNew").dataset.sure){$("#mfNew").dataset.sure=1;$("#mfNew").textContent="Yakin? Kartu lama tidak berlaku";return}
     m.code=memberCode();m.updated=new Date().toISOString();saveMembers();closeModal();renderMembers();toast("Kode kartu baru dibuat. Cetak dan kirim ulang kartunya.");cardModal(m.id)};
-  $("#mfSave").onclick=()=>{const name=$("#mfName").value.trim().replace(/\s+/g," "),phone=$("#mfPhone").value.trim(),err=t=>$("#mfErr").textContent=t;
+  $("#mfSave").onclick=once(async()=>{const name=$("#mfName").value.trim().replace(/\s+/g," "),phone=$("#mfPhone").value.trim(),err=t=>$("#mfErr").textContent=t;
     if(!name)return err("Isi nama pelanggan");
     const pd=phone.replace(/\D/g,"");if(pd&&members.some(x=>x.id!==m.id&&x.active!==false&&String(x.phone||"").replace(/\D/g,"")===pd))return err("No WhatsApp ini sudah dipakai member lain");
-    Object.assign(m,{name,phone,tier:$("#mfTier").value==="Platinum"?"Platinum":"Gold",note:$("#mfNote").value.trim(),updated:new Date().toISOString()});
+    const dep=id?0:numOf($("#mfDep").value);let tier=$("#mfTier")?($("#mfTier").value==="Platinum"?"Platinum":"Gold"):m.tier;
+    if(byDep){tier=tierFor(dep);if(!tier)return err(`Deposit awal minimal ${rp(cfg.depGold)} (Gold) atau ${rp(cfg.depPlat)} (Platinum)`)}
+    if(!id&&dep&&!openShift())return err("Buka shift dulu untuk menerima deposit");
+    Object.assign(m,{name,phone,tier,note:$("#mfNote").value.trim(),updated:new Date().toISOString()});
     if(id)m.active=$("#mfAct").checked;else{Object.assign(m,{id:uid(),code:memberCode(),since:new Date().toISOString(),by:me?.name||""});members.push(m)}
-    saveMembers();closeModal();renderMembers();renderPosSoft();toast(id?"Member disimpan":`Member ${m.tier} ${m.name} terdaftar`);if(!id)cardModal(m.id)};
+    saveMembers();let d=null;if(dep)d=addDep(m,"Isi",dep,{method:pm()});
+    closeModal();renderMembers();renderPosSoft();toast(id?"Member disimpan":`Member ${m.tier} ${m.name} terdaftar${dep?" · saldo "+rp(dep):""}`);
+    if(!id){if(d&&printer)printLines(depLines(d));cardModal(m.id)}});
+}
+// ---- deposit
+function addDep(m,type,amount,o={}){const sh=openShift();
+  const d={id:uid(),member:m.id,memberName:m.name,code:m.code,tier:m.tier,type,amount,method:o.method||"",time:new Date().toISOString(),shift:sh?sh.id:"",by:me?.name||"",trxNo:o.trxNo||"",note:o.note||"",synced:false};
+  d.saldo=saldoOf(m.id)+amount;deps.push(d);saveDeps();
+  if(type==="Isi"&&+cfg.depTier&&m.tier!=="Platinum"&&tierFor(isiTotal(m.id))==="Platinum"){m.tier="Platinum";m.updated=d.time;saveMembers();setTimeout(()=>toast(`${m.name} naik ke Platinum! Cetak dan kirim ulang kartunya.`),1600)}
+  return d}
+const DEP_LABEL={Isi:"Isi deposit",Pakai:"Bayar pakai saldo",Kembali:"Refund ke saldo",Tarik:"Tarik saldo"};
+function depLines(d){
+  const W=+cfg.paper,line="-".repeat(W),n=v=>Math.round(v).toLocaleString("id-ID"),t=new Date(d.time);
+  const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
+  const center=x=>{x=String(x).slice(0,W);return " ".repeat(Math.max(0,Math.floor((W-x.length)/2)))+x};
+  return [center(cfg.name),center(d.type==="Tarik"?"BUKTI TARIK SALDO":"BUKTI ISI DEPOSIT"),line,lr("Tanggal",t.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})),lr("Jam",jam(t,true)+(TZ?" "+TZ:"")),lr("Kasir",d.by),
+    line,lr("Member",d.memberName),lr("Kode",d.code),...(d.tier?[lr("Level",d.tier)]:[]),line,lr(d.type==="Tarik"?"Ditarik":"Deposit","Rp"+n(Math.abs(d.amount))),lr("Lewat",d.method||"-"),lr("SALDO SEKARANG","Rp"+n(d.saldo)),line,...wrap("Saldo bisa dipakai membayar di kasir. Simpan bukti ini.",W).map(center)];
+}
+function depModal(id){
+  const m=members.find(x=>x.id===id);if(!m)return;const owner=isOwner(),h=deps.filter(x=>x.member===id).slice().reverse(),saldo=saldoOf(id);
+  modal(`<h3>Deposit · ${esc(m.name)}</h3>
+    <div class="memline">${tierPill(m.tier)} <span class="num">${esc(m.code)}</span><span style="margin-left:auto">Saldo <b class="num">${rp(saldo)}</b></span></div>
+    <div class="row">${m.active===false?"":`<button class="btn primary" id="dIsi">Isi deposit</button>`}${owner&&saldo>0?`<button class="btn ghost" id="dTarik">Tarik saldo</button>`:""}</div>
+    <div class="panel table-wrap" style="padding:8px;max-height:44vh;overflow:auto"><table><thead><tr><th>Waktu</th><th>Keterangan</th><th class="r">Jumlah</th><th class="r">Saldo</th><th></th></tr></thead><tbody>
+    ${h.map(x=>`<tr><td class="num">${new Date(x.time).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td>${DEP_LABEL[x.type]||x.type}${x.trxNo?` <span class="hint num">${esc(x.trxNo)}</span>`:""}${x.method?` <span class="hint">· ${esc(x.method)}</span>`:""}</td>
+      <td class="r num" style="color:${x.amount<0?"var(--chili)":"var(--ok)"}">${x.amount<0?"−":"+"}${rp(Math.abs(x.amount))}</td><td class="r num">${rp(x.saldo??0)}</td><td class="r">${x.type==="Isi"||x.type==="Tarik"?`<button class="btn ghost sm" data-dp="${x.id}">Cetak</button>`:""}</td></tr>`).join("")||`<tr><td colspan="5" class="hint" style="padding:16px 8px">Belum ada riwayat deposit.</td></tr>`}
+    </tbody></table></div>
+    <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
+  if($("#dIsi"))$("#dIsi").onclick=()=>depForm(m,"Isi");if($("#dTarik"))$("#dTarik").onclick=()=>depForm(m,"Tarik");
+  document.querySelectorAll("[data-dp]").forEach(b=>b.onclick=()=>printLines(depLines(deps.find(x=>x.id===b.dataset.dp))));
+}
+function depForm(m,type,back){
+  if(!openShift())return toast("Buka shift dulu untuk mencatat deposit");
+  const tarik=type==="Tarik",saldo=saldoOf(m.id);if(tarik&&!isOwner())return toast("Hanya pemilik yang bisa menarik saldo");
+  modal(`<h3>${tarik?"Tarik saldo":"Isi deposit"} · ${esc(m.name)}</h3>
+    <div class="memline">${tierPill(m.tier)} Saldo sekarang <b class="num" style="margin-left:auto">${rp(saldo)}</b></div>
+    <div class="field"><label for="dAmt">${tarik?"Jumlah ditarik":"Jumlah deposit"} (Rp)</label><input id="dAmt" class="money" inputmode="numeric" placeholder="0" autocomplete="off"></div>
+    ${tarik?"":quickAmt("dQuick",[50000,100000,200000,500000,1000000])}
+    ${methodBtns("dPm",tarik?["Tunai","Transfer"]:["Tunai","QRIS","Transfer"],"Tunai")}
+    <p class="hint">${tarik?"Uang dikembalikan ke pelanggan. Kalau tunai, uang keluar dari laci shift ini.":"Kalau tunai, uangnya masuk laci dan dihitung saat tutup shift. Deposit bukan penjualan: omzet tercatat saat saldo dipakai membayar."}</p>
+    <div class="memline" id="dAfter">Saldo setelah ini: <b class="num">${rp(saldo)}</b></div>
+    <p class="err" id="dErr"></p>
+    <div class="row"><button class="btn ghost" id="dBack">Kembali</button><button class="btn primary" id="dGo">${tarik?"Tarik saldo":"Simpan deposit"}</button></div>`);
+  const pm=pickMethod("dPm");moneyIn($("#dAmt"));$("#dAmt").focus();
+  const upd=()=>{const v=numOf($("#dAmt").value);$("#dAfter").innerHTML=`Saldo setelah ini: <b class="num">${rp(saldo+(tarik?-v:v))}</b>`};
+  const f=$("#dAmt").oninput;$("#dAmt").oninput=()=>{f();upd()};
+  document.querySelectorAll("#dQuick [data-qa]").forEach(b=>b.onclick=()=>{$("#dAmt").value=(+b.dataset.qa).toLocaleString("id-ID");upd()});
+  $("#dBack").onclick=()=>back?back():depModal(m.id);
+  $("#dGo").onclick=once(async()=>{const v=numOf($("#dAmt").value),err=t=>$("#dErr").textContent=t;
+    if(!v)return err("Isi jumlahnya");if(tarik&&v>saldoOf(m.id))return err("Melebihi saldo");
+    const d=addDep(m,type,tarik?-v:v,{method:pm()});renderPosSoft();if(!$("#v-member").hidden)renderMembers();
+    modal(`<h3>${tarik?"Saldo ditarik":"Deposit tersimpan"}</h3><div class="receipt">${esc(depLines(d).join("\n"))}</div>
+      <div class="row"><button class="btn ghost" id="dPrint">Cetak bukti</button><button class="btn primary" id="dDone">Selesai</button></div>`);
+    $("#dPrint").onclick=()=>printLines(depLines(d));$("#dDone").onclick=()=>back?back():closeModal();
+    if(+cfg.autoPrint&&printer)printLines(depLines(d))});
 }
 const cardOpt=(side)=>({side,logo:"logo-kartu.svg",store:cfg.name,addr:cfg.addr,pct:0});
 async function cardImages(m){const pct=memberPct(m),a=document.createElement("canvas"),b=document.createElement("canvas");
@@ -1937,22 +2038,23 @@ function stopCam(){clearInterval(camTimer);camTimer=null;if(camStream){camStream
 function useMember(m){
   if(!m)return toast("Kartu tidak terdaftar");
   if(m.active===false)return toast(`Kartu ${m.name} sudah nonaktif`);
-  cur.member=m.id;closeModal();renderPos();toast(`Member ${m.tier} · ${m.name} · diskon ${memberPct(m)}%`);
+  cur.member=m.id;closeModal();renderPos();toast(`Member ${m.tier} · ${m.name} · diskon ${memberPct(m)}% · saldo ${rp(saldoOf(m.id))}`);
 }
 function memberPicker(){
   const cm=memberOf(cur.member),canCam=!!(window.BarcodeDetector&&navigator.mediaDevices?.getUserMedia);
   modal(`<h3>Member</h3>
-    ${cm?`<div class="memline">${tierPill(cm.tier)} <b>${esc(cm.name)}</b> · diskon ${memberPct(cm)}%</div>`:""}
+    ${cm?`<div class="memline">${tierPill(cm.tier)} <b>${esc(cm.name)}</b> · diskon ${memberPct(cm)}%<span style="margin-left:auto">Saldo <b class="num">${rp(saldoOf(cm.id))}</b></span><button class="btn ghost sm" id="mpIsi">Isi deposit</button></div>`:""}
     <div class="field"><label for="mpQ">Scan kartu, atau ketik kode / nama / no HP</label><input id="mpQ" placeholder="mis. BG-7K3P-9QXM atau Rina" autocomplete="off" enterkeyhint="search"></div>
     <div class="scanbox" id="mpCam" hidden><video id="mpVid" playsinline muted></video></div>
     <div class="mlist" id="mpList"></div>
     <div class="row">${canCam?`<button class="btn ghost" id="mpScan">Scan pakai kamera</button>`:""}${cm?`<button class="btn danger" id="mpOff">Lepas member</button>`:""}<button class="btn ghost" data-close>Tutup</button></div>`);
   const list=()=>{const q=$("#mpQ").value.trim(),r=q?members.filter(m=>m.active!==false&&memberMatch(m,q)).slice(0,20):[];
-    $("#mpList").innerHTML=r.map(m=>`<button class="mitem" data-pick="${m.id}"><span><b>${esc(m.name)}</b><small>${esc(m.code)}${m.phone?" · "+esc(m.phone):""}</small></span>${tierPill(m.tier)}</button>`).join("")
+    $("#mpList").innerHTML=r.map(m=>`<button class="mitem" data-pick="${m.id}"><span><b>${esc(m.name)}</b><small>${esc(m.code)}${m.phone?" · "+esc(m.phone):""} · saldo ${rp(saldoOf(m.id))}</small></span>${tierPill(m.tier)}</button>`).join("")
       ||(q?`<p class="hint">Tidak ada member yang cocok.${me&&me.role==="owner"?" Daftarkan di halaman Member.":""}</p>`:"");
     $("#mpList").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>useMember(members.find(x=>x.id===b.dataset.pick)));return r};
   $("#mpQ").oninput=list;
   $("#mpQ").onkeydown=e=>{if(e.key!=="Enter")return;e.preventDefault();const v=$("#mpQ").value,c=findCode(v);if(c)return useMember(c);const r=list();if(r.length===1)useMember(r[0]);else if(!r.length&&normCode(v).length>=10)toast("Kartu tidak terdaftar")};
+  if($("#mpIsi"))$("#mpIsi").onclick=()=>depForm(cm,"Isi",memberPicker);
   if($("#mpOff"))$("#mpOff").onclick=()=>{cur.member=null;closeModal();renderPos();toast("Member dilepas dari pesanan")};
   if($("#mpScan"))$("#mpScan").onclick=async()=>{
     if(camStream){stopCam();$("#mpCam").hidden=true;$("#mpScan").textContent="Scan pakai kamera";return}
@@ -1978,14 +2080,14 @@ document.addEventListener("keydown",e=>{
 
 // ---------- cloud Supabase: sinkron data dua arah per catatan ----------
 // Tabel kasir_data(owner,coll,id,data,updated_at,deleted), dilindungi RLS: tiap akun hanya melihat datanya sendiri.
-const CLOUD_COLLS=["menu","bahan","moves","trx","refunds","orders","kons","users","shifts","exps","members"];
+const CLOUD_COLLS=["menu","bahan","moves","trx","refunds","orders","kons","users","shifts","exps","members","deps"];
 // Project Supabase Batang Garing (kunci publishable memang boleh ada di aplikasi; data dilindungi login + RLS)
 const CLOUD_DEF={url:"https://fxcqmrkrmoyxpblhpnqz.supabase.co",key:"sb_publishable_C5VWXNx6cMD1oddjhOrWMg_Wo4or50q"};
 let cloud=Object.assign({url:CLOUD_DEF.url,key:CLOUD_DEF.key,email:"",session:null,last:null,hash:{}},store.get("cloud",{}));
 const clSave=()=>store.set("cloud",cloud);
-const collGet=k=>({menu,bahan,moves,trx,refunds,orders,kons,users,shifts,exps,members})[k];
+const collGet=k=>({menu,bahan,moves,trx,refunds,orders,kons,users,shifts,exps,members,deps})[k];
 function collSet(k,v){switch(k){case"menu":menu=v;break;case"bahan":bahan=v;break;case"moves":moves=v;break;case"trx":trx=v;break;case"refunds":refunds=v;break;
-  case"orders":orders=v;break;case"kons":kons=v;break;case"users":users=v;break;case"shifts":shifts=v;break;case"exps":exps=v;break;case"members":members=v;break}store.set(k,v)}
+  case"orders":orders=v;break;case"kons":kons=v;break;case"users":users=v;break;case"shifts":shifts=v;break;case"exps":exps=v;break;case"members":members=v;break;case"deps":deps=v;break}store.set(k,v)}
 const recId=r=>String(r.id??r.no??"");
 const strip=r=>{const{synced,...o}=r;return o};
 const canon=x=>Array.isArray(x)?"["+x.map(canon).join(",")+"]":x&&typeof x==="object"?"{"+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+":"+canon(x[k])).join(",")+"}":JSON.stringify(x??null);
@@ -2069,7 +2171,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-11-39";
+const BUILD="2026-12-11-40";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub

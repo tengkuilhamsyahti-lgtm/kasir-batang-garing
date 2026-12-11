@@ -100,6 +100,16 @@ function doPost(e) {
       });
       if (rowsR.length) sr.getRange(sr.getLastRow() + 1, 1, rowsR.length, rowsR[0].length).setValues(aman_(rowsR));
     }
+    const dp = data.deposits || [];
+    if (dp.length) {
+      const sd = sheet_('Deposit', ['ID', 'Waktu', 'Tanggal', 'Member', 'Kode kartu', 'Level', 'Jenis', 'Jumlah', 'Lewat', 'Saldo sesudah', 'No struk', 'Kasir', 'Keterangan']);
+      const adaD = new Set(sd.getLastRow() > 1 ? sd.getRange(2, 1, sd.getLastRow() - 1, 1).getValues().flat().map(String) : []);
+      const rowsD2 = dp.filter(x => !adaD.has(String(x.id))).map(x => {
+        const d = new Date(x.time);
+        return [x.id, d, Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd'), x.memberName, x.code, x.tier || '', x.type, x.amount, x.method || '', x.saldo || 0, x.trxNo || '', x.by || '', x.note || ''];
+      });
+      if (rowsD2.length) sd.getRange(sd.getLastRow() + 1, 1, rowsD2.length, rowsD2[0].length).setValues(aman_(rowsD2));
+    }
     if (data.stock && data.stock.length) {
       const ss = sheet_('Sisa Stok', ['Bahan', 'Sisa', 'Satuan', 'Batas menipis', 'Harga per satuan', 'Nilai stok', 'Status', 'Diperbarui', 'Bagian']);
       if (ss.getLastRow() > 1) ss.getRange(2, 1, ss.getLastRow() - 1, 9).clearContent();
