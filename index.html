@@ -56,7 +56,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         c.font="500 23px "+FONT;c.fillStyle="#333";y+=104;
         lines(c,"Tunjukkan kartu ini (fisik atau di HP) ke kasir sebelum membayar.",W-72-300-48).forEach(function(s){c.fillText(s,72,y);y+=32});
         y+=6;c.fillStyle="#666";c.font="500 20px "+FONT;
-        lines(c,"Kartu atas nama pemilik dan tidak dapat dipindahtangankan.",W-72-300-48).forEach(function(s){c.fillText(s,72,y);y+=28});
+        lines(c,"RAHASIAKAN nomor & QR kartu ini, jangan difoto atau dibagikan: saldo dan diskon bisa dipakai orang lain. Kartu tidak dapat dipindahtangankan.",W-72-300-48).forEach(function(s){c.fillText(s,72,y);y+=28});
         c.fillStyle="#555";c.font="600 21px "+FONT;var foot=store+(o.addr?" · "+o.addr:"");c.fillText(fit(c,foot,W-144),72,H-62);
         return canvas}
       bg(c,t);
@@ -875,7 +875,7 @@ function receiptText(tr,copy){
   if(tr.tax)out.push(lr(`Pajak ${cfg.tax}%`,n(tr.tax)));
   out.push(lr("TOTAL","Rp"+n(tr.total)),lr(tr.method,n(tr.paid)));
   if(tr.method==="Tunai")out.push(lr("Kembali",n(tr.change)));
-  if(tr.member&&tr.saldo!=null)out.push(line,lr("Kartu "+tr.member.tier,tr.member.code),lr("Sisa saldo deposit","Rp"+n(tr.saldo)));
+  if(tr.member&&tr.saldo!=null)out.push(line,lr("Kartu "+tr.member.tier,maskCode(tr.member.code)),lr("Sisa saldo deposit","Rp"+n(tr.saldo)),...wrap("Rahasiakan nomor & QR kartu member Anda.",W).map(center));
   const rfs=tr.no?refunds.filter(r=>r.trxNo===tr.no):[];
   if(rfs.length){out.push(line);rfs.forEach(r=>out.push(lr("Refund "+new Date(r.time).toLocaleDateString("id-ID",{day:"2-digit",month:"short"}),"-"+n(r.amount))));out.push(lr("BERSIH","Rp"+n(tr.total-rfs.reduce((a,r)=>a+r.amount,0))))}
   out.push(line,...wrap(cfg.footer||"",W).map(center));
@@ -1889,6 +1889,8 @@ $("#addRefund").onclick=refundPick;
 const MEM_ABC="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const KARTU_URL="https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/kartu.html";
 function memberCode(){let c;do{const s=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>MEM_ABC[x%32]).join("");c="BG-"+s.slice(0,4)+"-"+s.slice(4)}while(members.some(m=>m.code===c));return c}
+// nomor kartu di struk disamarkan (mis. BG-7K3P-••••): struk sering dibuang/difoto, kode lengkap = kunci saldo member
+const maskCode=c=>String(c||"").replace(/[A-Z0-9]{4}$/,"****");
 const normCode=v=>String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 const findCode=v=>{const n=normCode(v);return n.length>=6?members.find(m=>normCode(m.code)===n)||null:null};
 const tierPill=t=>`<span class="tier ${t==="Platinum"?"plat":"gold"}">${t}</span>`;
@@ -1974,7 +1976,7 @@ function depLines(d){
   const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
   const center=x=>{x=String(x).slice(0,W);return " ".repeat(Math.max(0,Math.floor((W-x.length)/2)))+x};
   return [center(cfg.name),center(d.type==="Tarik"?"BUKTI TARIK SALDO":"BUKTI ISI DEPOSIT"),line,lr("Tanggal",t.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})),lr("Jam",jam(t,true)+(TZ?" "+TZ:"")),lr("Kasir",d.by),
-    line,lr("Member",d.memberName),lr("Kode",d.code),...(d.tier?[lr("Level",d.tier)]:[]),line,lr(d.type==="Tarik"?"Ditarik":"Deposit","Rp"+n(Math.abs(d.amount))),lr("Lewat",d.method||"-"),lr("SALDO SEKARANG","Rp"+n(d.saldo)),line,...wrap("Saldo bisa dipakai membayar di kasir. Simpan bukti ini.",W).map(center)];
+    line,lr("Member",d.memberName),lr("Kode",maskCode(d.code)),...(d.tier?[lr("Level",d.tier)]:[]),line,lr(d.type==="Tarik"?"Ditarik":"Deposit","Rp"+n(Math.abs(d.amount))),lr("Lewat",d.method||"-"),lr("SALDO SEKARANG","Rp"+n(d.saldo)),line,...wrap("Saldo bisa dipakai membayar di kasir. Rahasiakan nomor & QR kartu member Anda.",W).map(center)];
 }
 function depModal(id){
   const m=members.find(x=>x.id===id);if(!m)return;const owner=isOwner(),h=deps.filter(x=>x.member===id).slice().reverse(),saldo=saldoOf(id);
@@ -2028,13 +2030,13 @@ async function cardModal(id){
     ${m.active===false?`<p class="err">Member ini nonaktif: kartunya tidak bisa dipakai di kasir.</p>`:""}
     <div class="cardprev"><img src="${front}" alt="Kartu sisi depan"><img src="${back}" alt="Kartu sisi belakang"></div>
     <div class="recap"><div><b>Kartu digital</b><span></span></div></div>
-    <p class="hint" style="margin-top:-6px">Kirim tautan kartu ke WhatsApp pelanggan. Pelanggan membukanya di HP, menunjukkan QR ke kasir, dan bisa menyimpannya di layar utama HP.</p>
+    <p class="hint" style="margin-top:-6px">Kirim tautan kartu hanya ke WhatsApp pelanggan pemilik kartu (tautan ini rahasia, berisi QR kartunya). Pelanggan membukanya di HP, menunjukkan QR ke kasir, dan bisa menyimpannya di layar utama HP.</p>
     <div class="row"><button class="btn primary" id="cWa" ${wa?"":"disabled"}>${wa?"Kirim lewat WhatsApp":"Isi no WhatsApp dulu"}</button><button class="btn ghost" id="cCopy">Salin tautan</button></div>
     <div class="recap"><div><b>Kartu fisik</b><span></span></div></div>
     <p class="hint" style="margin-top:-6px">Ukuran kartu ATM (85,6 × 54 mm). Bawa gambar ke percetakan kartu PVC, atau cetak di kertas tebal lalu gunting dan laminasi.</p>
     <div class="row"><button class="btn ghost" id="cSave">Simpan gambar untuk percetakan</button><button class="btn ghost" id="cPrint">Cetak kartu</button></div>
     <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
-  $("#cWa").onclick=()=>{if(!wa)return;const t=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! Anda mendapat diskon ${memberPct(m)}% setiap transaksi.\n\nKartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar. Simpan tautannya atau tambahkan ke layar utama HP supaya mudah dibuka.`;
+  $("#cWa").onclick=()=>{if(!wa)return;const t=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! Anda mendapat diskon ${memberPct(m)}% setiap transaksi.\n\nKartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar. Simpan tautannya atau tambahkan ke layar utama HP supaya mudah dibuka.\n\n🔒 *Mohon dirahasiakan:* nomor kartu, QR, dan tautan ini adalah kunci saldo deposit dan diskon Anda. Jangan dibagikan atau difoto untuk orang lain. Kalau kartu hilang, segera hubungi kami untuk ganti nomor kartu.`;
     const u=waLink(wa,t);if(APP)APP.openUrl(u);else window.open(u,"_blank","noopener")};
   $("#cCopy").onclick=()=>copyText(link).then(()=>toast("Tautan kartu disalin"),()=>toast("Gagal menyalin"));
   $("#cSave").onclick=once(async()=>{try{const f=normCode(m.code);const p=await savePng(`kartu-${f}-depan.png`,front);await savePng(`kartu-${f}-belakang.png`,back);toast("Gambar kartu disimpan: "+String(p).replace(/[^/]*$/,"")+" (depan & belakang)")}catch(e){toast(e.message||"Gagal menyimpan gambar")}});
@@ -2183,7 +2185,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-11-45";
+const BUILD="2026-12-11-46";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub

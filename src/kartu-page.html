@@ -31,7 +31,7 @@ button,a.btn{font:700 16px var(--f);border-radius:14px;padding:15px 16px;border:
 .primary{background:var(--gold);color:#241800}
 .ghost{background:rgba(255,255,255,.08);color:var(--fg);border:1px solid rgba(255,255,255,.18)}
 .box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px;font-size:14px;line-height:1.55}
-.box b{color:#fff}.box ol{margin:6px 0 0;padding-left:20px}
+.box b{color:#fff}.box.secret{background:rgba(242,183,5,.12);border-color:rgba(242,183,5,.45)}.box ol{margin:6px 0 0;padding-left:20px}
 .big{position:fixed;inset:0;background:#fff;display:grid;place-items:center;align-content:center;gap:16px;z-index:9;color:#111;padding:20px}
 .big svg{width:min(82vw,82vh);height:auto}
 .big p{font:600 22px "JetBrains Mono",monospace;margin:0;letter-spacing:.06em}
@@ -51,6 +51,7 @@ button,a.btn{font:700 16px var(--f);border-radius:14px;padding:15px 16px;border:
         <button class="primary" id="showQr">Tampilkan QR untuk kasir</button>
         <a class="btn ghost" id="save" download="kartu-member.png">Simpan gambar kartu</a>
       </div>
+      <div class="box secret"><b>🔒 Rahasiakan kartu Anda</b><br>Nomor kartu dan QR ini sama seperti kunci saldo deposit dan diskon member Anda. Jangan bagikan tautan, tangkapan layar, atau foto kartu ini kepada siapa pun. Tunjukkan QR hanya kepada kasir Batang Garing saat membayar. Kalau kartu hilang atau tautannya tersebar, segera hubungi kasir untuk mengganti nomor kartu.</div>
       <div class="box"><b>Cara pakai:</b> sebelum membayar, buka halaman ini lalu ketuk <b>Tampilkan QR untuk kasir</b>. Kasir akan memindai QR atau mengetik kode di bawah kartu.
         <div style="margin-top:10px"><b>Supaya mudah dibuka lagi:</b><ol><li>Android (Chrome): ketuk menu ⋮ → <b>Tambahkan ke layar utama</b>.</li><li>iPhone (Safari): ketuk tombol Bagikan → <b>Tambah ke Layar Utama</b>.</li></ol></div></div>
     </div>
