@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123d28">
+<meta name="robots" content="noindex">
+<title>Kartu Member Batang Garing</title>
+<link rel="icon" type="image/png" href="logo-192.png">
+<link rel="apple-touch-icon" href="logo-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@600&display=swap">
+<style>
+/* Halaman kartu member digital: dibuka pelanggan dari tautan WhatsApp, bisa disimpan ke layar utama HP */
+:root{--bg:#0f2219;--fg:#eef5ea;--muted:#a9bfae;--brand:#5ccf8e;--gold:#f2b705;--f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:radial-gradient(120% 80% at 50% 0,#1d6b45 0,var(--bg) 60%);color:var(--fg);font-family:var(--f);min-height:100%}
+[hidden]{display:none!important}
+main{max-width:560px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 18px 40px;display:grid;gap:18px}
+header{display:flex;gap:12px;align-items:center}
+header img{width:44px;height:44px;border-radius:50%;background:#fff}
+header b{display:block;font-size:17px}header span{color:var(--muted);font-size:13px}
+.card{perspective:1400px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.flip{position:relative;transition:transform .6s;transform-style:preserve-3d;aspect-ratio:1012/638}
+.card.back .flip{transform:rotateY(180deg)}
+.flip img{position:absolute;inset:0;width:100%;height:100%;border-radius:4.2%/6.6%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.flip img.b{transform:rotateY(180deg)}
+.hint{color:var(--muted);font-size:14px;line-height:1.5;margin:0;text-align:center}
+.btns{display:grid;gap:10px}
+button,a.btn{font:700 16px var(--f);border-radius:14px;padding:15px 16px;border:0;text-align:center;text-decoration:none;cursor:pointer}
+.primary{background:var(--gold);color:#241800}
+.ghost{background:rgba(255,255,255,.08);color:var(--fg);border:1px solid rgba(255,255,255,.18)}
+.box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px;font-size:14px;line-height:1.55}
+.box b{color:#fff}.box ol{margin:6px 0 0;padding-left:20px}
+.big{position:fixed;inset:0;background:#fff;display:grid;place-items:center;align-content:center;gap:16px;z-index:9;color:#111;padding:20px}
+.big svg{width:min(82vw,82vh);height:auto}
+.big p{font:600 22px "JetBrains Mono",monospace;margin:0;letter-spacing:.06em}
+.big small{font:500 15px var(--f);color:#555}
+.err{text-align:center;padding:60px 10px}
+</style>
+<!--LIBS-->
+</head>
+<body>
+<main>
+  <header><img src="logo-192.png" alt=""><div><b id="store">Batang Garing Coffee</b><span>Kartu member digital</span></div></header>
+  <div id="ok" hidden>
+    <div style="display:grid;gap:18px">
+      <div class="card" id="card" role="button" aria-label="Balik kartu"><div class="flip"><img id="f" class="f" alt="Kartu member sisi depan"><img id="b" class="b" alt="Kartu member sisi belakang"></div></div>
+      <p class="hint">Ketuk kartu untuk melihat sisi belakang.</p>
+      <div class="btns">
+        <button class="primary" id="showQr">Tampilkan QR untuk kasir</button>
+        <a class="btn ghost" id="save" download="kartu-member.png">Simpan gambar kartu</a>
+      </div>
+      <div class="box"><b>Cara pakai:</b> sebelum membayar, buka halaman ini lalu ketuk <b>Tampilkan QR untuk kasir</b>. Kasir akan memindai QR atau mengetik kode di bawah kartu.
+        <div style="margin-top:10px"><b>Supaya mudah dibuka lagi:</b><ol><li>Android (Chrome): ketuk menu ⋮ → <b>Tambahkan ke layar utama</b>.</li><li>iPhone (Safari): ketuk tombol Bagikan → <b>Tambah ke Layar Utama</b>.</li></ol></div></div>
+    </div>
+  </div>
+  <div id="bad" class="err" hidden><p style="font-size:18px;font-weight:700">Kartu tidak ditemukan</p><p class="hint">Tautan kartu tidak lengkap. Minta kasir Batang Garing mengirim ulang tautan kartu member Anda.</p></div>
+</main>
+<div class="big" id="big" hidden role="dialog" aria-label="QR kartu member"><div id="bigQr"></div><p id="bigCode"></p><small>Naikkan kecerahan layar. Ketuk di mana saja untuk menutup.</small></div>
+<script>
+(function(){
+  var KEY="bgcard";
+  var d=location.hash.length>1?BGCard.parse(location.hash):null;
+  try{if(d)localStorage.setItem(KEY,location.hash);else{var h=localStorage.getItem(KEY);if(h){d=BGCard.parse(h);if(d)history.replaceState(null,"",location.pathname+h)}}}catch(e){}
+  if(!d){document.getElementById("bad").hidden=false;return}
+  var m=d.m,o=d.o,store=o.store||"Batang Garing Coffee";
+  document.getElementById("store").textContent=store;document.title="Kartu "+m.tier+" · "+store;
+  var opt=function(side){return{side:side,logo:"logo-512.png",store:store,addr:o.addr,pct:o.pct}};
+  var cf=document.createElement("canvas"),cb=document.createElement("canvas");
+  Promise.all([BGCard.draw(cf,m,opt("front")),BGCard.draw(cb,m,opt("back"))]).then(function(){
+    var f=cf.toDataURL("image/png");document.getElementById("f").src=f;document.getElementById("b").src=cb.toDataURL("image/png");
+    var s=document.getElementById("save");s.href=f;s.download="kartu-member-"+m.code+".png";
+    document.getElementById("ok").hidden=false});
+  document.getElementById("card").onclick=function(){this.classList.toggle("back")};
+  var big=document.getElementById("big");
+  document.getElementById("showQr").onclick=function(){var q=qrcode(0,"M");q.addData(m.code);q.make();
+    document.getElementById("bigQr").innerHTML=q.createSvgTag({cellSize:8,margin:2,scalable:true});
+    document.getElementById("bigCode").textContent=m.code;big.hidden=false};
+  big.onclick=function(){big.hidden=true};
+})();
+</script>
+</body>
+</html>

@@ -261,7 +261,26 @@ td.r,th.r{text-align:right}
   .lock-card.split .lock-split{grid-template-columns:1fr 1fr;gap:28px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* member */
+.memberbtn{border:1.5px dashed #b8860b;background:var(--gold-soft);color:var(--gold-ink);border-radius:10px;padding:8px 12px;font-weight:700;display:inline-flex;gap:6px;align-items:center}
+.memberbtn.set{border-style:solid}
+:root[data-theme="dark"] .memberbtn{color:var(--gold)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .memberbtn{color:var(--gold)}}
+.tier{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:3px 9px;text-transform:uppercase}
+.tier.gold{background:linear-gradient(135deg,#b8860b,#f6d365);color:#241800}
+.tier.plat{background:linear-gradient(135deg,#2a313b,#aab4c1);color:#fff}
+.sum .disc{color:var(--ok);font-weight:700}
+.memline{background:var(--gold-soft);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mlist{display:grid;gap:8px;max-height:46vh;overflow:auto}
+.mitem{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);text-align:left;width:100%}
+.mitem small{display:block;color:var(--muted);font-size:12px;font-family:var(--f-mono)}
+.cardprev{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.cardprev img{width:100%;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.scanbox{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.scanbox video{width:100%;height:100%;object-fit:cover}
+.scanbox::after{content:"";position:absolute;inset:18% 26%;border:3px solid var(--gold);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
 #printArea{display:none}
+@page cards{size:A4;margin:10mm}
 @media print{
   html{zoom:1!important}
   body *{visibility:hidden}
@@ -269,6 +288,9 @@ td.r,th.r{text-align:right}
   #printArea{display:block;position:absolute;left:0;top:0;width:58mm;font-family:monospace;font-size:11px;white-space:pre;color:#000}
   #printArea img{display:block;width:26mm;margin:0 auto 2mm;filter:grayscale(1) contrast(1.8)}
   @page{size:58mm auto;margin:2mm}
+  #printArea.cards{page:cards;width:auto;white-space:normal;display:grid;grid-template-columns:85.6mm 85.6mm;gap:6mm;align-content:start}
+  #printArea.cards img{width:85.6mm;height:54mm;margin:0;filter:none;border-radius:3.2mm;outline:.2mm dashed #999;outline-offset:1mm}
+  #printArea.cards p{grid-column:1/-1;font:9pt sans-serif;margin:0 0 2mm}
 }
 </style>
 
@@ -277,6 +299,7 @@ td.r,th.r{text-align:right}
     <div class="logo" role="img" aria-label="Logo Batang Garing Coffee"></div>
     <button class="nav" data-view="pos" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/></svg>Kasir</button>
     <button class="nav" data-view="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Menu</button>
+    <button class="nav" data-view="member"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M13 10h5M13 14h3"/></svg>Member</button>
     <button class="nav" data-view="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>Stok</button>
     <button class="nav" data-view="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Laporan</button>
     <button class="nav" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Atur</button>
@@ -301,10 +324,11 @@ td.r,th.r{text-align:right}
       </div>
       <aside class="cart" id="cart" aria-label="Pesanan">
         <div class="cart-h"><h2>Pesanan</h2><div class="row" style="align-items:center"><span class="order-no" id="orderNo"></span><button class="btn ghost sm close-cart" id="closeCart">Tutup</button></div></div>
-        <div class="cart-meta"><button class="tablebtn" id="tableBtn">Pilih meja</button><span class="pill unpaid" id="unpaidTag" hidden>BELUM BAYAR</span><button class="btn ghost sm konsbtn" id="konsBtn" disabled title="Menu untuk owner atau pegawai, tidak dibayar">Konsumsi staf</button></div>
+        <div class="cart-meta"><button class="tablebtn" id="tableBtn">Pilih meja</button><span class="pill unpaid" id="unpaidTag" hidden>BELUM BAYAR</span><button class="memberbtn" id="memberBtn" title="Scan kartu member">Member</button><button class="btn ghost sm konsbtn" id="konsBtn" disabled title="Menu untuk owner atau pegawai, tidak dibayar">Konsumsi staf</button></div>
         <div class="lines" id="lines"></div>
         <div class="sum">
           <div><span>Subtotal</span><span class="num" id="subtotal">Rp0</span></div>
+          <div id="discRow" class="disc" hidden><span id="discLabel">Diskon member</span><span class="num" id="disc">Rp0</span></div>
           <div id="taxRow"><span id="taxLabel">Pajak</span><span class="num" id="tax">Rp0</span></div>
           <div class="grand"><span>Total</span><span class="num" id="total">Rp0</span></div>
         </div>
@@ -328,6 +352,33 @@ td.r,th.r{text-align:right}
       <div class="panel table-wrap"><table>
         <thead><tr><th>Menu</th><th>Kategori</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Margin</th><th>Tersedia</th><th></th></tr></thead>
         <tbody id="menuRows"></tbody>
+      </table></div>
+    </div></div>
+  </section>
+
+  <!-- MEMBER -->
+  <section class="view" id="v-member" hidden>
+    <div class="page"><div class="page-in">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h1>Member</h1><p class="lead">Pelanggan member mendapat diskon otomatis saat kartunya di-scan di layar Kasir. Setiap member punya kartu fisik (dicetak) dan kartu digital (tautan yang dikirim lewat WhatsApp).</p></div>
+        <button class="btn primary" id="addMember">+ Tambah member</button>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Member Gold</div><div class="v num" id="kMemGold">0</div></div>
+        <div class="kpi"><div class="l">Member Platinum</div><div class="v num" id="kMemPlat">0</div></div>
+        <div class="kpi"><div class="l">Belanja member bulan ini</div><div class="v num" id="kMemSales">Rp0</div></div>
+        <div class="kpi"><div class="l">Diskon diberikan bulan ini</div><div class="v num" id="kMemDisc">Rp0</div></div>
+      </div>
+      <div class="panel"><div class="form-grid" style="align-items:end">
+        <div class="field"><label for="mGold">Diskon Gold (%)</label><input id="mGold" inputmode="numeric" maxlength="3"></div>
+        <div class="field"><label for="mPlat">Diskon Platinum (%)</label><input id="mPlat" inputmode="numeric" maxlength="3"></div>
+        <div><button class="btn ghost" id="mDiscSave" style="width:100%">Simpan diskon</button></div></div>
+        <p class="hint" style="margin-top:8px">Diskon dihitung dari harga menu sebelum pajak. Mengubah persen hanya berlaku untuk transaksi berikutnya.</p></div>
+      <div class="row" style="align-items:center"><label class="search" style="flex:1;min-width:220px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mQ" type="search" placeholder="Cari nama, no HP, atau kode kartu…" autocomplete="off"></label>
+        <select id="mTier" style="width:auto;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="">Semua level</option><option>Gold</option><option>Platinum</option><option value="off">Nonaktif</option></select></div>
+      <div class="panel table-wrap"><table>
+        <thead><tr><th>Member</th><th>Level</th><th>Kode kartu</th><th class="r">Kunjungan</th><th class="r">Total belanja</th><th></th></tr></thead>
+        <tbody id="memberRows"></tbody>
       </table></div>
     </div></div>
   </section>
@@ -549,7 +600,7 @@ let bahan=store.get("bahan",[]),moves=store.get("moves",[]);
 const saveBahan=()=>store.set("bahan",bahan),saveMoves=()=>store.set("moves",moves);
 let trx=store.get("trx",[]);
 let refunds=store.get("refunds",[]);const saveRefunds=()=>store.set("refunds",refunds);
-let cfg=Object.assign({name:"Batang Garing Coffee",addr:"",tax:0,footer:"Terima kasih sudah ngopi di Batang Garing!",paper:32,autoPrint:1,sheet:"",key:"",wa:""},store.get("cfg",{}));
+let cfg=Object.assign({name:"Batang Garing Coffee",addr:"",tax:0,footer:"Terima kasih sudah ngopi di Batang Garing!",paper:32,autoPrint:1,sheet:"",key:"",wa:"",memberGold:5,memberPlat:10},store.get("cfg",{}));
 let cart=[];let cat="Semua";let q="";
 // Bagian usaha: menu & stok Kafe dipisah dari Ice Cream
 const DIVS=["Kafe","Ice Cream"];let div=store.get("div","Kafe");if(!DIVS.includes(div))div="Kafe";
@@ -557,11 +608,13 @@ const mDiv=m=>m&&m.div||"Kafe",bDiv=b=>b&&b.div||"Kafe";
 const divOf=l=>l.div||mDiv(menu.find(m=>m.id===l.id));
 // penjualan per bagian (harga menu, sebelum pajak), dikurangi refund
 function divSales(trs,rfs){const o={};DIVS.forEach(d=>o[d]=0);
-  trs.forEach(t=>{if(!t.sample)t.items.forEach(l=>{const d=divOf(l);o[d]=(o[d]||0)+l.qty*l.price})});
-  (rfs||[]).forEach(r=>r.items.forEach(l=>{const d=divOf(l);o[d]=(o[d]||0)-l.qty*l.price}));return o}
+  trs.forEach(t=>{if(!t.sample){const f=trF(t);t.items.forEach(l=>{const d=divOf(l);o[d]=(o[d]||0)+l.qty*l.price*f})}});
+  (rfs||[]).forEach(r=>r.items.forEach(l=>{const d=divOf(l);o[d]=(o[d]||0)-l.qty*l.price*(r.f||1)}));for(const k in o)o[k]=Math.round(o[k]);return o}
 let orders=store.get("orders",[]);const saveOrders=()=>store.set("orders",orders);
 let cur={id:null,table:"",name:""};
 let kons=store.get("kons",[]);const saveKons=()=>store.set("kons",kons);
+// member: {id,code,name,phone,tier:"Gold"|"Platinum",since,active,note}. Diskon per level diatur di halaman Member.
+let members=store.get("members",[]);const saveMembers=()=>store.set("members",members);
 // Jam berjalan di layar kasir
 const TZ=(()=>{const o=-new Date().getTimezoneOffset()/60;return o===7?"WIB":o===8?"WITA":o===9?"WIT":""})();
 const jam=(d,sec)=>d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",...(sec?{second:"2-digit"}:{})}).replace(/\./g,":");
@@ -594,7 +647,7 @@ function toast(msg){const t=document.createElement("div");t.className="toast";t.
 
 // ---------- navigasi ----------
 document.querySelectorAll(".nav[data-view]").forEach(b=>b.onclick=()=>show(b.dataset.view));
-const OWNER_VIEWS=["menu","settings"];
+const OWNER_VIEWS=["menu","member","settings"];
 function renderDivTabs(){
   document.querySelectorAll(".divtabs").forEach(t=>{t.innerHTML=DIVS.map(d=>`<button role="tab" aria-selected="${d===div}" data-div="${d}">${d}<span class="n">${menu.filter(m=>mDiv(m)===d).length}</span></button>`).join("");
     t.querySelectorAll("[data-div]").forEach(b=>b.onclick=()=>{div=b.dataset.div;store.set("div",div);cat="Semua";renderDivTabs();
@@ -602,8 +655,8 @@ function renderDivTabs(){
 function show(v){
   if(OWNER_VIEWS.includes(v)&&(!me||me.role!=="owner")){toast("Hanya pemilik yang bisa membuka halaman ini");v="pos"}
   document.querySelectorAll(".nav[data-view]").forEach(b=>{if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  ["pos","menu","stock","report","settings"].forEach(k=>$("#v-"+k).hidden=k!==v);
-  if(v==="stock")renderStock(); if(v==="menu")renderMenu(); if(v==="report")renderReport(); if(v==="settings")fillSettings(); if(v==="pos")renderPos();
+  ["pos","menu","member","stock","report","settings"].forEach(k=>$("#v-"+k).hidden=k!==v);
+  if(v==="stock")renderStock(); if(v==="menu")renderMenu(); if(v==="report")renderReport(); if(v==="settings")fillSettings(); if(v==="member")renderMembers(); if(v==="pos")renderPos();
 }
 
 // ---------- kasir ----------
@@ -626,7 +679,13 @@ function renderPos(){
 }
 $("#q").oninput=e=>{q=e.target.value;renderPos()};
 function add(id){const m=menu.find(x=>x.id===id);const l=cart.find(x=>x.id===id);if(l)l.qty++;else cart.push({id,name:m.name,price:m.price,qty:1,div:mDiv(m)});renderPos()}
-function totals(){const sub=cart.reduce((a,l)=>a+l.price*l.qty,0);const tax=Math.round(sub*(+cfg.tax||0)/100);return{sub,tax,total:sub+tax}}
+// Hitungan tagihan: gross = harga menu, disc = diskon member, sub = gross - diskon (dasar pajak & laba), total = sub + pajak
+const memberOf=id=>id?members.find(x=>x.id===id&&x.active!==false)||null:null;
+const memberPct=m=>m?Math.max(0,Math.min(100,+(m.tier==="Platinum"?cfg.memberPlat:cfg.memberGold)||0)):0;
+function calcBill(items,memId){const gross=items.reduce((a,l)=>a+l.price*l.qty,0),m=memberOf(memId),pct=memberPct(m),disc=Math.round(gross*pct/100),sub=gross-disc,tax=Math.round(sub*(+cfg.tax||0)/100);return{gross,disc,pct,m,sub,tax,total:sub+tax}}
+function totals(){return calcBill(cart,cur.member)}
+// bagian harga menu yang benar-benar dibayar (1 = tanpa diskon); dipakai untuk laporan per produk/bagian
+const trF=t=>t&&t.gross?t.sub/t.gross:1;
 // No struk: tanggal lokal (bukan UTC) + kode perangkat + nomor terbesar + 1, mis. 261021-A-007.
 // Kode perangkat disimpan hanya di perangkat ini (tidak ikut sinkron), jadi dua perangkat tidak pernah membuat nomor yang sama.
 const DEV_ABC="ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -643,7 +702,10 @@ function renderCart(){
     :`<p class="empty">Belum ada pesanan.<br>Ketuk menu di sebelah kiri untuk menambahkan.</p>`;
   $("#lines").querySelectorAll(".step button").forEach(b=>b.onclick=()=>{const l=cart.find(x=>x.id===b.dataset.id);l.qty+=+b.dataset.d;if(l.qty<=0)cart=cart.filter(x=>x!==l);renderPos()});
   const t=totals();
-  $("#subtotal").textContent=rp(t.sub);$("#tax").textContent=rp(t.tax);$("#total").textContent=rp(t.total);
+  $("#subtotal").textContent=rp(t.gross);$("#tax").textContent=rp(t.tax);
+  $("#discRow").hidden=!t.disc;$("#disc").textContent="−"+rp(t.disc);$("#discLabel").textContent=t.m?`Diskon ${t.m.tier} ${t.pct}%`:"Diskon member";
+  if(cur.member&&!t.m)cur.member=null; // member dihapus/nonaktif
+  $("#memberBtn").innerHTML=t.m?`<span class="tier ${t.m.tier==="Platinum"?"plat":"gold"}">${t.m.tier}</span> ${esc(t.m.name.split(" ")[0].slice(0,12))}`:"+ Member";$("#memberBtn").classList.toggle("set",!!t.m);$("#total").textContent=rp(t.total);
   $("#taxRow").hidden=!(+cfg.tax);$("#taxLabel").textContent=`Pajak ${cfg.tax}%`;
   $("#payBtn").disabled=!cart.length;$("#holdBtn").disabled=!cart.length;$("#konsBtn").disabled=!cart.length;
   $("#tableBtn").innerHTML=cur.table?esc(tableLabel(cur.table)+(cur.name?" · "+cur.name:"")):"Pilih meja &amp; nama";$("#tableBtn").classList.toggle("set",!!cur.table);
@@ -662,7 +724,7 @@ $("#payBtn").onclick=()=>{
   const t=totals();let method="Tunai";let paid=t.total;
   const round=[t.total,Math.ceil(t.total/5000)*5000,Math.ceil(t.total/10000)*10000,Math.ceil(t.total/50000)*50000,Math.ceil(t.total/100000)*100000,Math.ceil(t.total/100000)*100000+50000].filter((v,i,a)=>v>=t.total&&a.indexOf(v)===i).slice(0,5);
   let kp="";
-  modal(`<h3>Pembayaran · ${esc(tableLabel(cur.table))}${cur.name?" · "+esc(cur.name):""}</h3><div><div class="hint">Total tagihan</div><div class="big-total num">${rp(t.total)}</div></div>
+  modal(`<h3>Pembayaran · ${esc(tableLabel(cur.table))}${cur.name?" · "+esc(cur.name):""}</h3>${t.m?`<div class="memline"><span class="tier ${t.m.tier==="Platinum"?"plat":"gold"}">${t.m.tier}</span> <b>${esc(t.m.name)}</b> · diskon ${t.pct}% (−${rp(t.disc)})</div>`:""}<div><div class="hint">Total tagihan</div><div class="big-total num">${rp(t.total)}</div></div>
     <div class="methods">${["Tunai","QRIS","Transfer"].map(m=>`<button data-m="${m}" aria-pressed="${m==="Tunai"}">${m}</button>`).join("")}</div>
     <div id="cashBox" style="display:grid;gap:10px"><div class="field"><label for="paid">Uang diterima</label><input id="paid" class="money" inputmode="none" readonly value="${t.total.toLocaleString("id-ID")}" autocomplete="off"></div>
     <div class="quick paybtns">${round.map(v=>`<button class="btn ghost" data-v="${v}" aria-pressed="${v===t.total}">${v===t.total?"Uang pas":rp(v)}</button>`).join("")}<button class="btn ghost" id="paidOther" aria-pressed="false">Lainnya</button></div>
@@ -683,8 +745,9 @@ $("#payBtn").onclick=()=>{
   $("#confirmPay").onclick=()=>{
     const sh=openShift();
     if(!sh||!me){closeModal();return toast("Buka shift dulu sebelum menerima pembayaran")}
-    const tr={cashier:me.name,cashierId:me.id,shift:sh.id,no:nextNo(true),time:new Date().toISOString(),items:cart.map(l=>({...l,div:divOf(l)})),sub:t.sub,tax:t.tax,total:t.total,method,paid:method==="Tunai"?paid:t.total,change:method==="Tunai"?paid-t.total:0,synced:false};
+    const tr={cashier:me.name,cashierId:me.id,shift:sh.id,no:nextNo(true),time:new Date().toISOString(),items:cart.map(l=>({...l,div:divOf(l)})),gross:t.gross,disc:t.disc,sub:t.sub,tax:t.tax,total:t.total,method,paid:method==="Tunai"?paid:t.total,change:method==="Tunai"?paid-t.total:0,synced:false};
     tr.table=cur.table;if(cur.name)tr.customer=cur.name;
+    if(t.m)tr.member={id:t.m.id,code:t.m.code,name:t.m.name,tier:t.m.tier,pct:t.pct};
     applySale(tr);trx.push(tr);saveTrx();cart=[];
     if(cur.id){orders=orders.filter(o=>o.id!==cur.id);saveOrders()}cur={id:null,table:"",name:""};$("#cart").classList.remove("open");renderPos();
     syncPending();
@@ -695,7 +758,7 @@ $("#payBtn").onclick=()=>{
 function modal(html){$("#modal").innerHTML=`<div class="scrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
   $("#modal").querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModal);
   $("#modal .scrim").onclick=e=>{if(e.target.classList.contains("scrim"))closeModal()}}
-function closeModal(){$("#modal").innerHTML=""}
+function closeModal(){if(typeof stopCam==="function")stopCam();$("#modal").innerHTML=""}
 
 // ---------- struk ----------
 function receiptText(tr,copy){
@@ -706,9 +769,10 @@ function receiptText(tr,copy){
   const d=new Date(tr.time);
   const out=[center(cfg.name),...(cfg.addr?wrap(cfg.addr,W).map(center):[]),...(copy?[center("** SALINAN **")]:[]),line,
     lr("No",tr.no),lr("Tanggal",d.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})),
-    lr("Jam",jam(d,true)+(TZ?" "+TZ:"")),...(tr.cashier?[lr("Kasir",tr.cashier)]:[]),...(tr.table?[lr(tr.table==="TA"?"Pesanan":"Meja",tr.table==="TA"?"Bawa pulang":tr.table)]:[]),...(tr.customer?[lr("Nama",tr.customer)]:[]),line];
+    lr("Jam",jam(d,true)+(TZ?" "+TZ:"")),...(tr.cashier?[lr("Kasir",tr.cashier)]:[]),...(tr.table?[lr(tr.table==="TA"?"Pesanan":"Meja",tr.table==="TA"?"Bawa pulang":tr.table)]:[]),...(tr.customer?[lr("Nama",tr.customer)]:[]),...(tr.member?[lr("Member "+tr.member.tier,tr.member.name)]:[]),line];
   tr.items.forEach(i=>{out.push(...wrap(i.name,W));out.push(lr(`  ${i.qty} x ${n(i.price)}`,n(i.qty*i.price)))});
-  out.push(line,lr("Subtotal",n(tr.sub)));
+  out.push(line,lr("Subtotal",n(tr.gross||tr.sub)));
+  if(tr.disc)out.push(lr(`Diskon member ${tr.member?tr.member.pct+"%":""}`.trim(),"-"+n(tr.disc)));
   if(tr.tax)out.push(lr(`Pajak ${cfg.tax}%`,n(tr.tax)));
   out.push(lr("TOTAL","Rp"+n(tr.total)),lr(tr.method,n(tr.paid)));
   if(tr.method==="Tunai")out.push(lr("Kembali",n(tr.change)));
@@ -1229,8 +1293,9 @@ function closeShiftForm(){
 }
 // rekap menu terjual per shift (dikurangi refund), urut terbanyak
 function shiftItems(list,rf){const o={};
-  list.forEach(t=>t.items.forEach(l=>{const k=l.name;o[k]=o[k]||{name:l.name,qty:0,value:0,div:divOf(l)};o[k].qty+=l.qty;o[k].value+=l.qty*l.price}));
-  (rf||[]).forEach(r=>r.items.forEach(l=>{const k=l.name;if(o[k]){o[k].qty-=l.qty;o[k].value-=l.qty*l.price}}));
+  list.forEach(t=>{const f=trF(t);t.items.forEach(l=>{const k=l.name;o[k]=o[k]||{name:l.name,qty:0,value:0,div:divOf(l)};o[k].qty+=l.qty;o[k].value+=l.qty*l.price*f})});
+  (rf||[]).forEach(r=>r.items.forEach(l=>{const k=l.name;if(o[k]){o[k].qty-=l.qty;o[k].value-=l.qty*l.price*(r.f||1)}}));
+  Object.values(o).forEach(x=>x.value=Math.round(x.value));
   return Object.values(o).filter(x=>x.qty>0).sort((a,b)=>b.qty-a.qty||b.value-a.value)}
 function shiftReceipt(s){
   modal(`<h3>Struk total shift ${esc(s.name)}</h3><div class="receipt">${esc(shiftLines(s).join("\n"))}</div>
@@ -1282,7 +1347,7 @@ function showShiftRecap(s){
 
 // ---------- pesanan tersimpan (bayar nanti) & meja ----------
 const tableLabel=t=>t==="TA"?"Bawa pulang":"Meja "+t;
-const orderTotal=o=>{const sub=o.items.reduce((a,l)=>a+l.price*l.qty,0);return sub+Math.round(sub*(+cfg.tax||0)/100)};
+const orderTotal=o=>calcBill(o.items,o.member).total;
 const ago=x=>{const m=Math.round((Date.now()-new Date(x))/60000);return m<1?"baru saja":m<60?m+" menit lalu":Math.floor(m/60)+" jam "+(m%60)+" menit lalu"};
 function tablePicker(then){
   const n=cfg.tables??12,busy={};orders.forEach(o=>{if(o.id!==cur.id)busy[o.table]=o});
@@ -1298,7 +1363,7 @@ function tablePicker(then){
     if(o){ // gabungkan ke tagihan meja yang sudah ada
       const add=cart.map(l=>({...l}));cart=o.items.map(l=>({...l}));add.forEach(l=>{const x=cart.find(y=>y.id===l.id);if(x)x.qty+=l.qty;else cart.push(l)});
       if(cur.id){orders=orders.filter(x=>x.id!==cur.id);saveOrders()}
-      cur={id:o.id,table:o.table,name:name||o.name||""};closeModal();renderPos();if(add.length)toast(`Ditambahkan ke tagihan ${tableLabel(t)}. Ketuk Simpan ubahan atau Bayar.`);return}
+      cur={id:o.id,table:o.table,name:name||o.name||"",member:cur.member||o.member||null};closeModal();renderPos();if(add.length)toast(`Ditambahkan ke tagihan ${tableLabel(t)}. Ketuk Simpan ubahan atau Bayar.`);return}
     cur.table=t;cur.name=name;closeModal();renderPos();if(then)then()});
 }
 $("#tableBtn").onclick=()=>tablePicker();
@@ -1308,8 +1373,8 @@ function holdOrder(){
   if(!cur.table)return tablePicker(holdOrder);
   const items=cart.map(l=>({...l})),now=new Date().toISOString();
   const o=cur.id&&orders.find(x=>x.id===cur.id);
-  if(o)Object.assign(o,{items,table:cur.table,name:cur.name,updated:now});
-  else orders.push({id:uid(),table:cur.table,name:cur.name,items,time:now,by:me?.name||""});
+  if(o)Object.assign(o,{items,table:cur.table,name:cur.name,member:cur.member||null,updated:now});
+  else orders.push({id:uid(),table:cur.table,name:cur.name,member:cur.member||null,items,time:now,by:me?.name||""});
   saveOrders();const lbl=tableLabel(cur.table);cart=[];cur={id:null,table:"",name:""};$("#cart").classList.remove("open");renderPos();
   toast(`Pesanan ${lbl} disimpan, belum dibayar`);
 }
@@ -1317,16 +1382,16 @@ $("#holdBtn").onclick=holdOrder;
 function loadOrder(id,pay){
   const o=orders.find(x=>x.id===id);if(!o)return;
   if(cart.length&&cur.id!==id){if(cur.id)holdOrder();else{closeModal();return toast("Simpan atau kosongkan pesanan yang sedang dibuat dulu")}}
-  cart=o.items.map(l=>({...l}));cur={id:o.id,table:o.table,name:o.name||""};closeModal();renderPos();$("#cart").classList.add("open");
+  cart=o.items.map(l=>({...l}));cur={id:o.id,table:o.table,name:o.name||"",member:o.member||null};closeModal();renderPos();$("#cart").classList.add("open");
   if(pay)$("#payBtn").click();
 }
 function billLines(o){
   const W=+cfg.paper,line="-".repeat(W),n=v=>Math.round(v).toLocaleString("id-ID");
   const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
-  const sub=o.items.reduce((a,l)=>a+l.price*l.qty,0),tax=Math.round(sub*(+cfg.tax||0)/100),d=new Date();
-  return ["TAGIHAN - BELUM DIBAYAR",cfg.name,line,lr(o.table==="TA"?"Pesanan":"Meja",o.table==="TA"?"Bawa pulang":o.table),...(o.name?[lr("Nama",o.name)]:[]),
+  const b=calcBill(o.items,o.member),d=new Date();
+  return ["TAGIHAN - BELUM DIBAYAR",cfg.name,line,lr(o.table==="TA"?"Pesanan":"Meja",o.table==="TA"?"Bawa pulang":o.table),...(o.name?[lr("Nama",o.name)]:[]),...(b.m?[lr("Member "+b.m.tier,b.m.name)]:[]),
     lr("Tanggal",d.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})),lr("Jam",jam(d,true)+(TZ?" "+TZ:"")),line,
-    ...o.items.flatMap(i=>[...wrap(i.name,W),lr(`  ${i.qty} x ${n(i.price)}`,n(i.qty*i.price))]),line,lr("Subtotal",n(sub)),...(tax?[lr(`Pajak ${cfg.tax}%`,n(tax))]:[]),lr("TOTAL","Rp"+n(sub+tax))];
+    ...o.items.flatMap(i=>[...wrap(i.name,W),lr(`  ${i.qty} x ${n(i.price)}`,n(i.qty*i.price))]),line,lr("Subtotal",n(b.gross)),...(b.disc?[lr(`Diskon ${b.m.tier} ${b.pct}%`,"-"+n(b.disc))]:[]),...(b.tax?[lr(`Pajak ${cfg.tax}%`,n(b.tax))]:[]),lr("TOTAL","Rp"+n(b.total))];
 }
 function ordersList(){
   const owner=me&&me.role==="owner";
@@ -1420,8 +1485,8 @@ $("#prodPrint").onclick=()=>{const L=prodLines();
 const dkey=x=>{const d=new Date(x);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 function dailyIncome(from,to){
   const days=[],map={};for(let d=new Date(from);d<to;d.setDate(d.getDate()+1)){const k=dkey(d),o={k,date:new Date(d),n:0,sales:0,refund:0,exp:0,sub:0,hpp:0,kafe:0,ice:0};days.push(o);map[k]=o}
-  trx.forEach(t=>{if(t.sample)return;const o=map[dkey(t.time)];if(o){o.n++;o.sales+=t.total;o.sub+=t.sub;o.hpp+=t.hpp||0;t.items.forEach(l=>o[divOf(l)==="Ice Cream"?"ice":"kafe"]+=l.qty*l.price)}});
-  refunds.forEach(r=>{const o=map[dkey(r.time)];if(o){o.refund+=r.amount;o.sub-=r.sub;o.hpp-=r.hppBack||0;r.items.forEach(l=>o[divOf(l)==="Ice Cream"?"ice":"kafe"]-=l.qty*l.price)}});
+  trx.forEach(t=>{if(t.sample)return;const o=map[dkey(t.time)];if(o){o.n++;o.sales+=t.total;o.sub+=t.sub;o.hpp+=t.hpp||0;const f=trF(t);t.items.forEach(l=>o[divOf(l)==="Ice Cream"?"ice":"kafe"]+=Math.round(l.qty*l.price*f))}});
+  refunds.forEach(r=>{const o=map[dkey(r.time)];if(o){o.refund+=r.amount;o.sub-=r.sub;o.hpp-=r.hppBack||0;r.items.forEach(l=>o[divOf(l)==="Ice Cream"?"ice":"kafe"]-=Math.round(l.qty*l.price*(r.f||1)))}});
   exps.forEach(x=>{const o=map[dkey(x.time)];if(o)o.exp+=x.amount});
   days.forEach(o=>{o.net=o.sales-o.refund;o.laba=o.sub-o.hpp});return days;
 }
@@ -1647,7 +1712,7 @@ function refundForm(tr){
     <p class="err" id="rfErr"></p>
     <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn danger" id="rfGo" disabled>Proses refund</button></div>`);
   onlyDigits();
-  const calc=()=>{const sub=tr.items.reduce((a,l,i)=>a+q[i]*l.price,0),full=q.every((v,i)=>v===left[i]);
+  const calc=()=>{const sub=Math.round(tr.items.reduce((a,l,i)=>a+q[i]*l.price,0)*trF(tr)),full=q.every((v,i)=>v===left[i]);
     const amount=full?tr.total-done:Math.min(tr.total-done,Math.round(sub*(tr.sub?tr.total/tr.sub:1)));return{sub,tax:amount-sub,amount}};
   const draw=()=>{q.forEach((v,i)=>$("#rfq"+i).textContent=v);const c=calc();
     $("#rfSum").innerHTML=`<div><span>Item direfund</span><span>${q.reduce((a,v)=>a+v,0)}</span></div>${c.tax?`<div><span>Termasuk pajak</span><span>${rp(c.tax)}</span></div>`:""}<div><span><b>Total refund</b></span><span><b>${rp(c.amount)}</b></span></div>`;
@@ -1664,6 +1729,7 @@ function refundForm(tr){
     const rf={id:uid(),no:"R-"+tr.no+(k?"-"+(k+1):""),trxNo:tr.no,trxTime:tr.time,time:new Date().toISOString(),shift:sh.id,cashier:me.name,approvedBy:ok.name,
       items:tr.items.map((l,i)=>({idx:i,id:l.id,name:l.name,price:l.price,qty:q[i],hpp:l.hpp||0})).filter(x=>x.qty>0),
       sub:c.sub,tax:c.tax,amount:c.amount,method:$("#rfMethod").value,reason:$("#rfWhy").value,note:$("#rfNote").value.trim(),restock,hppBack:0,table:tr.table||"",customer:tr.customer||"",synced:false};
+    if(tr.disc)rf.f=trF(tr); // refund dari transaksi berdiskon member: nilai item dihitung setelah diskon
     rf.hpp=rf.items.reduce((a,x)=>a+x.hpp*x.qty,0);
     if(restock){rf.hppBack=rf.hpp;const use={};
       rf.items.forEach(x=>{const m=menu.find(y=>y.id===x.id);((m&&m.recipe)||[]).forEach(r=>{if(bahan.some(b=>b.id===r.b))use[r.b]=(use[r.b]||0)+r.q*x.qty})});
@@ -1698,16 +1764,143 @@ function renderRefunds(){
 }
 $("#addRefund").onclick=refundPick;
 
+// ---------- member: kartu Gold & Platinum (fisik + digital) ----------
+// Kode kartu acak (mis. BG-7K3P-9QXM) dicetak sebagai QR di kartu. Kasir memindai QR (kamera atau alat scan)
+// atau mengetik kode/nama/no HP, lalu diskon level member dipotong otomatis dari harga menu sebelum pajak.
+const MEM_ABC="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const KARTU_URL="https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/kartu.html";
+function memberCode(){let c;do{const s=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>MEM_ABC[x%32]).join("");c="BG-"+s.slice(0,4)+"-"+s.slice(4)}while(members.some(m=>m.code===c));return c}
+const normCode=v=>String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+const findCode=v=>{const n=normCode(v);return n.length>=6?members.find(m=>normCode(m.code)===n)||null:null};
+const tierPill=t=>`<span class="tier ${t==="Platinum"?"plat":"gold"}">${t}</span>`;
+const pctOfTier=t=>memberPct({tier:t});
+function memberStats(){const o={};trx.forEach(t=>{if(t.member&&!t.sample){const x=o[t.member.id]=o[t.member.id]||{n:0,total:0,last:null};x.n++;x.total+=t.total-trxRefund(t);x.last=t.time}});return o}
+function memberMatch(m,q){if(!q)return true;const n=normCode(q),d=String(q).replace(/\D/g,"");
+  return m.name.toLowerCase().includes(q.toLowerCase())||(n.length>=3&&normCode(m.code).includes(n))||(d.length>=4&&String(m.phone||"").replace(/\D/g,"").includes(d))}
+function renderMembers(){
+  const act=members.filter(m=>m.active!==false),st=memberStats(),d=new Date(),from=new Date(d.getFullYear(),d.getMonth(),1);
+  const mt=trx.filter(t=>t.member&&!t.sample&&new Date(t.time)>=from);
+  $("#kMemGold").textContent=act.filter(m=>m.tier!=="Platinum").length;$("#kMemPlat").textContent=act.filter(m=>m.tier==="Platinum").length;
+  $("#kMemSales").textContent=rp(mt.reduce((a,t)=>a+t.total,0));$("#kMemDisc").textContent=rp(mt.reduce((a,t)=>a+(t.disc||0),0));
+  if(document.activeElement!==$("#mGold"))$("#mGold").value=cfg.memberGold;if(document.activeElement!==$("#mPlat"))$("#mPlat").value=cfg.memberPlat;
+  const q=$("#mQ").value.trim(),tf=$("#mTier").value;
+  const list=members.filter(m=>(tf==="off"?m.active===false:(m.active!==false&&(!tf||m.tier===tf)))&&memberMatch(m,q)).sort((a,b)=>a.name.localeCompare(b.name,"id"));
+  $("#memberRows").innerHTML=list.map(m=>{const s=st[m.id]||{n:0,total:0};return `<tr><td><b>${esc(m.name)}</b>${m.phone?`<div class="hint">${esc(m.phone)}</div>`:""}</td>
+    <td>${m.active===false?`<span class="pill wait">Nonaktif</span>`:tierPill(m.tier)}</td><td class="num">${esc(m.code)}</td><td class="r num">${s.n}</td><td class="r num">${rp(s.total)}</td>
+    <td class="r"><div class="row" style="justify-content:end;gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" data-card="${m.id}">Kartu</button><button class="btn ghost sm" data-me="${m.id}">Ubah</button></div></td></tr>`}).join("")
+    ||`<tr><td colspan="6" class="hint" style="padding:24px 8px">${members.length?"Member tidak ditemukan.":"Belum ada member. Ketuk <b>+ Tambah member</b> untuk mendaftarkan pelanggan pertama."}</td></tr>`;
+  $("#memberRows").querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>cardModal(b.dataset.card));
+  $("#memberRows").querySelectorAll("[data-me]").forEach(b=>b.onclick=()=>memberForm(b.dataset.me));
+}
+$("#mQ").oninput=renderMembers;$("#mTier").onchange=renderMembers;
+$("#addMember").onclick=()=>memberForm(null);
+$("#mDiscSave").onclick=()=>{const g=+$("#mGold").value.replace(/\D/g,""),p=+$("#mPlat").value.replace(/\D/g,"");
+  if(g>100||p>100)return toast("Diskon maksimal 100%");cfg.memberGold=g;cfg.memberPlat=p;saveCfg();renderMembers();toast(`Diskon disimpan: Gold ${g}%, Platinum ${p}%`)};
+function memberForm(id){
+  const m=id?members.find(x=>x.id===id):{name:"",phone:"",tier:"Gold",note:"",active:true};
+  modal(`<h3>${id?"Ubah member":"Member baru"}</h3>
+    <div class="field"><label for="mfName">Nama pelanggan</label><input id="mfName" value="${esc(m.name)}" placeholder="mis. Rina Wulandari" autocomplete="off"></div>
+    <div class="form-grid"><div class="field"><label for="mfPhone">No WhatsApp</label><input id="mfPhone" inputmode="tel" value="${esc(m.phone||"")}" placeholder="08xx" autocomplete="off"></div>
+    <div class="field"><label for="mfTier">Level</label><select id="mfTier">${["Gold","Platinum"].map(t=>`<option value="${t}" ${t===m.tier?"selected":""}>${t} (diskon ${pctOfTier(t)}%)</option>`).join("")}</select></div></div>
+    <div class="field"><label for="mfNote">Catatan (opsional)</label><input id="mfNote" value="${esc(m.note||"")}" placeholder="mis. ulang tahun 12 Mei" autocomplete="off"></div>
+    ${id?`<p class="hint">Kode kartu: <b class="num">${esc(m.code)}</b></p><label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mfAct" style="width:auto" ${m.active!==false?"checked":""}> Member aktif (matikan kalau kartu hilang atau keanggotaan berhenti)</label>`:""}
+    <p class="err" id="mfErr"></p>
+    <div class="row">${id?`<button class="btn ghost" id="mfNew">Ganti kartu (kode baru)</button>`:""}<button class="btn ghost" data-close>Batal</button><button class="btn primary" id="mfSave">${id?"Simpan":"Simpan &amp; buat kartu"}</button></div>`);
+  $("#mfName").focus();
+  if($("#mfNew"))$("#mfNew").onclick=()=>{if(!$("#mfNew").dataset.sure){$("#mfNew").dataset.sure=1;$("#mfNew").textContent="Yakin? Kartu lama tidak berlaku";return}
+    m.code=memberCode();m.updated=new Date().toISOString();saveMembers();closeModal();renderMembers();toast("Kode kartu baru dibuat. Cetak dan kirim ulang kartunya.");cardModal(m.id)};
+  $("#mfSave").onclick=()=>{const name=$("#mfName").value.trim().replace(/\s+/g," "),phone=$("#mfPhone").value.trim(),err=t=>$("#mfErr").textContent=t;
+    if(!name)return err("Isi nama pelanggan");
+    const pd=phone.replace(/\D/g,"");if(pd&&members.some(x=>x.id!==m.id&&x.active!==false&&String(x.phone||"").replace(/\D/g,"")===pd))return err("No WhatsApp ini sudah dipakai member lain");
+    Object.assign(m,{name,phone,tier:$("#mfTier").value==="Platinum"?"Platinum":"Gold",note:$("#mfNote").value.trim(),updated:new Date().toISOString()});
+    if(id)m.active=$("#mfAct").checked;else{Object.assign(m,{id:uid(),code:memberCode(),since:new Date().toISOString(),by:me?.name||""});members.push(m)}
+    saveMembers();closeModal();renderMembers();renderPosSoft();toast(id?"Member disimpan":`Member ${m.tier} ${m.name} terdaftar`);if(!id)cardModal(m.id)};
+}
+const cardOpt=(side)=>({side,logo:"logo-512.png",store:cfg.name,addr:cfg.addr,pct:0});
+async function cardImages(m){const pct=memberPct(m),a=document.createElement("canvas"),b=document.createElement("canvas");
+  await Promise.all([BGCard.draw(a,m,{...cardOpt("front"),pct}),BGCard.draw(b,m,{...cardOpt("back"),pct})]);return[a.toDataURL("image/png"),b.toDataURL("image/png")]}
+const cardLink=m=>BGCard.link(KARTU_URL,m,{pct:memberPct(m),store:cfg.name,addr:cfg.addr});
+function savePng(name,url){if(APP)return nat("saveFile",name,"image/png",url.split(",")[1]);
+  const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();return Promise.resolve("Download/"+name)}
+async function cardModal(id){
+  const m=members.find(x=>x.id===id);if(!m)return;
+  modal(`<h3>Kartu ${esc(m.tier)} · ${esc(m.name)}</h3><p class="hint">Menyiapkan gambar kartu…</p>`);
+  const [front,back]=await cardImages(m);const link=cardLink(m),wa=waNum(m.phone);
+  modal(`<h3>Kartu ${esc(m.tier)} · ${esc(m.name)}</h3>
+    ${m.active===false?`<p class="err">Member ini nonaktif: kartunya tidak bisa dipakai di kasir.</p>`:""}
+    <div class="cardprev"><img src="${front}" alt="Kartu sisi depan"><img src="${back}" alt="Kartu sisi belakang"></div>
+    <div class="recap"><div><b>Kartu digital</b><span></span></div></div>
+    <p class="hint" style="margin-top:-6px">Kirim tautan kartu ke WhatsApp pelanggan. Pelanggan membukanya di HP, menunjukkan QR ke kasir, dan bisa menyimpannya di layar utama HP.</p>
+    <div class="row"><button class="btn primary" id="cWa" ${wa?"":"disabled"}>${wa?"Kirim lewat WhatsApp":"Isi no WhatsApp dulu"}</button><button class="btn ghost" id="cCopy">Salin tautan</button></div>
+    <div class="recap"><div><b>Kartu fisik</b><span></span></div></div>
+    <p class="hint" style="margin-top:-6px">Ukuran kartu ATM (85,6 × 54 mm). Bawa gambar ke percetakan kartu PVC, atau cetak di kertas tebal lalu gunting dan laminasi.</p>
+    <div class="row"><button class="btn ghost" id="cSave">Simpan gambar untuk percetakan</button><button class="btn ghost" id="cPrint">Cetak kartu</button></div>
+    <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
+  $("#cWa").onclick=()=>{if(!wa)return;const t=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! Anda mendapat diskon ${memberPct(m)}% setiap transaksi.\n\nKartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar. Simpan tautannya atau tambahkan ke layar utama HP supaya mudah dibuka.`;
+    const u=waLink(wa,t);if(APP)APP.openUrl(u);else window.open(u,"_blank","noopener")};
+  $("#cCopy").onclick=()=>copyText(link).then(()=>toast("Tautan kartu disalin"),()=>toast("Gagal menyalin"));
+  $("#cSave").onclick=once(async()=>{try{const f=normCode(m.code);const p=await savePng(`kartu-${f}-depan.png`,front);await savePng(`kartu-${f}-belakang.png`,back);toast("Gambar kartu disimpan: "+String(p).replace(/[^/]*$/,"")+" (depan & belakang)")}catch(e){toast(e.message||"Gagal menyimpan gambar")}});
+  $("#cPrint").onclick=()=>{const pa=$("#printArea");pa.className="cards";
+    pa.innerHTML=`<p>Kartu member ${esc(m.tier)} · ${esc(m.name)} · ${esc(m.code)} — ukuran asli 85,6 × 54 mm. Gunting di garis putus-putus.</p><img src="${front}" alt=""><img src="${back}" alt="">`;
+    const done=()=>{pa.className="";pa.innerHTML=""};
+    if(APP){APP.print();setTimeout(done,60000);return}
+    try{window.print()}catch(e){}setTimeout(done,1500)};
+}
+// pilih member di layar kasir
+let camStream=null,camTimer=null;
+function stopCam(){clearInterval(camTimer);camTimer=null;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}}
+function useMember(m){
+  if(!m)return toast("Kartu tidak terdaftar");
+  if(m.active===false)return toast(`Kartu ${m.name} sudah nonaktif`);
+  cur.member=m.id;closeModal();renderPos();toast(`Member ${m.tier} · ${m.name} · diskon ${memberPct(m)}%`);
+}
+function memberPicker(){
+  const cm=memberOf(cur.member),canCam=!!(window.BarcodeDetector&&navigator.mediaDevices?.getUserMedia);
+  modal(`<h3>Member</h3>
+    ${cm?`<div class="memline">${tierPill(cm.tier)} <b>${esc(cm.name)}</b> · diskon ${memberPct(cm)}%</div>`:""}
+    <div class="field"><label for="mpQ">Scan kartu, atau ketik kode / nama / no HP</label><input id="mpQ" placeholder="mis. BG-7K3P-9QXM atau Rina" autocomplete="off" enterkeyhint="search"></div>
+    <div class="scanbox" id="mpCam" hidden><video id="mpVid" playsinline muted></video></div>
+    <div class="mlist" id="mpList"></div>
+    <div class="row">${canCam?`<button class="btn ghost" id="mpScan">Scan pakai kamera</button>`:""}${cm?`<button class="btn danger" id="mpOff">Lepas member</button>`:""}<button class="btn ghost" data-close>Tutup</button></div>`);
+  const list=()=>{const q=$("#mpQ").value.trim(),r=q?members.filter(m=>m.active!==false&&memberMatch(m,q)).slice(0,20):[];
+    $("#mpList").innerHTML=r.map(m=>`<button class="mitem" data-pick="${m.id}"><span><b>${esc(m.name)}</b><small>${esc(m.code)}${m.phone?" · "+esc(m.phone):""}</small></span>${tierPill(m.tier)}</button>`).join("")
+      ||(q?`<p class="hint">Tidak ada member yang cocok.${me&&me.role==="owner"?" Daftarkan di halaman Member.":""}</p>`:"");
+    $("#mpList").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>useMember(members.find(x=>x.id===b.dataset.pick)));return r};
+  $("#mpQ").oninput=list;
+  $("#mpQ").onkeydown=e=>{if(e.key!=="Enter")return;e.preventDefault();const v=$("#mpQ").value,c=findCode(v);if(c)return useMember(c);const r=list();if(r.length===1)useMember(r[0]);else if(!r.length&&normCode(v).length>=10)toast("Kartu tidak terdaftar")};
+  if($("#mpOff"))$("#mpOff").onclick=()=>{cur.member=null;closeModal();renderPos();toast("Member dilepas dari pesanan")};
+  if($("#mpScan"))$("#mpScan").onclick=async()=>{
+    if(camStream){stopCam();$("#mpCam").hidden=true;$("#mpScan").textContent="Scan pakai kamera";return}
+    try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false})}catch(e){camStream=null;return toast("Kamera tidak bisa dibuka. Izinkan kamera untuk aplikasi kasir, atau ketik kodenya.")}
+    if(!$("#mpVid")){stopCam();return}
+    $("#mpCam").hidden=false;$("#mpScan").textContent="Matikan kamera";const v=$("#mpVid");v.srcObject=camStream;await v.play().catch(()=>{});
+    const det=new BarcodeDetector({formats:["qr_code"]});let busy=false,lastBad="";
+    camTimer=setInterval(async()=>{if(busy||!camStream)return;busy=true;try{const r=await det.detect(v);if(r.length){const raw=r[0].rawValue,m=findCode(raw);
+      if(m){stopCam();useMember(m)}else if(raw!==lastBad){lastBad=raw;toast("QR ini bukan kartu member terdaftar")}}}catch(e){}busy=false},250);
+  };
+  setTimeout(()=>$("#mpQ")?.focus(),50);
+}
+$("#memberBtn").onclick=memberPicker;
+// alat scan USB/Bluetooth bekerja seperti keyboard: kode diketik cepat lalu Enter. Tangkap di layar kasir tanpa membuka kotak apa pun.
+let scanBuf="",scanT=0;
+document.addEventListener("keydown",e=>{
+  const el=e.target,typing=el&&(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"||el.isContentEditable);
+  if(typing||!me||$("#v-pos").hidden||!$("#lock").hidden||$("#modal").innerHTML)return;
+  const now=Date.now();if(now-scanT>80)scanBuf="";scanT=now;
+  if(e.key==="Enter"){const m=normCode(scanBuf).length>=10&&findCode(scanBuf);scanBuf="";if(m){e.preventDefault();useMember(m)}return}
+  if(e.key.length===1)scanBuf+=e.key;
+});
+
 // ---------- cloud Supabase: sinkron data dua arah per catatan ----------
 // Tabel kasir_data(owner,coll,id,data,updated_at,deleted), dilindungi RLS: tiap akun hanya melihat datanya sendiri.
-const CLOUD_COLLS=["menu","bahan","moves","trx","refunds","orders","kons","users","shifts","exps"];
+const CLOUD_COLLS=["menu","bahan","moves","trx","refunds","orders","kons","users","shifts","exps","members"];
 // Project Supabase Batang Garing (kunci publishable memang boleh ada di aplikasi; data dilindungi login + RLS)
 const CLOUD_DEF={url:"https://fxcqmrkrmoyxpblhpnqz.supabase.co",key:"sb_publishable_C5VWXNx6cMD1oddjhOrWMg_Wo4or50q"};
 let cloud=Object.assign({url:CLOUD_DEF.url,key:CLOUD_DEF.key,email:"",session:null,last:null,hash:{}},store.get("cloud",{}));
 const clSave=()=>store.set("cloud",cloud);
-const collGet=k=>({menu,bahan,moves,trx,refunds,orders,kons,users,shifts,exps})[k];
+const collGet=k=>({menu,bahan,moves,trx,refunds,orders,kons,users,shifts,exps,members})[k];
 function collSet(k,v){switch(k){case"menu":menu=v;break;case"bahan":bahan=v;break;case"moves":moves=v;break;case"trx":trx=v;break;case"refunds":refunds=v;break;
-  case"orders":orders=v;break;case"kons":kons=v;break;case"users":users=v;break;case"shifts":shifts=v;break;case"exps":exps=v;break}store.set(k,v)}
+  case"orders":orders=v;break;case"kons":kons=v;break;case"users":users=v;break;case"shifts":shifts=v;break;case"exps":exps=v;break;case"members":members=v;break}store.set(k,v)}
 const recId=r=>String(r.id??r.no??"");
 const strip=r=>{const{synced,...o}=r;return o};
 const canon=x=>Array.isArray(x)?"["+x.map(canon).join(",")+"]":x&&typeof x==="object"?"{"+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+":"+canon(x[k])).join(",")+"}":JSON.stringify(x??null);
@@ -1791,7 +1984,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-03-37";
+const BUILD="2026-12-11-38";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub

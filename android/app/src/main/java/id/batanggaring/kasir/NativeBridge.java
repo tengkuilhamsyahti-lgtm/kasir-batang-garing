@@ -121,12 +121,12 @@ public class NativeBridge {
     @JavascriptInterface
     public void openUrl(String url) { ui.post(() -> act.openExternal(url)); }
 
-    // simpan teks (cadangan data) ke folder Download tablet
+    // simpan teks (cadangan data) ke folder Download tablet; gambar (image/...) dikirim sebagai base64
     @JavascriptInterface
     public void saveFile(String name, String mime, String text, String id) {
         bt.execute(() -> {
             try {
-                byte[] data = text.getBytes(StandardCharsets.UTF_8);
+                byte[] data = mime.startsWith("image/") ? Base64.decode(text, Base64.DEFAULT) : text.getBytes(StandardCharsets.UTF_8);
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues v = new ContentValues();
                     v.put(MediaStore.Downloads.DISPLAY_NAME, name);

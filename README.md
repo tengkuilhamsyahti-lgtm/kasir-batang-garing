@@ -9,7 +9,8 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 | `index.html` | Aplikasi kasir (satu file) |
 | `manifest.json`, `sw.js`, `icon.svg` | Supaya bisa dipasang sebagai aplikasi dan jalan offline |
 | `apps-script/Code.gs` | Kode untuk Google Spreadsheet: rekap otomatis + dashboard pemilik |
-| `src/app.html` | Sumber tampilan (dipakai untuk membangun `index.html`) |
+| `src/app.html` | Sumber tampilan (dipakai untuk membangun `index.html` lewat `sh src/build.sh`) |
+| `kartu.html` | Kartu member digital untuk HP pelanggan |
 
 ## Fitur
 
@@ -43,6 +44,16 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **Bayar:** dari daftar Belum bayar → **Bayar**. Setelah dibayar, tanda BELUM BAYAR hilang dan pesanan keluar dari daftar. Nomor meja dan nama pemesan tercetak di struk.
 - **Cetak tagihan:** mencetak tagihan sementara untuk diantar ke meja. **Batalkan** hanya bisa dilakukan pemilik.
 - Saat tutup shift, aplikasi mengingatkan kalau masih ada pesanan belum dibayar dan menyebutkannya di laporan WhatsApp.
+
+## Member Gold & Platinum
+
+- **Daftar member** (pemilik): tab **Member → + Tambah member**. Isi nama, no WhatsApp, dan level (Gold atau Platinum). Setiap member mendapat kode kartu acak, mis. `BG-7K3P-9QXM`, yang juga tercetak sebagai QR.
+- **Diskon:** Gold 5% dan Platinum 10% (bisa diubah di halaman Member). Diskon dihitung dari harga menu sebelum pajak, tercetak di struk, dan ikut ke laporan, refund, dan spreadsheet (kolom *Diskon member*, *Member*, *Level member*, *Kode kartu*; tempel ulang `apps-script/Code.gs` lalu deploy versi baru).
+- **Di kasir:** ketuk **+ Member** di atas daftar pesanan, lalu scan QR pakai kamera tablet, atau ketik kode / nama / no HP. Alat scan USB/Bluetooth bisa langsung dipakai di layar Kasir tanpa membuka apa pun. Member juga ikut tersimpan di pesanan *Belum bayar*.
+- **Kartu fisik:** tombol **Kartu** di baris member → *Simpan gambar untuk percetakan* (depan dan belakang, 85,6 × 54 mm, 300 dpi, siap dibawa ke percetakan kartu PVC) atau *Cetak kartu* (ukuran asli di kertas A4, gunting lalu laminasi).
+- **Kartu digital:** *Kirim lewat WhatsApp* mengirim tautan `kartu.html` ke pelanggan. Pelanggan membukanya di HP, menekan *Tampilkan QR untuk kasir*, dan bisa menambahkannya ke layar utama. Semua isi kartu ada di tautan itu, tanpa server; kartu palsu tidak berguna karena kasir hanya menerima kode yang terdaftar.
+- **Kartu hilang:** buka *Ubah* → *Ganti kartu (kode baru)*; kode lama langsung tidak berlaku. Matikan *Member aktif* untuk menghentikan keanggotaan tanpa menghapus riwayat belanjanya.
+- File sumber: `src/app.html`, `src/kartu-src.js` (gambar kartu), `src/kartu-page.html` (halaman kartu digital), `src/qrcode.min.js` (pustaka QR, MIT). Susun ulang `index.html` dan `kartu.html` dengan `sh src/build.sh`.
 
 ## Konsumsi owner & pegawai
 
