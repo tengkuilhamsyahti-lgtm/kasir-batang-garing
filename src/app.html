@@ -1935,6 +1935,7 @@ function memberForm(id){
     ${id?"":`<div class="field"><label for="mfDep">Deposit awal (Rp)${byDep?"":" · boleh kosong"}</label><input id="mfDep" class="money" inputmode="numeric" placeholder="${byDep?(+cfg.depGold).toLocaleString("id-ID"):"0"}" autocomplete="off"></div>
       ${quickAmt("mfQuick",byDep?[+cfg.depGold,+cfg.depPlat].filter(Boolean):[100000,200000,500000])}
       ${methodBtns("mfPm",["Tunai","QRIS","Transfer"],"Tunai")}
+      ${proofField("mfProof")}
       <div class="memline" id="mfTierInfo">${byDep?`Gold mulai ${rp(cfg.depGold)} · Platinum mulai ${rp(cfg.depPlat)}`:"Deposit menjadi saldo yang bisa dipakai membayar."}</div>`}
     <div class="field"><label for="mfBday">Tanggal lahir (untuk promo ulang tahun, opsional)</label><input id="mfBday" type="date" value="${esc(m.bday||"")}" max="${new Date().toISOString().slice(0,10)}"></div>
     <div class="field"><label for="mfNote">Catatan (opsional)</label><input id="mfNote" value="${esc(m.note||"")}" placeholder="mis. suka kopi tanpa gula" autocomplete="off"></div>
@@ -1942,7 +1943,7 @@ function memberForm(id){
     <p class="err" id="mfErr"></p>
     <div class="row">${id?`<button class="btn ghost" id="mfNew">Ganti kartu (kode baru)</button>`:""}<button class="btn ghost" data-close>Batal</button><button class="btn primary" id="mfSave">${id?"Simpan":"Simpan &amp; buat kartu"}</button></div>`);
   $("#mfName").focus();
-  const pm=$("#mfPm")?pickMethod("mfPm"):null;
+  const pm=$("#mfPm")?pickMethod("mfPm",v=>showProof("mfProof",v)):null,proof=proofBind("mfProof");
   const depInfo=()=>{$("#mfErr").textContent="";if(!byDep)return;const v=numOf($("#mfDep").value),t=tierFor(v);$("#mfTierInfo").innerHTML=t?`Level: ${tierPill(t)} · diskon ${pctOfTier(t)}%`:`Deposit minimal ${rp(cfg.depGold)} untuk Gold, ${rp(cfg.depPlat)} untuk Platinum`};
   if($("#mfDep")){moneyIn($("#mfDep"));const f=$("#mfDep").oninput;$("#mfDep").oninput=()=>{f();depInfo()};
     document.querySelectorAll("#mfQuick [data-qa]").forEach(b=>b.onclick=()=>{$("#mfDep").value=(+b.dataset.qa).toLocaleString("id-ID");depInfo()})}
@@ -1960,8 +1961,37 @@ function memberForm(id){
     if(id)m.active=$("#mfAct").checked;else{Object.assign(m,{id:uid(),code:memberCode(),since:new Date().toISOString(),by:me?.name||""});members.push(m)}
     saveMembers();let d=null;if(dep)d=addDep(m,"Isi",dep,{method:pm()});
     closeModal();renderMembers();renderPosSoft();toast(id?"Member disimpan":`Member ${m.tier} ${m.name} terdaftar${dep?" · saldo "+rp(dep):""}`);
-    if(!id){if(d&&printer)printLines(depLines(d),useLogo());cardModal(m.id)}});
+    if(!id){if(d&&printer)printLines(depLines(d),useLogo());cardModal(m.id,{dep:d,proof:proof(),isNew:true})}});
 }
+// ---- kabari owner: member baru / isi deposit, dengan foto bukti transfer
+// Nomor owner = nomor WhatsApp laporan shift (Atur). Foto bukti hanya dikirim, tidak disimpan di tablet (supaya data tetap ringan).
+const proofField=id=>`<div class="field" id="${id}Box" hidden><label for="${id}">Foto bukti transfer / QRIS (dikirim ke owner)</label><input id="${id}" type="file" accept="image/*" capture="environment"><p class="hint" id="${id}Info" style="margin:6px 0 0">Foto layar bukti transfer dari HP pelanggan, atau screenshot mutasi.</p></div>`;
+function proofBind(id){let url=null;const inp=$("#"+id);if(!inp)return()=>null;
+  inp.onchange=async()=>{url=null;const f=inp.files&&inp.files[0];if(!f)return;$("#"+id+"Info").textContent="Menyiapkan foto…";
+    try{url=await shrinkImg(f,1400,.85);$("#"+id+"Info").innerHTML=`<img src="${url}" alt="Bukti transfer" style="max-height:120px;border-radius:8px;border:1px solid var(--line)">`}catch(e){$("#"+id+"Info").textContent="Foto tidak bisa dibuka, coba foto lain"}};
+  return()=>url}
+const showProof=(id,method)=>{const b=$("#"+id+"Box");if(b)b.hidden=!(method==="Transfer"||method==="QRIS")};
+function shrinkImg(file,max,q){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();
+  i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);
+    const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",q))};
+  i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("gambar"))};i.src=u})}
+function ownerNote(m,d,isNew){const t=new Date(d?d.time:m.since||Date.now());
+  return [isNew?`*MEMBER BARU · ${cfg.name}*`:`*ISI DEPOSIT MEMBER · ${cfg.name}*`,"",
+    `Nama: ${m.name}`,`No WA: ${m.phone||"-"}`,`Level: ${m.tier}`,`Kode kartu: ${maskCode(m.code)}`,
+    ...(d?[`${isNew?"Deposit awal":"Isi deposit"}: ${rp(d.amount)} via ${d.method||"-"}`,`Saldo sekarang: ${rp(d.saldo)}`]:["Tanpa deposit awal"]),
+    `Kasir: ${(d&&d.by)||m.by||me?.name||"-"}`,`Waktu: ${t.toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}`,
+    ...(d&&(d.method==="Transfer"||d.method==="QRIS")?["",d.proof?"Bukti transfer terlampir.":"⚠️ Bukti transfer belum dilampirkan, mohon dicek di mutasi."]:[])].join("\n")}
+// kirim ke WhatsApp owner: dengan foto bukti kalau ada (aplikasi Android: langsung ke chat owner; browser: menu Bagikan), kalau tidak teks saja
+async function notifyOwner(m,d,isNew,proof){const n=waNum(cfg.wa);if(!n){toast("Isi dulu no WhatsApp owner di Atur → Laporan shift ke WhatsApp");return false}
+  if(d)d.proof=!!proof;const t=ownerNote(m,d,isNew);
+  if(proof){const name=`bukti-${isNew?"member":"deposit"}-${String(m.name).replace(/[^\w]+/g,"-").slice(0,20)}-${Date.now().toString(36)}.jpg`;
+    try{if(APP&&APP.shareImage){await nat("shareImage",n,proof.split(",")[1],t,name);return true}
+      const f=new File([await (await fetch(proof)).blob()],name,{type:"image/jpeg"});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:t});return true}
+    }catch(e){if(e&&e.name==="AbortError")return false;console.warn(e)}
+    toast("Foto bukti tidak bisa dilampirkan di perangkat ini: kirim fotonya manual di chat owner")}
+  openWa(waLink(n,t));return true}
+const ownerBtn=id=>`<button class="btn ghost" id="${id}" ${waNum(cfg.wa)?"":"title=\"Isi no WhatsApp owner di Atur\""}>Kabari owner${waNum(cfg.wa)?"":" (atur nomor dulu)"}</button>`;
 // ---- deposit
 function addDep(m,type,amount,o={}){const sh=openShift();
   const d={id:uid(),member:m.id,memberName:m.name,code:m.code,tier:m.tier,type,amount,method:o.method||"",time:new Date().toISOString(),shift:sh?sh.id:"",by:me?.name||"",trxNo:o.trxNo||"",note:o.note||"",synced:false};
@@ -2018,11 +2048,12 @@ function depForm(m,type,back){
     <div class="field"><label for="dAmt">${tarik?"Jumlah ditarik":"Jumlah deposit"} (Rp)</label><input id="dAmt" class="money" inputmode="numeric" placeholder="0" autocomplete="off"></div>
     ${tarik?"":quickAmt("dQuick",[50000,100000,200000,500000,1000000])}
     ${methodBtns("dPm",tarik?["Tunai","Transfer"]:["Tunai","QRIS","Transfer"],"Tunai")}
+    ${tarik?"":proofField("dProof")}
     <p class="hint">${tarik?"Uang dikembalikan ke pelanggan. Kalau tunai, uang keluar dari laci shift ini.":"Kalau tunai, uangnya masuk laci dan dihitung saat tutup shift. Deposit bukan penjualan: omzet tercatat saat saldo dipakai membayar."}</p>
     <div class="memline" id="dAfter">Saldo setelah ini: <b class="num">${rp(saldo)}</b></div>
     <p class="err" id="dErr"></p>
     <div class="row"><button class="btn ghost" id="dBack">Kembali</button><button class="btn primary" id="dGo">${tarik?"Tarik saldo":"Simpan deposit"}</button></div>`);
-  const pm=pickMethod("dPm");moneyIn($("#dAmt"));$("#dAmt").focus();
+  const pm=pickMethod("dPm",v=>showProof("dProof",v)),proof=proofBind("dProof");moneyIn($("#dAmt"));$("#dAmt").focus();
   const upd=()=>{const v=numOf($("#dAmt").value);$("#dAfter").innerHTML=`Saldo setelah ini: <b class="num">${rp(saldo+(tarik?-v:v))}</b>`};
   const f=$("#dAmt").oninput;$("#dAmt").oninput=()=>{f();upd()};
   document.querySelectorAll("#dQuick [data-qa]").forEach(b=>b.onclick=()=>{$("#dAmt").value=(+b.dataset.qa).toLocaleString("id-ID");upd()});
@@ -2032,7 +2063,8 @@ function depForm(m,type,back){
     const d=addDep(m,type,tarik?-v:v,{method:pm()});renderPosSoft();if(!$("#v-member").hidden)renderMembers();
     modal(`<h3>${tarik?"Saldo ditarik":"Deposit tersimpan"}</h3><div class="receipt">${rlogo()}${esc(depLines(d).join("\n"))}</div>
       ${waBox("dWa",m.phone)}
-      <div class="row"><button class="btn ghost" id="dPrint">Cetak bukti</button><button class="btn primary" id="dDone">Selesai</button></div>`);
+      <div class="row"><button class="btn ghost" id="dPrint">Cetak bukti</button>${tarik?"":ownerBtn("dOwner")}<button class="btn primary" id="dDone">Selesai</button></div>`);
+    const pf=tarik?null:proof();if($("#dOwner"))$("#dOwner").onclick=once(async()=>{if(await notifyOwner(m,d,false,pf)){$("#dOwner").textContent="Owner sudah dikabari ✓";saveDeps()}});
     $("#dPrint").onclick=()=>printLines(depLines(d),useLogo());waBoxBind("dWa",()=>[`*Bukti ${tarik?"tarik saldo":"isi deposit"} ${cfg.name}*`,"```",...depLines(d),"```"].join("\n"));$("#dDone").onclick=()=>back?back():closeModal();
     if(+cfg.autoPrint&&printer)printLines(depLines(d),useLogo())});
 }
@@ -2042,7 +2074,7 @@ async function cardImages(m){const pct=memberPct(m),a=document.createElement("ca
 const cardLink=m=>BGCard.link(KARTU_URL,m,{pct:memberPct(m),store:cfg.name,addr:cfg.addr});
 function savePng(name,url){if(APP)return nat("saveFile",name,"image/png",url.split(",")[1]);
   const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();return Promise.resolve("Download/"+name)}
-async function cardModal(id){
+async function cardModal(id,fresh){
   const m=members.find(x=>x.id===id);if(!m)return;
   modal(`<h3>Kartu ${esc(m.tier)} · ${esc(m.name)}</h3><p class="hint">Menyiapkan gambar kartu…</p>`);
   const [front,back]=await cardImages(m);const link=cardLink(m),wa=waNum(m.phone);
@@ -2052,12 +2084,14 @@ async function cardModal(id){
     <div class="recap"><div><b>Kartu digital</b><span></span></div></div>
     <p class="hint" style="margin-top:-6px">Kirim tautan kartu hanya ke WhatsApp pelanggan pemilik kartu (tautan ini rahasia, berisi QR kartunya). Pelanggan membukanya di HP, menunjukkan QR ke kasir, dan bisa menyimpannya di layar utama HP.</p>
     <div class="row"><button class="btn primary" id="cWa" ${wa?"":"disabled"}>${wa?"Kirim lewat WhatsApp":"Isi no WhatsApp dulu"}</button><button class="btn ghost" id="cCopy">Salin tautan</button></div>
+    ${fresh&&fresh.isNew?`<div class="recap"><div><b>Kabari owner</b><span></span></div></div><p class="hint" style="margin-top:-6px">Kirim info member baru${fresh.dep?" dan deposit awal":""} ke WhatsApp owner${fresh.proof?", dengan foto bukti transfer terlampir":""}.</p><div class="row">${ownerBtn("cOwner")}</div>`:""}
     <div class="recap"><div><b>Kartu fisik</b><span></span></div></div>
     <p class="hint" style="margin-top:-6px">Ukuran kartu ATM (85,6 × 54 mm). Bawa gambar ke percetakan kartu PVC, atau cetak di kertas tebal lalu gunting dan laminasi.</p>
     <div class="row"><button class="btn ghost" id="cSave">Simpan gambar untuk percetakan</button><button class="btn ghost" id="cPrint">Cetak kartu</button></div>
     <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
   $("#cWa").onclick=()=>{if(!wa)return;const t=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! Anda mendapat diskon ${memberPct(m)}% setiap transaksi.\n\nKartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar. Simpan tautannya atau tambahkan ke layar utama HP supaya mudah dibuka.\n\n🔒 *Mohon dirahasiakan:* nomor kartu, QR, dan tautan ini adalah kunci saldo deposit dan diskon Anda. Jangan dibagikan atau difoto untuk orang lain. Kalau kartu hilang, segera hubungi kami untuk ganti nomor kartu.`;
     const u=waLink(wa,t);if(APP)APP.openUrl(u);else window.open(u,"_blank","noopener")};
+  if($("#cOwner"))$("#cOwner").onclick=once(async()=>{if(await notifyOwner(m,fresh.dep,true,fresh.proof)){$("#cOwner").textContent="Owner sudah dikabari ✓";if(fresh.dep)saveDeps()}});
   $("#cCopy").onclick=()=>copyText(link).then(()=>toast("Tautan kartu disalin"),()=>toast("Gagal menyalin"));
   $("#cSave").onclick=once(async()=>{try{const f=normCode(m.code);const p=await savePng(`kartu-${f}-depan.png`,front);await savePng(`kartu-${f}-belakang.png`,back);toast("Gambar kartu disimpan: "+String(p).replace(/[^/]*$/,"")+" (depan & belakang)")}catch(e){toast(e.message||"Gagal menyimpan gambar")}});
   $("#cPrint").onclick=()=>{const pa=$("#printArea");pa.className="cards";
@@ -2241,7 +2275,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-58";
+const BUILD="2026-12-13-60";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
