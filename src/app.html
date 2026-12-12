@@ -403,7 +403,7 @@ td.r,th.r{text-align:right}
       <div class="panel" id="kodePanel">
         <div class="row" style="justify-content:space-between;align-items:center"><div><h3 style="margin:0;font-size:16px">Kode Istimewa</h3>
           <p class="hint" style="margin:4px 0 0" id="kodeRule"></p></div>
-          <div class="row" style="gap:8px" id="kodeOwner"><button class="btn ghost" id="kodeSet">Atur harga</button><button class="btn primary" id="kodeAdd">+ Buat kode</button></div></div>
+          <div class="row" style="gap:8px" id="kodeOwner"><button class="btn ghost" id="kodeSet">Atur aturan</button><button class="btn primary" id="kodeAdd">+ Buat kode</button></div></div>
         <div class="table-wrap"><table><thead><tr><th>Kode</th><th>Pelanggan</th><th class="r">Dipakai</th><th>Status</th><th></th></tr></thead><tbody id="kodeRows"></tbody></table></div>
       </div>
     </div></div>
@@ -719,7 +719,7 @@ function renderPos(){
   renderCart();
 }
 $("#q").oninput=e=>{q=e.target.value;renderPos()};
-function add(id){const m=menu.find(x=>x.id===id);const l=cart.find(x=>x.id===id);if(l)l.qty++;else cart.push({id,name:m.name,price:m.price,qty:1,div:mDiv(m)});renderPos()}
+function add(id){if(cur.kode)return toast(KODE_1);const m=menu.find(x=>x.id===id);const l=cart.find(x=>x.id===id);if(l)l.qty++;else cart.push({id,name:m.name,price:m.price,qty:1,div:mDiv(m)});renderPos()}
 // Hitungan tagihan: gross = harga menu, disc = diskon member, sub = gross - diskon (dasar pajak & laba), total = sub + pajak
 const memberOf=id=>id?members.find(x=>x.id===id&&x.active!==false)||null:null;
 const memberPct=m=>m?Math.max(0,Math.min(100,+(m.tier==="Platinum"?cfg.memberPlat:cfg.memberGold)||0)):0;
@@ -749,7 +749,7 @@ function renderCart(){
     <div class="t">${rp(l.price*l.qty)}</div><div></div>
     <div class="step"><button data-d="-1" data-id="${l.id}" aria-label="Kurangi">−</button><span>${l.qty}</span><button data-d="1" data-id="${l.id}" aria-label="Tambah">+</button></div></div>`).join("")
     :`<p class="empty">Belum ada pesanan.<br>Ketuk menu di sebelah kiri untuk menambahkan.</p>`;
-  $("#lines").querySelectorAll(".step button").forEach(b=>b.onclick=()=>{const l=cart.find(x=>x.id===b.dataset.id);l.qty+=+b.dataset.d;if(l.qty<=0)cart=cart.filter(x=>x!==l);renderPos()});
+  $("#lines").querySelectorAll(".step button").forEach(b=>b.onclick=()=>{const l=cart.find(x=>x.id===b.dataset.id);if(cur.kode&&+b.dataset.d>0)return toast(KODE_1);l.qty+=+b.dataset.d;if(l.qty<=0)cart=cart.filter(x=>x!==l);renderPos()});
   const t=totals();
   $("#subtotal").textContent=rp(t.gross);$("#tax").textContent=rp(t.tax);
   $("#discRow").hidden=!t.mdisc;$("#disc").textContent="−"+rp(t.mdisc);
@@ -773,7 +773,8 @@ $("#closeCart").onclick=()=>$("#cart").classList.remove("open");
 // ---------- pembayaran ----------
 $("#payBtn").onclick=()=>{
   if(!cur.table)return tablePicker(()=>$("#payBtn").click());
-  if(cur.kode){const k=kodes.find(x=>x.id===cur.kode.id);if(!k||k.active===false||!kodeLeft(k)){cur.kode=null;renderPos();return toast("Kode Istimewa sudah tidak berlaku (nonaktif atau habis). Harga kembali normal.")}}
+  if(cur.kode){const k=kodes.find(x=>x.id===cur.kode.id),why=kodeBlock(k,cur.id);if(why){cur.kode=null;renderPos();return toast(why+" Harga kembali normal.")}
+    if(!kodeSingle())return toast(KODE_1)}
   const t=totals();let method="Tunai";let paid=t.total;
   const round=[t.total,Math.ceil(t.total/5000)*5000,Math.ceil(t.total/10000)*10000,Math.ceil(t.total/50000)*50000,Math.ceil(t.total/100000)*100000,Math.ceil(t.total/100000)*100000+50000].filter((v,i,a)=>v>=t.total&&a.indexOf(v)===i).slice(0,5);
   let kp="";
@@ -1463,6 +1464,7 @@ function tablePicker(then){
   if($("#tKeep"))$("#tKeep").onclick=()=>{cur.name=$("#tName").value.trim();closeModal();renderPos();if(then)then()};
   document.querySelectorAll(".tables [data-t]").forEach(b=>b.onclick=()=>{const t=b.dataset.t,o=t!=="TA"&&busy[t],name=$("#tName").value.trim();
     if(o){ // gabungkan ke tagihan meja yang sudah ada
+      if(cur.kode||o.kode)return toast("Pesanan dengan Kode Istimewa tidak bisa digabung ke tagihan meja lain. Buka struk baru.");
       const add=cart.map(l=>({...l}));cart=o.items.map(l=>({...l}));add.forEach(l=>{const x=cart.find(y=>y.id===l.id);if(x)x.qty+=l.qty;else cart.push(l)});
       if(cur.id){orders=orders.filter(x=>x.id!==cur.id);saveOrders()}
       cur={id:o.id,table:o.table,name:name||o.name||"",member:cur.member||o.member||null,kode:cur.kode||o.kode||null};closeModal();renderPos();if(add.length)toast(`Ditambahkan ke tagihan ${tableLabel(t)}. Ketuk Simpan ubahan atau Bayar.`);return}
@@ -1514,18 +1516,26 @@ function ordersList(){
 $("#ordersBtn").onclick=ordersList;
 
 // ---------- Kode Istimewa ----------
-// 1 porsi dari 1 menu dengan harga normal maks kodeMax() dibayar kodePrice(). Menu di atas batas ditolak; menu lain di pesanan dibayar normal.
+// 1 item saja (1 porsi, harga normal maks kodeMax()) dibayar kodePrice(). Menu di atas batas ditolak. Maks kodeDaily() kali per hari per kode. Pesanan lain = struk baru.
 // Kode dipilih di layar Kasir, jumlah pemakaian bertambah saat dibayar. Laporan: Laporan → Pemakaian Kode Istimewa dan laporan tutup shift.
 const kodeNorm=v=>String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 const kodeFind=v=>kodes.find(k=>kodeNorm(k.code)===kodeNorm(v));
-const kodeLeft=k=>Math.max(0,(+k.quota||1)-(k.used||0));
+const kodeLeft=k=>+k.quota>0?Math.max(0,+k.quota-(k.used||0)):Infinity; // quota kosong/0 = tanpa batas total
+const kodeDaily=()=>+(cfg.kodeDaily??2)||2;
+// dipakai hari ini: transaksi lunas hari ini + pesanan tersimpan (belum bayar) yang memakai kode ini, selain pesanan yang sedang dibuka
+const kodeToday=(k,skip)=>{const d=new Date().toDateString();return trx.filter(t=>t.kode&&t.kode.id===k.id&&new Date(t.time).toDateString()===d).length+orders.filter(o=>o.kode&&o.kode.id===k.id&&o.id!==skip).length};
+const kodeSingle=()=>cart.length===1&&cart[0].qty===1;
+const KODE_1="Kode Istimewa hanya untuk 1 item. Pesanan lain buka struk baru: Tahan/Simpan pesanan ini dulu.";
+function kodeBlock(k,skip){if(!k)return"Kode tidak terdaftar";if(k.active===false)return"Kode sudah dinonaktifkan owner";
+  if(!kodeLeft(k))return`Kode sudah dipakai ${k.used}× (batas total ${k.quota}×)`;
+  if(kodeToday(k,skip)>=kodeDaily())return`Kode ini sudah dipakai ${kodeDaily()}× hari ini. Bisa dipakai lagi besok.`;return""}
 function newKodeCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let c;do{const r=crypto.getRandomValues(new Uint8Array(6));c="BGK-"+[...r].map(x=>A[x%A.length]).join("")}while(kodeFind(c));return c}
 function kodeSummary(list){const l=list.filter(t=>t.kode).map(t=>({...t.kode,no:t.no,time:t.time,by:t.cashier}));return{n:l.length,disc:l.reduce((a,x)=>a+(x.disc||0),0),list:l}}
 $("#kodeBtn").onclick=()=>{
   if(cur.kode){modal(`<h3>Kode Istimewa</h3><p>Kode <b class="num">${esc(cur.kode.code)}</b> (${esc(cur.kode.name)}) sedang dipakai di pesanan ini.</p><div class="row"><button class="btn ghost" data-close>Tutup</button><button class="btn danger" id="kdOff">Lepas kode</button></div>`);
     $("#kdOff").onclick=()=>{cur.kode=null;closeModal();renderPos();toast("Kode Istimewa dilepas")};return}
   if(!cart.length)return;const max=kodeMax(),kp=kodePrice();
-  modal(`<h3>Kode Istimewa</h3><p class="hint">1 porsi dari 1 menu seharga maks <b>${rp(max)}</b> menjadi <b>${rp(kp)}</b>. Menu lain tetap harga normal. Pemakaian kode dilaporkan ke owner.</p>
+  modal(`<h3>Kode Istimewa</h3><p class="hint">Untuk 1 item saja (1 porsi, harga normal maks <b>${rp(max)}</b>) menjadi <b>${rp(kp)}</b>. Maks ${kodeDaily()}× per hari. Pesanan lain buka struk baru. Pemakaian kode dilaporkan ke owner.</p>
     <div class="field"><label for="kdIn">Kode dari pelanggan</label><input id="kdIn" placeholder="BGK-XXXXXX" autocomplete="off" style="text-transform:uppercase"></div>
     <div class="field"><label>Menu yang dapat harga khusus</label><div class="methods" id="kdLine" style="grid-template-columns:1fr">${cart.map(l=>{const ok=l.price<=max&&l.price>kp;
       return `<button type="button" data-l="${l.id}" ${ok?"":"disabled"} aria-pressed="false" style="display:flex;justify-content:space-between;gap:8px;text-align:left"><span>${esc(l.name)}</span><span class="num">${ok?rp(l.price)+" → "+rp(kp):l.price<=kp?"sudah ≤ "+rp(kp):"ditolak (di atas "+rp(max)+")"}</span></button>`}).join("")}</div></div>
@@ -1535,7 +1545,8 @@ $("#kodeBtn").onclick=()=>{
   ok.forEach(b=>b.onclick=()=>{line=b.dataset.l;ok.forEach(x=>x.setAttribute("aria-pressed",x===b))});
   const go=()=>{const err=t=>$("#kdErr").textContent=t,k=kodeFind($("#kdIn").value);
     if(!kodeNorm($("#kdIn").value))return err("Ketik kodenya");
-    if(!k)return err("Kode tidak terdaftar");if(k.active===false)return err("Kode sudah dinonaktifkan owner");if(!kodeLeft(k))return err(`Kode sudah dipakai ${k.used}× (batas ${k.quota||1}×)`);
+    const why=kodeBlock(k,cur.id);if(why)return err(why);
+    if(!kodeSingle())return err(cart.length>1?"Ditolak: pesanan berisi lebih dari 1 menu. Kode hanya untuk 1 item; menu lain buka struk baru.":"Ditolak: jumlahnya lebih dari 1 porsi. Kode hanya untuk 1 item; sisanya buka struk baru.");
     if(!ok.length)return err(`Ditolak: tidak ada menu di pesanan dengan harga maks ${rp(max)}.`);
     if(!line)return err("Pilih menu yang mendapat harga khusus");
     cur.kode={id:k.id,code:k.code,name:k.name,line};closeModal();renderPos();const l=cart.find(x=>x.id===line);toast(`Kode ${k.code}: ${l.name} jadi ${rp(kp)}`)};
@@ -1546,37 +1557,39 @@ function renderKodeUse(list){const box=$("#kodeUseRows");if(!box)return;const t=
     ||`<tr><td colspan="5" class="hint">Belum ada pemakaian Kode Istimewa di periode ini.</td></tr>`;
   if(list.length)box.insertAdjacentHTML("beforeend",`<tr><td colspan="3"><b>Total ${list.length}× pemakaian</b></td><td class="r num"><b>${rp(list.reduce((a,r)=>a+r.kode.disc,0))}</b></td><td></td></tr>`)}
 function renderKodes(){const box=$("#kodeRows");if(!box)return;const owner=isOwner();
-  $("#kodeOwner").hidden=!owner;$("#kodeRule").textContent=`1 porsi dari 1 menu seharga maks ${rp(kodeMax())} menjadi ${rp(kodePrice())}. Pelanggan menyebutkan kodenya, kasir ketuk Kode Istimewa di layar Kasir.`;
-  box.innerHTML=kodes.slice().reverse().map(k=>`<tr><td><b class="num">${esc(owner?k.code:k.code.slice(0,6)+"••••")}</b></td><td>${esc(k.name)}${k.note?`<div class="hint">${esc(k.note)}</div>`:""}</td><td class="r num">${k.used||0} / ${k.quota||1}</td>
-    <td>${k.active===false?`<span class="pill wait">Nonaktif</span>`:kodeLeft(k)?`<span class="pill ok">Aktif</span>`:`<span class="pill wait">Habis</span>`}</td>
+  $("#kodeOwner").hidden=!owner;$("#kodeRule").textContent=`1 item (1 porsi, harga normal maks ${rp(kodeMax())}) menjadi ${rp(kodePrice())}, maks ${kodeDaily()}× per hari per kode. Pesanan lain dibuat di struk baru. Pelanggan menyebutkan kodenya, kasir ketuk Kode Istimewa di layar Kasir.`;
+  box.innerHTML=kodes.slice().reverse().map(k=>`<tr><td><b class="num">${esc(owner?k.code:k.code.slice(0,6)+"••••")}</b></td><td>${esc(k.name)}${k.note?`<div class="hint">${esc(k.note)}</div>`:""}</td><td class="r num">${kodeToday(k)}/${kodeDaily()} hari ini<div class="hint">total ${k.used||0}${+k.quota>0?" / "+k.quota:""}</div></td>
+    <td>${k.active===false?`<span class="pill wait">Nonaktif</span>`:!kodeLeft(k)?`<span class="pill wait">Habis</span>`:kodeToday(k)>=kodeDaily()?`<span class="pill wait">Habis hari ini</span>`:`<span class="pill ok">Aktif</span>`}</td>
     <td class="r">${owner?`<div class="row" style="justify-content:end;gap:6px;flex-wrap:nowrap">${waNum(k.phone)?`<button class="btn ghost sm" data-kwa="${k.id}">Kirim WA</button>`:""}<button class="btn ghost sm" data-ked="${k.id}">Ubah</button></div>`:""}</td></tr>`).join("")
     ||`<tr><td colspan="5" class="hint" style="padding:18px 8px">${owner?"Belum ada kode. Ketuk + Buat kode untuk pelanggan khusus.":"Belum ada kode."}</td></tr>`;
   box.querySelectorAll("[data-ked]").forEach(b=>b.onclick=()=>kodeForm(b.dataset.ked));
   box.querySelectorAll("[data-kwa]").forEach(b=>b.onclick=()=>{const k=kodes.find(x=>x.id===b.dataset.kwa);if(!k)return;
-    openWa(waLink(waNum(k.phone),`Halo ${k.name}, Anda mendapat *Kode Istimewa* dari ${cfg.name}:\n\n*${k.code}*\n\nSebutkan kode ini ke kasir: 1 menu pilihan (harga normal maks ${rp(kodeMax())}) cukup bayar ${rp(kodePrice())}. Berlaku ${k.quota||1}× pemakaian. Kode ini khusus untuk Anda, mohon tidak dibagikan.`))})}
-function kodeForm(id){if(!isOwner())return;const k=id?kodes.find(x=>x.id===id):{name:"",phone:"",quota:1,note:"",active:true};
+    openWa(waLink(waNum(k.phone),`Halo ${k.name}, Anda mendapat *Kode Istimewa* dari ${cfg.name}:\n\n*${k.code}*\n\nSebutkan kode ini ke kasir: 1 item menu pilihan (harga normal maks ${rp(kodeMax())}) cukup bayar ${rp(kodePrice())}. Bisa dipakai maks ${kodeDaily()}× per hari${+k.quota>0?` (total ${k.quota}×)`:""}. Pesanan lain dibayar di struk terpisah. Kode ini khusus untuk Anda, mohon tidak dibagikan.`))})}
+function kodeForm(id){if(!isOwner())return;const k=id?kodes.find(x=>x.id===id):{name:"",phone:"",quota:0,note:"",active:true};
   modal(`<h3>${id?"Ubah Kode Istimewa":"Kode Istimewa baru"}</h3>
-    ${id?`<p class="hint">Kode: <b class="num">${esc(k.code)}</b> · sudah dipakai ${k.used||0}×</p>`:`<p class="hint">Kode dibuat acak (mis. BGK-7KQ2MX) khusus untuk pelanggan ini.</p>`}
+    ${id?`<p class="hint">Kode: <b class="num">${esc(k.code)}</b> · sudah dipakai ${k.used||0}×</p>`:`<p class="hint">Kode dibuat acak (mis. BGK-7KQ2MX) khusus untuk pelanggan ini. Bisa dipakai maks ${kodeDaily()}× per hari.</p>`}
     <div class="field"><label for="kfName">Untuk pelanggan</label><input id="kfName" value="${esc(k.name)}" placeholder="mis. Pak Andi (pelanggan setia)" autocomplete="off"></div>
     <div class="form-grid"><div class="field"><label for="kfPhone">No WhatsApp (opsional, untuk kirim kode)</label><input id="kfPhone" inputmode="tel" value="${esc(k.phone||"")}" placeholder="08xx" autocomplete="off"></div>
-    <div class="field"><label for="kfQuota">Boleh dipakai (kali)</label><input id="kfQuota" inputmode="numeric" value="${+k.quota||1}" maxlength="3"></div></div>
+    <div class="field"><label for="kfQuota">Batas total (kali, kosongkan = tanpa batas)</label><input id="kfQuota" inputmode="numeric" value="${+k.quota||""}" maxlength="3" placeholder="tanpa batas"></div></div>
     <div class="field"><label for="kfNote">Catatan (opsional)</label><input id="kfNote" value="${esc(k.note||"")}" placeholder="mis. teman owner" autocomplete="off"></div>
     ${id?`<label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="kfAct" style="width:auto" ${k.active!==false?"checked":""}> Kode aktif</label>`:""}
     <p class="err" id="kfErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="kfSave">${id?"Simpan":"Buat kode"}</button></div>`);
   $("#kfName").focus();
   $("#kfSave").onclick=()=>{const name=$("#kfName").value.trim(),phone=$("#kfPhone").value.trim(),q=numOf($("#kfQuota").value),err=t=>$("#kfErr").textContent=t;
-    if(!name)return err("Isi nama pelanggan");if(phone&&!waNum(phone))return err("No WhatsApp tidak valid");if(!(q>=1&&q<=999))return err("Boleh dipakai: 1 sampai 999 kali");
-    if(id&&q<(k.used||0))return err(`Sudah dipakai ${k.used}×, batas tidak boleh lebih kecil`);
+    if(!name)return err("Isi nama pelanggan");if(phone&&!waNum(phone))return err("No WhatsApp tidak valid");if(!(q>=0&&q<=999))return err("Batas total: kosong, atau 1 sampai 999 kali");
+    if(id&&q&&q<(k.used||0))return err(`Sudah dipakai ${k.used}×, batas tidak boleh lebih kecil`);
     Object.assign(k,{name,phone,quota:q,note:$("#kfNote").value.trim(),updated:new Date().toISOString()});
     if(id)k.active=$("#kfAct").checked;else{Object.assign(k,{id:uid(),code:newKodeCode(),used:0,created:k.updated,by:me?.name||""});kodes.push(k)}
     saveKodes();closeModal();renderKodes();toast(id?"Kode disimpan":`Kode ${k.code} dibuat untuk ${name}`)}}
 $("#kodeAdd").onclick=()=>kodeForm(null);
-$("#kodeSet").onclick=()=>{if(!isOwner())return;modal(`<h3>Aturan harga Kode Istimewa</h3>
+$("#kodeSet").onclick=()=>{if(!isOwner())return;modal(`<h3>Aturan Kode Istimewa</h3>
     <div class="form-grid"><div class="field"><label for="ksMax">Harga normal maksimal (Rp)</label><input id="ksMax" class="money" inputmode="numeric" value="${kodeMax().toLocaleString("id-ID")}"></div>
-    <div class="field"><label for="ksTo">Menjadi harga (Rp)</label><input id="ksTo" class="money" inputmode="numeric" value="${kodePrice().toLocaleString("id-ID")}"></div></div>
+    <div class="field"><label for="ksTo">Menjadi harga (Rp)</label><input id="ksTo" class="money" inputmode="numeric" value="${kodePrice().toLocaleString("id-ID")}"></div>
+    <div class="field"><label for="ksDay">Maks pemakaian per kode per hari</label><input id="ksDay" inputmode="numeric" value="${kodeDaily()}" maxlength="2"></div></div>
     <p class="hint">Menu dengan harga normal di atas batas ditolak saat kode dipakai.</p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="ksGo">Simpan</button></div>`);
   moneyIn($("#ksMax"));moneyIn($("#ksTo"));$("#ksGo").onclick=()=>{const v=numOf($("#ksMax").value),to=numOf($("#ksTo").value);if(!(v>0&&to>0&&to<v))return toast("Harga khusus harus lebih kecil dari batas harga");
-    cfg.kodeMax=v;cfg.kodePrice=to;saveCfg();closeModal();renderKodes();renderPos();toast("Aturan Kode Istimewa disimpan")}};
+    const dy=numOf($("#ksDay").value);if(!(dy>=1&&dy<=20))return toast("Maks pemakaian per hari: 1 sampai 20");
+    cfg.kodeMax=v;cfg.kodePrice=to;cfg.kodeDaily=dy;saveCfg();closeModal();renderKodes();renderPos();toast("Aturan Kode Istimewa disimpan")}};
 
 // ---------- konsumsi owner & pegawai ----------
 function konsSummary(list){
@@ -2408,7 +2421,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-61";
+const BUILD="2026-12-13-62";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
