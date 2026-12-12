@@ -13,6 +13,7 @@ import android.bluetooth.BluetoothSocket;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -160,6 +161,67 @@ public class NativeBridge {
     // cadangan otomatis: tulis ke Download/BatangGaring lalu sisakan 7 file terbaru
     // (hanya file buatan aplikasi ini yang bisa dihapus; file dari pemasangan lama dibiarkan)
     static final String BACKUP_DIR = "BatangGaring";
+    // ---------- struk digital (gambar JPEG) ke WhatsApp ----------
+    // Gambar disimpan di cache aplikasi lalu dibagikan lewat ReceiptProvider (content://<paket>.struk/...).
+    // WhatsApp Business didahulukan (dipakai di tablet kasir), lalu WhatsApp biasa. Extra "jid" membuka chat
+    // nomor pelanggan langsung; kalau WhatsApp mengabaikannya, kasir cukup memilih kontak. Tanpa WhatsApp: menu Bagikan.
+    static final String[] WA_PACKAGES = {"com.whatsapp.w4b", "com.whatsapp"};
+
+    @JavascriptInterface
+    public void shareImage(String phone, String b64, String caption, String name, String id) {
+        bt.execute(() -> {
+            File f;
+            try {
+                File dir = new File(act.getCacheDir(), ReceiptProvider.DIR);
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Folder cache tidak bisa dibuat");
+                File[] old = dir.listFiles();
+                if (old != null) for (File o : old) if (System.currentTimeMillis() - o.lastModified() > 3600_000L) o.delete();
+                String safe = name.replaceAll("[^A-Za-z0-9._-]", "-");
+                if (!safe.endsWith(".jpg")) safe += ".jpg";
+                f = new File(dir, safe);
+                try (FileOutputStream o = new FileOutputStream(f)) { o.write(Base64.decode(b64, Base64.DEFAULT)); }
+            } catch (Exception e) {
+                fail(id, "Gambar struk gagal disimpan: " + e.getMessage());
+                return;
+            }
+            Uri uri = Uri.parse("content://" + act.getPackageName() + ReceiptProvider.SUFFIX + "/" + f.getName());
+            ui.post(() -> {
+                for (String pkg : WA_PACKAGES) {
+                    Intent i = imageIntent(uri, caption);
+                    i.setPackage(pkg);
+                    String num = phone == null ? "" : phone.replaceAll("\\D", "");
+                    if (!num.isEmpty()) i.putExtra("jid", num + "@s.whatsapp.net");
+                    try {
+                        act.startActivity(i);
+                        ok(id, "\"" + pkg + "\"");
+                        return;
+                    } catch (ActivityNotFoundException ignored) {
+                    } catch (Exception e) {
+                        break;
+                    }
+                }
+                try {
+                    Intent c = Intent.createChooser(imageIntent(uri, caption), "Kirim struk");
+                    c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(c);
+                    ok(id, "\"chooser\"");
+                } catch (Exception e) {
+                    fail(id, "Tidak ada aplikasi untuk mengirim gambar");
+                }
+            });
+        });
+    }
+
+    Intent imageIntent(Uri uri, String caption) {
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("image/jpeg");
+        i.putExtra(Intent.EXTRA_STREAM, uri);
+        if (caption != null && !caption.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, caption);
+        i.setClipData(ClipData.newRawUri("struk", uri));
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        return i;
+    }
+
     static final int BACKUP_KEEP = 7;
 
     @JavascriptInterface
