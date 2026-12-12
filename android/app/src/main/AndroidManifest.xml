@@ -43,5 +43,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!-- gambar struk digital yang dibagikan ke WhatsApp (lihat ReceiptProvider.java) -->
+        <provider
+            android:name=".ReceiptProvider"
+            android:authorities="${applicationId}.struk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

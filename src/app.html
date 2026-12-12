@@ -273,7 +273,7 @@ td.r,th.r{text-align:right}
 .tier.gold{background:linear-gradient(135deg,#b8860b,#f6d365);color:#241800}
 .tier.plat{background:linear-gradient(135deg,#2a313b,#aab4c1);color:#fff}
 .sum .disc{color:var(--ok);font-weight:700}
-.wabox{display:flex;gap:8px}.wabox input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 12px}.wabox .btn{flex:none;background:#25d366;color:#05310f}
+.wabox{display:flex;gap:8px}.wabox input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 12px}.wabox .btn{flex:none;background:#25d366;color:#05310f}.wabox .wa-txt{background:var(--surface-2);color:var(--fg)}
 .memline{background:var(--gold-soft);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mlist{display:grid;gap:8px;max-height:46vh;overflow:auto}
 .mitem{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);text-align:left;width:100%}
@@ -834,13 +834,14 @@ function showReceipt(tr,fresh){
   const txt=receiptText(tr,!fresh).join("\n");
   modal(`<h3>${fresh?"Pembayaran berhasil":"Struk "+tr.no}</h3>
     ${fresh&&cashOf(tr)?`<div class="change"><span>Kembalian</span><b class="num">${rp(tr.change)}</b></div>`:""}
-    ${waBox("rWa",trxPhone(tr))}
+    ${waBox("rWa",trxPhone(tr),1)}
     <div class="receipt">${rlogo()}${esc(txt)}</div>
     <div class="row">${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}<button class="btn ghost" id="rPrint">Cetak struk</button><button class="btn primary" data-close>${fresh?"Pesanan baru":"Tutup"}</button></div>`);
   $("#rPrint").onclick=()=>printReceipt(tr,!fresh);if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
-  waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}});
+  waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}},(n,text)=>sendReceiptImg(tr,!fresh,n,text));
   if(fresh&&+cfg.autoPrint&&printer)printReceipt(tr);
-  if(fresh&&+cfg.waAuto&&tr.member&&waNum(trxPhone(tr)))setTimeout(()=>openWa(waLink(waNum(trxPhone(tr)),receiptWa(tr,false))),600);
+  if(fresh&&+cfg.waAuto&&tr.member&&waNum(trxPhone(tr)))setTimeout(()=>{const n=waNum(trxPhone(tr));
+    if(APP&&APP.shareImage)sendReceiptImg(tr,false,n,()=>receiptWa(tr,false));else openWa(waLink(n,receiptWa(tr,false)))},600);
 }
 
 // ---------- printer ESC/POS (USB / Bluetooth) ----------
@@ -1726,11 +1727,45 @@ function expForm(){
 const openWa=u=>window.open(u,"_blank","noopener");
 const trxPhone=tr=>{const m=tr.member&&members.find(x=>x.id===tr.member.id);return (m&&m.phone)||tr.wa||""};
 function receiptWa(tr,copy){return [`*Struk digital ${cfg.name}*`,"```",...receiptText(tr,copy),"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[])].join("\n")}
-const waBox=(id,phone)=>`<div class="wabox"><input id="${id}N" inputmode="tel" placeholder="No WhatsApp pelanggan (08…)" value="${esc(phone||"")}" autocomplete="off"><button class="btn ghost" id="${id}">Kirim ke WhatsApp</button></div>`;
-function waBoxBind(id,text,onSent){const b=$("#"+id);if(!b)return;b.onclick=()=>{const n=waNum($("#"+id+"N").value);if(!n){toast("Isi no WhatsApp pelanggan yang benar, mis. 0812…");$("#"+id+"N").focus();return}
-  openWa(waLink(n,text()));if(onSent)onSent(n)}}
+// img: struk dikirim sebagai gambar JPEG (tombol utama), teks tetap ada sebagai pilihan cadangan
+const waBox=(id,phone,img)=>`<div class="wabox"><input id="${id}N" inputmode="tel" placeholder="No WhatsApp pelanggan (08…)" value="${esc(phone||"")}" autocomplete="off"><button class="btn ghost" id="${id}">${img?"Kirim struk (gambar)":"Kirim ke WhatsApp"}</button>${img?`<button class="btn ghost wa-txt" id="${id}T">Teks</button>`:""}</div>`;
+function waBoxBind(id,text,onSent,img){const b=$("#"+id);if(!b)return;
+  const num=()=>{const n=waNum($("#"+id+"N").value);if(!n){toast("Isi no WhatsApp pelanggan yang benar, mis. 0812…");$("#"+id+"N").focus()}return n};
+  const sendText=()=>{const n=num();if(!n)return;openWa(waLink(n,text()));if(onSent)onSent(n)};
+  if(!img){b.onclick=sendText;return}
+  b.onclick=once(async()=>{const n=num();if(!n)return;if(await img(n,text))onSent&&onSent(n)});
+  const t=$("#"+id+"T");if(t)t.onclick=sendText}
 function waNum(v){let d=String(v||"").replace(/\D/g,"");if(d.startsWith("0"))d="62"+d.slice(1);else if(d.startsWith("8"))d="62"+d;return /^62\d{8,13}$/.test(d)?d:""}
 const waLink=(n,t)=>`https://wa.me/${n}?text=${encodeURIComponent(t)}`;
+// ---------- struk digital sebagai gambar JPEG ----------
+// Struk digambar ulang di kanvas dari teks struk yang sama dengan struk cetak (logo di atas), lalu disimpan sebagai JPEG.
+const loadImg=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{if(src!==LOGO){i.onerror=()=>res(null);i.src=LOGO}else res(null)};i.src=src});
+async function receiptImage(tr,copy){
+  const lines=receiptText(tr,copy),W=+cfg.paper||32,S=2,fs=13*S,lh=Math.round(fs*1.42),pad=18*S;
+  const font="'DejaVu Sans Mono','Roboto Mono','Courier New',ui-monospace,monospace";
+  const c=document.createElement("canvas"),x=c.getContext("2d");x.font=`${fs}px ${font}`;const cw=x.measureText("0").width;
+  const logo=useLogo()?await loadImg("logo-kartu.svg"):null,lg=logo?96*S:0;
+  c.width=Math.ceil(W*cw+pad*2);c.height=Math.ceil(pad*2+(lg?lg+10*S:0)+lines.length*lh+lh);
+  x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+  let y=pad;if(logo){x.drawImage(logo,(c.width-lg)/2,y,lg,lg);y+=lg+10*S}
+  x.fillStyle="#1a1a1a";x.textBaseline="top";
+  lines.forEach((l,i)=>{if(i===0){x.font=`bold ${fs*1.15}px ${font}`;x.textAlign="center";x.fillText(l.trim(),c.width/2,y)}
+    else{x.font=`${/^TOTAL\b|^BERSIH\b/.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,pad,y)}y+=lh});
+  x.font=`${fs*.8}px ${font}`;x.textAlign="center";x.fillStyle="#888";x.fillText("Struk digital",c.width/2,y+lh*.2);
+  return c.toDataURL("image/jpeg",.9);
+}
+const strukName=tr=>`struk-${String(tr.no||"bg").replace(/[^\w-]/g,"-")}.jpg`;
+// kirim gambar struk: di aplikasi Android langsung ke chat pelanggan di WhatsApp (kasir tinggal tekan Kirim);
+// di browser lewat menu Bagikan (pilih WhatsApp lalu kontak). Kalau tidak bisa, kirim struk teks seperti biasa.
+async function sendReceiptImg(tr,copy,n,text){
+  const cap=`Struk digital ${cfg.name}${tr.no?" "+tr.no:""}`+(String(cfg.waNote||"").trim()?"\n\n"+String(cfg.waNote).trim():"");
+  try{const url=await receiptImage(tr,copy);
+    if(APP&&APP.shareImage){await nat("shareImage",n,url.split(",")[1],cap,strukName(tr));return true}
+    const f=new File([await (await fetch(url)).blob()],strukName(tr),{type:"image/jpeg"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:cap});return true}
+  }catch(e){if(e&&e.name==="AbortError")return false;console.warn(e)}
+  toast("Gambar struk tidak bisa dikirim di perangkat ini, dikirim sebagai teks");openWa(waLink(n,text()));return true;
+}
 function waText(s){
   const t=x=>new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}),list=shiftExps(s);
   const rfT=s.refund?s.refund.total:0,omzet=Object.values(s.byMethod).reduce((a,v)=>a+v,0)-rfT,d=s.diff;
@@ -2206,7 +2241,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-12-57";
+const BUILD="2026-12-13-58";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
