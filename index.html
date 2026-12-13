@@ -2209,38 +2209,85 @@ async function receiptCanvas(tr,copy){
   return {c,px,py,pw,ph};
 }
 async function receiptImage(tr,copy){return (await receiptCanvas(tr,copy)).c.toDataURL("image/jpeg",.92)}
-// struk CETAK: desain khusus printer thermal (hitam-putih murni, digambar langsung di lebar printer 384/576 titik supaya tajam).
-// Pengaman tetap ada: pita guilloche atas-bawah, mikroteks, watermark diagonal berupa titik halus, kode keaslian dalam kotak hitam, QR keaslian.
+// struk CETAK: desain modern khusus printer thermal (hitam-putih murni, digambar langsung di lebar printer 384/576 titik supaya tajam).
+// Pengaman: pita mikroteks + garis keamanan atas-bawah, watermark diagonal berupa titik halus, kode keaslian dalam blok hitam, QR keaslian, tanda SALINAN.
 async function receiptRaster(tr,copy){
-  const lines=receiptText(tr,copy),cols=+cfg.paper||32,W=+cfg.paper===48?576:384,cw=W/(cols+2),fs=Math.floor(cw/.6),lh=Math.round(fs*1.25),pad=Math.round(cw);
-  const font="'DejaVu Sans Mono','Roboto Mono','Courier New',monospace",seal=sealOf(tr),qrN=!!seal&&typeof qrcode==="function";
-  const logo=useLogo()?await logoBw():null,lg=logo?Math.round(W*.42):0,band=22,qrS=Math.round(W*.5);
-  const H=Math.ceil(band+8+(lg?lg+8:0)+lines.length*lh+(seal?lh*.8:0)+(qrN?qrS+fs*2.6:0)+band+14);
-  const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d",{willReadFrequently:true});
-  x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";x.strokeStyle="#000";x.textBaseline="top";
-  // pita guilloche + mikroteks
-  const guil=(y0,ph)=>{x.lineWidth=1;for(let k=0;k<4;k++){x.beginPath();for(let gx=0;gx<=W;gx+=2){const yy=y0+k*3+Math.sin(gx/17+k*.9+ph)*4+Math.sin(gx/6+k)*1.2;gx?x.lineTo(gx,yy):x.moveTo(0,yy)}x.stroke()}};
-  const micro=y=>{x.font=`7px ${font}`;x.textAlign="left";x.fillText(("BATANGGARING"+(tr.no||"")+(seal||"")).repeat(12),2,y,W-4)};
-  micro(1);guil(9,0);
-  let y=band+8;if(logo){x.imageSmoothingQuality="high";x.drawImage(logo,(W-lg)/2,y,lg,lg);y+=lg+8}
-  lines.forEach((l,i)=>{
-    if(/^-+$/.test(l.trim())){x.fillRect(pad,y+lh/2-1,W-pad*2,2);for(let d=pad;d<W-pad;d+=8)x.clearRect(d+5,y+lh/2-1,3,2);y+=lh;return}
-    if(i===0){x.font=`bold ${Math.round(fs*1.25)}px ${font}`;x.textAlign="center";x.fillText(l.trim(),W/2,y-2,W-pad*2);y+=Math.round(lh*1.2);return}
-    if(/^Kode keaslian/.test(l)){x.fillRect(pad,y-3,W-pad*2,lh+6);x.fillStyle="#fff";x.font=`bold ${fs}px ${font}`;x.textAlign="left";x.fillText("KODE KEASLIAN",pad+6,y);x.textAlign="right";x.fillText(seal,W-pad-6,y);x.fillStyle="#000";y+=lh+8;return}
-    x.font=`${/^TOTAL\b|^BERSIH\b/.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,pad,y,W-pad*2);y+=lh});
-  if(qrN){const qr=qrcode(0,"M");qr.addData(sealQr(tr));qr.make();const n=qr.getModuleCount(),cell=Math.floor(qrS/(n+2)),qs=cell*(n+2),qx=Math.round((W-qs)/2),qy=Math.round(y+4);
-    for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(qr.isDark(r,cc))x.fillRect(qx+(cc+1)*cell,qy+(r+1)*cell,cell,cell);
-    x.font=`${Math.round(fs*.8)}px ${font}`;x.textAlign="center";x.fillText("Pindai di kasir untuk cek keaslian",W/2,qy+qs+2);y=qy+qs+fs*2.2}
-  guil(H-band-6,2);micro(H-10);
-  // watermark diagonal: teks digambar ke masker lalu dicetak sebagai titik jarang (tampak abu-abu muda di kertas thermal)
-  const m=document.createElement("canvas");m.width=W;m.height=H;const mx=m.getContext("2d",{willReadFrequently:true});
-  mx.translate(W/2,H/2);mx.rotate(-Math.PI/6);mx.font=`bold ${Math.round(fs*1.5)}px ${font}`;mx.textAlign="center";mx.textBaseline="middle";mx.fillStyle="#000";
-  const wm=`BATANG GARING · ASLI · `,dg=Math.hypot(W,H);for(let yy=-dg/2,k=0;yy<dg/2;yy+=fs*4.5,k++)mx.fillText(wm.repeat(5),(k%2)*fs*3,yy);
-  const md=mx.getImageData(0,0,W,H).data,d=x.getImageData(0,0,W,H).data,bw=W/8,out=new Uint8Array(bw*H);
-  for(let yy=0;yy<H;yy++)for(let i=0;i<W;i++){const k=(yy*W+i)*4,l=.299*d[k]+.587*d[k+1]+.114*d[k+2];
-    const blk=l<160||(md[k+3]>128&&yy%3===0&&(i+(yy%6?0:1))%3===0);if(blk)out[yy*bw+(i>>3)]|=0x80>>(i&7)}
-  const im=x.createImageData(W,H);for(let yy=0;yy<H;yy++)for(let i=0;i<W;i++){const v=out[yy*bw+(i>>3)]&(0x80>>(i&7))?0:255,k=(yy*W+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}
-  x.putImageData(im,0,0);return {bw,h:H,data:out,url:c.toDataURL("image/png")}}
+  const W=+cfg.paper===48?576:384,k=W/384,P=Math.round(14*k),IW=W-P*2,seal=sealOf(tr),qrN=!!seal&&typeof qrcode==="function";
+  const F="'Plus Jakarta Sans',Inter,Roboto,'Helvetica Neue',Arial,sans-serif";
+  try{await Promise.all([800,700,500].map(w=>document.fonts.load(`${w} 20px 'Plus Jakarta Sans'`)))}catch(e){}
+  const logo=useLogo()?await logoBw():null,n=v=>Math.round(v).toLocaleString("id-ID"),d=new Date(tr.time);
+  const c=document.createElement("canvas");c.width=W;c.height=Math.round(5000*k);const x=c.getContext("2d",{willReadFrequently:true});
+  x.fillStyle="#fff";x.fillRect(0,0,W,c.height);x.fillStyle="#000";x.strokeStyle="#000";x.textBaseline="alphabetic";
+  const fnt=(w,sz)=>x.font=`${w} ${Math.round(sz*k)}px ${F}`;
+  const txt=(t,X,Y,al="left",col="#000")=>{x.textAlign=al;x.fillStyle=col;x.fillText(t,X,Y)};
+  const rr=(X,Y,w,h,r,fill=true)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h);fill?x.fill():x.stroke()};
+  const wrapW=(t,max)=>{const out=[];let cur="";String(t).split(" ").forEach(w=>{const tt=(cur+" "+w).trim();if(x.measureText(tt).width>max&&cur){out.push(cur);cur=w}else cur=tt});if(cur)out.push(cur);return out};
+  const dots=(Y)=>{for(let i=P;i<W-P;i+=Math.round(6*k))x.fillRect(i,Y,Math.max(3,Math.round(3*k)),Math.max(2,Math.round(2*k)))};
+  const lr=(l,r,Y,wl=500,wr=700,sz=15)=>{fnt(wl,sz);txt(l,P,Y);fnt(wr,sz);txt(r,W-P,Y,"right")};
+  // pita keamanan: mikroteks di antara garis tipis + garis zig-zag halus
+  const micro=(Y)=>{x.save();x.beginPath();x.rect(P,Y-2,IW,Math.round(22*k));x.clip();x.fillRect(P,Y,IW,1);x.font=`${Math.max(6,Math.round(6*k))}px ${F}`;txt(("BATANG GARING · "+(tr.no||"")+" · "+(seal||"")+" · ").repeat(14),P,Y+Math.round(8*k));x.textAlign="left";
+    x.fillRect(P,Y+Math.round(10*k),IW,1);x.lineWidth=1;x.beginPath();for(let i=0;i<=IW;i+=Math.round(4*k)){const yy=Y+Math.round(14*k)+((i/Math.round(4*k))%2?Math.round(3*k):0);i?x.lineTo(P+i,yy):x.moveTo(P,yy)}x.stroke();x.restore()};
+  let y=Math.round(6*k);micro(y);y+=Math.round(24*k);
+  // header blok hitam: logo dalam lingkaran putih + nama toko
+  const hh=Math.round((logo?96:70)*k);rr(P,y,IW,hh,Math.round(14*k));
+  let tx=P+Math.round(14*k);if(logo){const ls=hh-Math.round(16*k),lx=P+Math.round(8*k),ly=y+Math.round(8*k);x.fillStyle="#fff";x.beginPath();x.arc(lx+ls/2,ly+ls/2,ls/2,0,7);x.fill();
+    const li=ls*.86;x.drawImage(logo,lx+(ls-li)/2,ly+(ls-li)/2,li,li);tx=lx+ls+Math.round(12*k)}
+  const name=String(cfg.name||"Batang Garing");fnt(800,22);let nl=wrapW(name,W-P-tx-Math.round(10*k));if(nl.length>2){fnt(800,18);nl=wrapW(name,W-P-tx-Math.round(10*k)).slice(0,2)}
+  const sub=copy?"SALINAN STRUK":"STRUK BELANJA",blockH=nl.length*Math.round(24*k)+Math.round(20*k);let ty=y+(hh-blockH)/2+Math.round(19*k);
+  nl.forEach(l=>{txt(l,tx,ty,"left","#fff");ty+=Math.round(24*k)});fnt(800,11);
+  if(copy){const sw=x.measureText(sub).width+Math.round(14*k);x.fillStyle="#fff";rr(tx,ty-Math.round(12*k),sw,Math.round(17*k),Math.round(8*k));txt(sub,tx+Math.round(7*k),ty,"left","#000")}
+  else txt(sub.split("").join(" "),tx,ty,"left","#fff");
+  y+=hh+Math.round(12*k);
+  if(cfg.addr){fnt(600,12);wrapW(cfg.addr,IW).forEach(l=>{txt(l,W/2,y+Math.round(10*k),"center");y+=Math.round(16*k)});y+=Math.round(4*k)}
+  // info transaksi 2 kolom
+  const info=[["No struk",tr.no||"-"],["Tanggal",d.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})],["Jam",jam(d)+(TZ?" "+TZ:"")],...(tr.cashier?[["Kasir",tr.cashier]]:[]),
+    ...(tr.table?[[tr.table==="TA"?"Pesanan":"Meja",tr.table==="TA"?"Bawa pulang":String(tr.table)]]:[]),...(tr.customer?[["Nama",tr.customer]]:[]),...(tr.member?[["Member "+tr.member.tier,tr.member.name]]:[])];
+  const colW=IW/2;for(let i=0;i<info.length;i+=2){[0,1].forEach(j=>{const it=info[i+j];if(!it)return;const X=P+j*colW;fnt(600,12);txt(it[0],X,y+Math.round(11*k));fnt(700,14);
+      let v=it[1];while(x.measureText(v).width>colW-Math.round(8*k)&&v.length>3)v=v.slice(0,-2)+"…";txt(v,X,y+Math.round(28*k))});y+=Math.round(36*k)}
+  y+=Math.round(2*k);x.fillRect(P,y,IW,Math.max(2,Math.round(2*k)));y+=Math.round(12*k);
+  // daftar item
+  tr.items.forEach((i,ix)=>{fnt(700,15);const nmW=IW-Math.round(96*k);const ls=wrapW(i.name,nmW);
+    ls.forEach((l,li)=>{txt(l,P,y+Math.round(15*k));if(li===0){txt(n(i.qty*i.price),W-P,y+Math.round(15*k),"right")}y+=Math.round(19*k)});
+    fnt(600,12);txt(`${i.qty} × ${n(i.price)}`,P,y+Math.round(10*k));y+=Math.round(18*k);
+    if(ix<tr.items.length-1){dots(y);y+=Math.round(9*k)}});
+  y+=Math.round(4*k);x.fillRect(P,y,IW,Math.max(2,Math.round(2*k)));y+=Math.round(20*k);
+  lr("Subtotal",n(tr.gross||tr.sub),y);y+=Math.round(21*k);
+  const kd=tr.kode?tr.kode.disc:0;
+  if(tr.disc-kd){lr(tr.member?discLabel(tr.member.tier,tr.member.bday?tr.member.pct-tr.member.bday:tr.member.pct,tr.member.bday||0):"Diskon member","-"+n(tr.disc-kd),y);y+=Math.round(21*k)}
+  if(kd){lr("Member Istimewa","-"+n(kd),y);y+=Math.round(17*k);fnt(600,12);txt(`${tr.kode.item} jadi ${n(tr.kode.to)}`,P,y);y+=Math.round(19*k)}
+  if(tr.tax){lr(`Pajak ${cfg.tax}%`,n(tr.tax),y);y+=Math.round(21*k)}
+  // TOTAL blok hitam
+  const th=Math.round(50*k);rr(P,y-Math.round(6*k),IW,th,Math.round(12*k));fnt(700,13);txt("TOTAL",P+Math.round(14*k),y+th/2-Math.round(6*k)+Math.round(5*k),"left","#fff");
+  fnt(800,26);txt("Rp"+n(tr.total),W-P-Math.round(14*k),y+th/2-Math.round(6*k)+Math.round(9*k),"right","#fff");y+=th+Math.round(14*k);
+  if(tr.split){tr.split.forEach(pp=>{lr(pp.m==="Tunai"?"Tunai diterima":pp.m,n(pp.m==="Tunai"?tr.paid:pp.a),y);y+=Math.round(20*k)});if(tr.split.some(pp=>pp.m==="Tunai")){lr("Kembali",n(tr.change),y);y+=Math.round(20*k)}}
+  else{lr(tr.method,n(tr.paid),y);y+=Math.round(20*k);if(tr.method==="Tunai"){lr("Kembali",n(tr.change),y);y+=Math.round(20*k)}}
+  const rfs=tr.no?refunds.filter(r=>r.trxNo===tr.no):[];
+  if(rfs.length){rfs.forEach(r=>{lr("Refund "+new Date(r.time).toLocaleDateString("id-ID",{day:"2-digit",month:"short"}),"-"+n(r.amount),y);y+=Math.round(20*k)});lr("BERSIH","Rp"+n(tr.total-rfs.reduce((a,r)=>a+r.amount,0)),y,800,800);y+=Math.round(22*k)}
+  if(tr.member&&tr.saldo!=null){y+=Math.round(4*k);const bh=Math.round(54*k);x.lineWidth=Math.max(2,Math.round(2*k));rr(P+1,y,IW-2,bh,Math.round(12*k),false);
+    fnt(600,12);txt("Kartu "+tr.member.tier+" · "+maskCode(tr.member.code),P+Math.round(12*k),y+Math.round(20*k));fnt(600,12);txt("Sisa saldo deposit",P+Math.round(12*k),y+Math.round(40*k));
+    fnt(800,18);txt("Rp"+n(tr.saldo),W-P-Math.round(12*k),y+Math.round(36*k),"right");y+=bh+Math.round(10*k)}
+  // blok keaslian: QR di kiri, kode di kanan
+  if(seal){y+=Math.round(6*k);const qs=qrN?Math.round(124*k):0,bh=Math.max(qs+Math.round(16*k),Math.round(92*k));x.lineWidth=Math.max(2,Math.round(2*k));rr(P+1,y,IW-2,bh,Math.round(14*k),false);
+    let rx=P+Math.round(14*k);
+    if(qrN){const qr=qrcode(0,"M");qr.addData(sealQr(tr));qr.make();const m=qr.getModuleCount(),cell=Math.floor(qs/(m+2)),q2=cell*(m+2),qx=P+Math.round(8*k),qy=y+(bh-q2)/2;x.fillStyle="#000";
+      for(let r=0;r<m;r++)for(let cc=0;cc<m;cc++)if(qr.isDark(r,cc))x.fillRect(qx+(cc+1)*cell,qy+(r+1)*cell,cell,cell);rx=qx+q2+Math.round(8*k)}
+    const rw=W-P-Math.round(12*k)-rx;let yy=y+Math.round(24*k);fnt(800,11);txt("KODE KEASLIAN",rx,yy);yy+=Math.round(8*k);
+    fnt(800,19);const cwid=Math.min(rw,x.measureText(seal).width+Math.round(16*k));rr(rx,yy,cwid,Math.round(28*k),Math.round(8*k));txt(seal,rx+cwid/2,yy+Math.round(20*k),"center","#fff");yy+=Math.round(44*k);
+    fnt(600,12);wrapW("Pindai QR di kasir untuk cek keaslian struk",rw).forEach(l=>{txt(l,rx,yy);yy+=Math.round(14*k)});
+    y+=bh+Math.round(14*k)}
+  if(cfg.footer){fnt(700,14);wrapW(cfg.footer,IW).forEach(l=>{txt(l,W/2,y+Math.round(12*k),"center");y+=Math.round(19*k)});y+=Math.round(6*k)}
+  micro(y);y+=Math.round(26*k);
+  const H=Math.ceil(y);
+  // watermark diagonal: masker teks lalu dicetak sebagai titik jarang (tampak abu-abu muda di kertas thermal)
+  const mk=document.createElement("canvas");mk.width=W;mk.height=H;const mx=mk.getContext("2d",{willReadFrequently:true});
+  mx.translate(W/2,H/2);mx.rotate(-Math.PI/7);mx.font=`800 ${Math.round(24*k)}px ${F}`;mx.textAlign="center";mx.textBaseline="middle";mx.fillStyle="#000";
+  const wm="BATANG GARING  ✦  ASLI  ✦  ",dg=Math.hypot(W,H);for(let yy=-dg/2,j=0;yy<dg/2;yy+=Math.round(70*k),j++)mx.fillText(wm.repeat(5),(j%2)*Math.round(60*k),yy);
+  const md=mx.getImageData(0,0,W,H).data,dd=x.getImageData(0,0,W,H).data,bw=W/8,out=new Uint8Array(bw*H);
+  for(let yy=0;yy<H;yy++)for(let i=0;i<W;i++){const q=(yy*W+i)*4,l=.299*dd[q]+.587*dd[q+1]+.114*dd[q+2];
+    const blk=l<150||(md[q+3]>128&&yy%3===0&&(i+(yy%6?0:1))%3===0);if(blk)out[yy*bw+(i>>3)]|=0x80>>(i&7)}
+  const o=document.createElement("canvas");o.width=W;o.height=H;const ox=o.getContext("2d");const im=ox.createImageData(W,H);
+  for(let yy=0;yy<H;yy++)for(let i=0;i<W;i++){const v=out[yy*bw+(i>>3)]&(0x80>>(i&7))?0:255,q=(yy*W+i)*4;im.data[q]=im.data[q+1]=im.data[q+2]=v;im.data[q+3]=255}
+  ox.putImageData(im,0,0);return {bw,h:H,data:out,url:o.toDataURL("image/png")}}
 function escposImage(r){const b=[0x1b,0x40,0x1b,0x61,1];for(let y=0;y<r.h;y+=96){const h=Math.min(96,r.h-y);b.push(0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,h&255,h>>8);
     const seg=r.data.subarray(y*r.bw,(y+h)*r.bw);for(let i=0;i<seg.length;i++)b.push(seg[i])}
   b.push(0x1b,0x61,0,0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);return new Uint8Array(b)}
@@ -2870,7 +2917,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-91";
+const BUILD="2026-12-13-92";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
