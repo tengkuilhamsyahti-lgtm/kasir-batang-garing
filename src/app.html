@@ -314,6 +314,7 @@ td.r,th.r{text-align:right}
 .sum .disc{color:var(--ok);font-weight:700}
 .pickstruk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pickstruk .btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 12px;font-size:16px;border:2px solid var(--line);background:var(--surface-2);color:var(--fg)}.pickstruk .btn span{font-size:30px;line-height:1}.pickstruk .btn small{font-weight:500;font-size:12px;opacity:.75}.pickstruk .btn[aria-pressed="true"]{border-color:var(--ok)}#rPickD{background:#25d366;color:#05310f;border-color:#25d366}
 .imgpick{margin:4px 0 10px}.imgpick img{display:block;max-width:100%;max-height:200px;border-radius:12px;margin:0 0 8px;border:1px solid var(--line)}
+.pwwrap{position:relative}.pwwrap input{width:100%;padding-right:48px}.pweye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px;cursor:pointer}
 .wachat{background:#25d366;color:#05310f;padding:8px 12px}
 .wabox{display:flex;gap:8px}.wabox input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 12px}.wabox .btn{flex:none;background:#25d366;color:#05310f}.wabox .wa-txt{background:var(--surface-2);color:var(--fg)}
 .memline{background:var(--gold-soft);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -616,7 +617,7 @@ td.r,th.r{text-align:right}
         <div class="form-grid">
           <div class="field"><label for="sIdle">Kunci layar otomatis</label><select id="sIdle"><option value="2">Setelah 2 menit tidak dipakai</option><option value="5">Setelah 5 menit</option><option value="10">Setelah 10 menit</option><option value="30">Setelah 30 menit</option></select></div>
         </div>
-        <div class="row"><button class="btn primary" id="addUser">+ Tambah kasir</button></div>
+        <div class="row"><button class="btn primary" id="addUser">+ Tambah kasir</button><button class="btn ghost" id="newRecovery">🔑 Buat kode pemulihan baru</button></div>
       </div>
       <div class="panel" style="display:grid;gap:12px" id="shMsgPanel">
         <h3 style="margin:0;font-size:16px">Pesan untuk pegawai saat buka & tutup shift</h3>
@@ -1294,8 +1295,9 @@ $("#sIdle").onchange=()=>{cfg.idle=+$("#sIdle").value;saveCfg();resetIdle();toas
 function renderUsers(){
   $("#userRows").innerHTML=users.map(u=>`<tr><td><b>${esc(u.name)}</b>${me&&u.id===me.id?" (Anda)":""}</td><td>${u.role==="owner"?"Pemilik":"Kasir"}</td>
     <td>${u.active?`<span class="pill ok">Aktif</span>`:`<span class="pill wait">Nonaktif</span>`}${u.pin?"":` <span class="pill wait">Belum PIN 6 angka</span>`}</td>
-    <td class="r"><div class="row" style="justify-content:end;gap:6px"><button class="btn ghost sm" data-rn="${u.id}">Ubah nama</button><button class="btn ghost sm" data-pw="${u.id}">Ganti PIN</button>${me&&u.id!==me.id?`<button class="btn ghost sm" data-act="${u.id}">${u.active?"Nonaktifkan":"Aktifkan"}</button>`:""}</div></td></tr>`).join("");
+    <td class="r"><div class="row" style="justify-content:end;gap:6px"><button class="btn ghost sm" data-rn="${u.id}">Ubah nama</button><button class="btn ghost sm" data-pw="${u.id}">Ganti PIN</button>${u.role==="owner"?`<button class="btn ghost sm" data-opw="${u.id}">${u.phash?"Ganti kata sandi":"Buat kata sandi"}</button>`:""}${me&&u.id!==me.id?`<button class="btn ghost sm" data-act="${u.id}">${u.active?"Nonaktifkan":"Aktifkan"}</button>`:""}</div></td></tr>`).join("");
   $("#userRows").querySelectorAll("[data-pw]").forEach(b=>b.onclick=()=>userForm(users.find(u=>u.id===b.dataset.pw)));
+  $("#userRows").querySelectorAll("[data-opw]").forEach(b=>b.onclick=()=>ownerPwForm(users.find(u=>u.id===b.dataset.opw)));
   $("#userRows").querySelectorAll("[data-rn]").forEach(b=>b.onclick=()=>nameForm(users.find(u=>u.id===b.dataset.rn)));
   $("#userRows").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{const u=users.find(x=>x.id===b.dataset.act);
     if(u.active&&u.role==="owner"&&users.filter(x=>x.role==="owner"&&x.active).length<2)return toast("Harus ada minimal satu pemilik aktif");
@@ -1303,6 +1305,27 @@ function renderUsers(){
     u.active=!u.active;saveUsers();renderUsers();toast(u.active?`${u.name} diaktifkan`:`${u.name} dinonaktifkan`)});
 }
 $("#addUser").onclick=()=>userForm(null);
+// kode pemulihan baru (kode lama langsung tidak berlaku): untuk pemilik yang lupa mencatat kode saat akun dibuat
+$("#newRecovery").onclick=()=>{if(!isOwner())return toast("Hanya pemilik");
+  modal(`<h3>🔑 Buat kode pemulihan baru</h3><p class="hint">Kode lama langsung tidak berlaku. Kode baru hanya ditampilkan sekali, jadi catat atau kirim ke WhatsApp pemilik.</p>
+    ${me.phash?pwField("nrPw","Kata sandi pemilik Anda","Untuk konfirmasi"):pinField("nrPin","PIN Anda (konfirmasi)")}<p class="err" id="nrErr"></p>
+    <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="nrGo">Buat kode baru</button></div>`);
+  eyeBind();onlyDigits();
+  $("#nrGo").onclick=once(async()=>{const ok=me.phash?await checkOwnerPw(me,$("#nrPw").value):await checkPw(me,$("#nrPin").value);if(!ok)return $("#nrErr").textContent=me.phash?"Kata sandi salah":"PIN salah";
+    const code=recoveryCode(),rs=uid()+uid();store.set("recovery",{salt:rs,hash:await hashPw(code.replace("-",""),rs),at:new Date().toISOString(),by:me.name});
+    modal(`<h3>Kode pemulihan baru</h3><p class="hint">Catat di kertas dan simpan di tempat aman. Kode ini satu-satunya cara masuk bila PIN/kata sandi pemilik lupa (selain akun cloud).</p><div class="code">${code}</div>
+      ${waBox("nrWa",cfg.wa||"")}<p class="hint" style="margin:0">Kirim ke nomor WhatsApp pribadi pemilik sebagai cadangan catatan.</p>
+      <div class="row"><button class="btn primary" data-close>Sudah saya catat</button></div>`);
+    waBoxBind("nrWa",()=>`Kode pemulihan kasir ${cfg.name}: ${code}\nSimpan pesan ini. Jangan bagikan ke siapa pun.`)})};
+function ownerPwForm(u){if(!isOwner())return;
+  modal(`<h3>🔐 ${u.phash?"Ganti":"Buat"} kata sandi pemilik · ${esc(u.name)}</h3><p class="hint">Dipakai bersama PIN setiap kali pemilik masuk. Minimal 8 karakter, berisi huruf dan angka.</p>
+    ${u.phash&&me&&me.id===u.id?pwField("cpOld","Kata sandi lama","Kata sandi sekarang"):""}${pwField("cpNew","Kata sandi baru")}${pwField("cpNew2","Ulangi kata sandi baru"," ")}
+    <p class="err" id="cpErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="cpSave">Simpan</button></div>`);
+  eyeBind();($("#cpOld")||$("#cpNew")).focus();
+  $("#cpSave").onclick=once(async()=>{const err=t=>$("#cpErr").textContent=t;
+    if($("#cpOld")&&!(await checkOwnerPw(u,$("#cpOld").value)))return err("Kata sandi lama salah");
+    const pw=$("#cpNew").value;if(!isOwnerPw(pw))return err(OPW_ERR);if(pw!==$("#cpNew2").value)return err("Kedua kata sandi tidak sama");
+    await setOwnerPw(u,pw);saveUsers();closeModal();renderUsers();toast(`Kata sandi ${u.name} disimpan`)})}
 function nameForm(u){
   modal(`<h3>Ubah nama ${u.role==="owner"?"pemilik":"kasir"}</h3>
     <div class="field"><label for="rnName">Nama baru</label><input id="rnName" value="${esc(u.name)}" maxlength="40" autocomplete="off"></div>
@@ -1324,15 +1347,17 @@ function userForm(u){
     ${u?"":`<div class="field"><label for="uName">Nama</label><input id="uName" placeholder="mis. Rina" autocomplete="off"></div>
     <div class="field"><label for="uRole">Peran</label><select id="uRole"><option value="kasir">Kasir</option><option value="owner">Pemilik (akses penuh)</option></select></div>`}
     ${pinField("uPw","PIN baru (6 angka)")}${pinField("uPw2","Ulangi PIN")}
+    ${u?"":`<div id="uPxBox" hidden>${pwField("uPx","Kata sandi pemilik")}${pwField("uPx2","Ulangi kata sandi"," ")}</div>`}
     <p class="err" id="uErr"></p>
     <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="uSave">Simpan</button></div>`);
-  onlyDigits();($("#uName")||$("#uPw")).focus();
+  onlyDigits();eyeBind();($("#uName")||$("#uPw")).focus();if($("#uRole"))$("#uRole").onchange=()=>$("#uPxBox").hidden=$("#uRole").value!=="owner";
   $("#uSave").onclick=once(async()=>{const pw=$("#uPw").value,pw2=$("#uPw2").value,err=t=>$("#uErr").textContent=t;
     if(!isPin(pw))return err(PIN_ERR);if(pw!==pw2)return err("Kedua PIN tidak sama");
     if(u){u.salt=uid()+uid();u.hash=await hashPw(pw,u.salt);u.pin=true;saveUsers();closeModal();renderUsers();return toast(`PIN ${u.name} diganti`)}
     const name=$("#uName").value.trim();if(!name)return err("Nama wajib diisi");
     if(users.some(x=>x.name.toLowerCase()===name.toLowerCase()))return err("Nama sudah dipakai");
-    users.push(await makeUser(name,$("#uRole").value,pw));saveUsers();closeModal();renderUsers();toast(`${name} ditambahkan`)});
+    const role=$("#uRole").value,px=$("#uPx").value;if(role==="owner"){if(!isOwnerPw(px))return err(OPW_ERR);if(px!==$("#uPx2").value)return err("Kedua kata sandi tidak sama")}
+    const nu=await makeUser(name,role,pw);if(role==="owner")await setOwnerPw(nu,px);users.push(nu);saveUsers();closeModal();renderUsers();toast(`${name} ditambahkan`)});
 }
 $("#resetAll").onclick=()=>{const b=$("#resetAll");if(b.dataset.sure){trx=[];saveTrx();delete b.dataset.sure;b.textContent="Hapus semua transaksi";toast("Transaksi dihapus")}else{b.dataset.sure=1;b.textContent="Ketuk lagi untuk menghapus"}};
 
@@ -1349,6 +1374,24 @@ const checkPw=async(u,pw)=>(await hashPw(pw,u.salt))===u.hash;
 const isPin=v=>/^\d{6}$/.test(v),PIN_ERR="PIN harus tepat 6 angka";
 const pinField=(id,label)=>`<div class="field"><label for="${id}">${label}</label><input id="${id}" class="pin-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="••••••"></div>`;
 const onlyDigits=()=>document.querySelectorAll(".pin-in").forEach(i=>i.addEventListener("input",()=>{if(!i.dataset.free)i.value=i.value.replace(/\D/g,"").slice(0,6)}));
+// Kata sandi khusus pemilik (lapis kedua setelah PIN): min. 8 karakter, berisi huruf dan angka. Staf/kasir cukup PIN.
+const isOwnerPw=v=>String(v).length>=8&&/[A-Za-z]/.test(v)&&/\d/.test(v),OPW_ERR="Kata sandi minimal 8 karakter dan berisi huruf serta angka";
+const pwField=(id,label,ph)=>`<div class="field"><label for="${id}">${label}</label><div class="pwwrap"><input id="${id}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${ph||"min. 8 karakter, huruf + angka"}"><button type="button" class="pweye" data-eye="${id}" aria-label="Tampilkan kata sandi">👁</button></div></div>`;
+const eyeBind=()=>document.querySelectorAll("[data-eye]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.eye);i.type=i.type==="password"?"text":"password"});
+async function setOwnerPw(u,pw){u.psalt=uid()+uid();u.phash=await hashPw("opw:"+pw,u.psalt)}
+const checkOwnerPw=async(u,pw)=>!!u.phash&&(await hashPw("opw:"+pw,u.psalt))===u.phash;
+// langkah kedua masuk pemilik: minta kata sandi (atau buat dulu bila belum ada)
+function ownerPwScreen(u,next){const setup=!u.phash;
+  lockShell(`<div><b style="font-size:17px">🔐 ${setup?"Buat kata sandi pemilik":"Kata sandi pemilik"}</b><p class="hint" style="margin-top:4px">${setup?`Untuk keamanan, akun pemilik memakai <b>PIN + kata sandi</b>. Kasir tetap cukup PIN. Buat kata sandi untuk ${esc(u.name)} (minimal 8 karakter, ada huruf dan angka).`:`PIN benar. Masukkan kata sandi pemilik ${esc(u.name)} untuk melanjutkan.`}</p></div>
+    ${pwField("opPw",setup?"Kata sandi baru":"Kata sandi",setup?"":"Kata sandi pemilik")}${setup?pwField("opPw2","Ulangi kata sandi"," "):""}
+    <p class="err" id="opErr"></p><div class="row"><button class="btn ghost" id="opBack">Kembali</button><button class="btn primary" id="opGo">${setup?"Simpan & masuk":"Masuk"}</button></div>`);
+  eyeBind();$("#opPw").focus();$("#opBack").onclick=()=>{me=null;lockScreen()};
+  const go=once(async()=>{const err=t=>$("#opErr").textContent=t,pw=$("#opPw").value,f=store.get("fails",{n:0,until:0});
+    if(f.until>Date.now())return err(`Terlalu banyak percobaan salah. Coba lagi dalam ${(w=>w>90?Math.ceil(w/60)+" menit":w+" detik")(Math.ceil((f.until-Date.now())/1000))}.`);
+    if(setup){if(!isOwnerPw(pw))return err(OPW_ERR);if(pw!==$("#opPw2").value)return err("Kedua kata sandi tidak sama");await setOwnerPw(u,pw);saveUsers();toast("Kata sandi pemilik disimpan");return next()}
+    if(!(await checkOwnerPw(u,pw))){failed(f);$("#opPw").value="";return err("Kata sandi salah")}
+    store.set("fails",{n:0,until:0});next()});
+  $("#opGo").onclick=go;["opPw","opPw2"].forEach(id=>{const i=$("#"+id);if(i)i.onkeydown=e=>{if(e.key==="Enter")go.call($("#opGo"))}})}
 // Salah PIN/kode 5x: kunci 1 menit, lalu 2, 4, 8 ... maks. 30 menit (menyulitkan tebak PIN beruntun)
 function failed(f){f.n++;if(f.n>=5){f.lv=(f.lv||0)+1;f.n=0;f.until=Date.now()+Math.min(30,2**(f.lv-1))*60000}store.set("fails",f)}
 const recoveryCode=()=>{const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint8Array(8));return [...r].map(x=>a[x%a.length]).join("").replace(/(.{4})/,"$1-")};
@@ -1365,7 +1408,7 @@ function lockScreen(){
     <div class="keypad" id="keypad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join("")}<button data-k="del" aria-label="Hapus">⌫</button><button data-k="0">0</button><button class="k-ok" id="lGo">Masuk</button></div>
     <p class="err" id="lErr"></p>
     <button class="linkbtn" id="lKbd">PIN lama berisi huruf? Pakai keyboard</button>
-    <button class="linkbtn" id="lForgot">Lupa PIN pemilik?</button></div></div>`,true);
+    <button class="linkbtn" id="lForgot">Lupa PIN / kata sandi pemilik?</button></div></div>`,true);
   // PIN baru bisa diisi setelah staf dipilih
   const pinLock=()=>{const off=!pick;$("#lPw").disabled=off;$("#lPw").placeholder=off?"Pilih nama dulu":"••••••";$("#lKbd").disabled=off;
     document.querySelectorAll("#keypad button").forEach(b=>b.disabled=off);$("#keypad").classList.toggle("off",off);if(off)$("#lPw").value=""};
@@ -1378,7 +1421,8 @@ function lockScreen(){
     store.set("fails",{n:0,until:0});
     const s=openShift();
     if(s&&s.userId!==pick.id&&pick.role!=="owner")return err(`Shift ${s.name} masih berjalan. Minta ${s.name} atau pemilik menutupnya dulu.`);
-    me=pick;const next=()=>s?unlock():openShiftScreen();if(!pick.pin)return newPinScreen(next);next()};
+    const u=pick;const next=()=>s?unlock():openShiftScreen(),fin=()=>{me=u;if(!u.pin)return newPinScreen(next);next()};
+    if(u.role==="owner")return ownerPwScreen(u,fin);fin()};
   let busy=false;const tryGo=async()=>{if(busy)return;busy=true;try{await go()}finally{busy=false}};
   $("#lGo").onclick=tryGo;$("#lPw").onkeydown=e=>{if(e.key==="Enter")tryGo()};
   $("#lPw").addEventListener("input",()=>{const i=$("#lPw");if(!i.dataset.free){i.value=i.value.replace(/\D/g,"").slice(0,6);if(i.value.length===6&&pick)tryGo()}});
@@ -1393,13 +1437,16 @@ function setupScreen(){
   lockShell(`<div><b style="font-size:17px">Buat akun pemilik</b><p class="hint" style="margin-top:4px">Akun ini memegang akses penuh: menu, pengaturan, kasir, dan laporan shift. Kasir lain ditambahkan setelah ini.</p></div>
     <div class="field"><label for="oName">Nama pemilik</label><input id="oName" placeholder="mis. Tengku" autocomplete="name"></div>
     ${pinField("oPw","PIN (6 angka)")}${pinField("oPw2","Ulangi PIN")}
+    <p class="hint" style="margin:0">Akun pemilik juga memakai <b>kata sandi</b> sebagai pengaman kedua (kasir cukup PIN).</p>
+    ${pwField("oPx","Kata sandi pemilik")}${pwField("oPx2","Ulangi kata sandi"," ")}
     <p class="err" id="oErr"></p><button class="btn primary" id="oGo">Buat akun</button>
     <button class="linkbtn" id="oCloud">Data kasir sudah ada di cloud? Ambil dari Supabase</button>
     <label class="linkbtn" style="cursor:pointer">Pindah dari aplikasi lama? Pulihkan dari file cadangan<input type="file" id="oRestore" accept=".json,application/json" hidden></label>`);
-  onlyDigits();$("#oName").focus();$("#oCloud").onclick=cloudRestoreScreen;$("#oRestore").onchange=e=>{restoreAll(e.target.files[0]);e.target.value=""};
+  onlyDigits();eyeBind();$("#oName").focus();$("#oCloud").onclick=cloudRestoreScreen;$("#oRestore").onchange=e=>{restoreAll(e.target.files[0]);e.target.value=""};
   $("#oGo").onclick=once(async()=>{const err=t=>$("#oErr").textContent=t,name=$("#oName").value.trim(),pw=$("#oPw").value;
     if(!name)return err("Nama wajib diisi");if(!isPin(pw))return err(PIN_ERR);if(pw!==$("#oPw2").value)return err("Kedua PIN tidak sama");
-    const u=await makeUser(name,"owner",pw);const code=recoveryCode();const rs=uid()+uid();
+    const px=$("#oPx").value;if(!isOwnerPw(px))return err(OPW_ERR);if(px!==$("#oPx2").value)return err("Kedua kata sandi tidak sama");
+    const u=await makeUser(name,"owner",pw);await setOwnerPw(u,px);const code=recoveryCode();const rs=uid()+uid();
     store.set("recovery",{salt:rs,hash:await hashPw(code.replace("-",""),rs)});users.push(u);saveUsers();me=u;
     lockShell(`<div><b style="font-size:17px">Simpan kode pemulihan ini</b><p class="hint" style="margin-top:4px">Kalau lupa PIN pemilik, kode ini satu-satunya cara masuk lagi. Tulis di kertas dan simpan di tempat aman. Kode ini tidak akan ditampilkan lagi.</p></div>
       <div class="code">${code}</div><button class="btn primary" id="oDone">Sudah saya catat</button>`);
@@ -1455,18 +1502,36 @@ function autoBackupInfo(){const el=$("#autoBkInfo");if(!el)return;el.hidden=fals
   el.innerHTML=`<b>Cadangan wajib setiap ${BK_DAYS} hari</b> (disimpan di tablet, folder Download). Terakhir: ${l&&!l.start?f(l.t)+(l.by?" oleh "+esc(l.by):""):"belum ada"}. Berikutnya paling lambat: <b>${f((l?l.t:Date.now())+BK_DAYS*864e5)}</b>.`
     +(APP?`<br>Cadangan otomatis: setiap hari dan saat tutup shift, ke folder Download/BatangGaring (7 terakhir). Terakhir: ${t?f(t):"belum ada"}.`:"")}
 function forgotScreen(){
-  lockShell(`<div><b style="font-size:17px">Atur ulang PIN pemilik</b><p class="hint" style="margin-top:4px">Masukkan kode pemulihan yang dicatat saat akun pemilik dibuat.</p></div>
+  lockShell(`<div><b style="font-size:17px">Atur ulang PIN &amp; kata sandi pemilik</b><p class="hint" style="margin-top:4px">Masukkan kode pemulihan yang dicatat saat akun pemilik dibuat. Kata sandi pemilik ikut dihapus, lalu dibuat baru saat masuk.</p></div>
     <div class="field"><label for="fCode">Kode pemulihan</label><input id="fCode" autocomplete="off" placeholder="XXXX-XXXX" style="text-transform:uppercase"></div>
     ${pinField("fPw","PIN baru pemilik (6 angka)")}
-    <p class="err" id="fErr"></p><div class="row"><button class="btn ghost" id="fBack">Kembali</button><button class="btn primary" id="fGo">Atur ulang</button></div>`);
-  onlyDigits();$("#fBack").onclick=lockScreen;
+    <p class="err" id="fErr"></p><div class="row"><button class="btn ghost" id="fBack">Kembali</button><button class="btn primary" id="fGo">Atur ulang</button></div>
+    <div class="banner" style="margin-top:6px"><b>Kode pemulihan tidak dicatat?</b><br>${cloud.email?`• Pakai akun cloud toko (${esc(cloud.email.replace(/^(.).*(@.*)$/,"$1***$2"))}) sebagai pengganti kode. <button class="linkbtn" id="fCloud" style="display:inline;padding:0">Pakai akun cloud</button><br>`:""}• Ada pemilik lain? Minta dia masuk lalu buka <b>Atur → Pengguna &amp; keamanan → Ganti PIN / Ganti kata sandi</b> untuk akun Anda.<br>• Setelah bisa masuk, buat kode baru di <b>Atur → Pengguna &amp; keamanan → Buat kode pemulihan baru</b>.</div>`);
+  onlyDigits();$("#fBack").onclick=lockScreen;if($("#fCloud"))$("#fCloud").onclick=forgotCloudScreen;
   $("#fGo").onclick=once(async()=>{const err=t=>$("#fErr").textContent=t,rec=store.get("recovery",null),f=store.get("fails",{n:0,until:0});
     if(f.until>Date.now())return err("Terlalu banyak percobaan salah. Tunggu sebentar.");
     if(!rec||(await hashPw($("#fCode").value.replace(/[^a-z0-9]/gi,"").toUpperCase(),rec.salt))!==rec.hash){failed(f);return err("Kode pemulihan salah")}
     if(!isPin($("#fPw").value))return err(PIN_ERR);
-    const o=users.find(u=>u.role==="owner"&&u.active)||users.find(u=>u.role==="owner");o.active=true;o.salt=uid()+uid();o.hash=await hashPw($("#fPw").value,o.salt);o.pin=true;saveUsers();store.set("fails",{n:0,until:0});
+    const o=users.find(u=>u.role==="owner"&&u.active)||users.find(u=>u.role==="owner");o.active=true;o.salt=uid()+uid();o.hash=await hashPw($("#fPw").value,o.salt);o.pin=true;delete o.psalt;delete o.phash;saveUsers();store.set("fails",{n:0,until:0});
     toast(`PIN ${o.name} sudah diganti`);lockScreen()});
 }
+// pulihkan akses pemilik dengan akun cloud toko yang tersimpan di tablet ini (email harus sama persis, kata sandi dicek ke Supabase)
+function forgotCloudScreen(){
+  lockShell(`<div><b style="font-size:17px">Pulihkan dengan akun cloud</b><p class="hint" style="margin-top:4px">Masuk dengan akun cloud yang tersambung di tablet ini. Kalau benar, PIN pemilik bisa diatur ulang dan kata sandi pemilik dibuat baru saat masuk.</p></div>
+    <div class="field"><label for="fcEmail">Email akun cloud</label><input id="fcEmail" type="email" autocomplete="username"></div>
+    <div class="field"><label for="fcPw">Kata sandi akun cloud</label><input id="fcPw" type="password" autocomplete="current-password"></div>
+    ${pinField("fcPin","PIN baru pemilik (6 angka)")}
+    <p class="err" id="fcErr"></p><div class="row"><button class="btn ghost" id="fcBack">Kembali</button><button class="btn primary" id="fcGo">Atur ulang</button></div>`);
+  onlyDigits();$("#fcBack").onclick=forgotScreen;
+  $("#fcGo").onclick=once(async()=>{const err=t=>$("#fcErr").textContent=t,f=store.get("fails",{n:0,until:0}),em=$("#fcEmail").value.trim().toLowerCase();
+    if(f.until>Date.now())return err("Terlalu banyak percobaan salah. Tunggu sebentar.");
+    if(!navigator.onLine)return err("Perlu internet untuk memeriksa akun cloud.");
+    if(!cloud.email||em!==String(cloud.email).toLowerCase()){failed(f);return err("Email bukan akun cloud yang tersambung di tablet ini")}
+    if(!isPin($("#fcPin").value))return err(PIN_ERR);
+    try{const base=cloud.url.replace(/\/+$/,""),res=await fetch(base+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:cloud.key,"Content-Type":"application/json"},body:JSON.stringify({email:em,password:$("#fcPw").value})});
+      if(!res.ok){failed(f);return err("Kata sandi akun cloud salah")}}catch(e){return err("Tidak bisa menghubungi cloud: "+e.message)}
+    const o=users.find(u=>u.role==="owner"&&u.active)||users.find(u=>u.role==="owner");o.active=true;o.salt=uid()+uid();o.hash=await hashPw($("#fcPin").value,o.salt);o.pin=true;delete o.psalt;delete o.phash;saveUsers();store.set("fails",{n:0,until:0});
+    toast(`PIN ${o.name} diatur ulang. Buat kata sandi pemilik dan kode pemulihan baru setelah masuk.`,7000);lockScreen()})}
 // Akun lama (password sebelum aturan PIN): wajib ganti ke PIN 6 angka setelah masuk.
 function newPinScreen(next){
   lockShell(`<div><b style="font-size:17px">Buat PIN 6 angka</b><p class="hint" style="margin-top:4px">Mulai sekarang masuk kasir memakai PIN 6 angka. Buat PIN baru untuk ${esc(me.name)}.</p></div>
@@ -2869,7 +2934,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-96";
+const BUILD="2026-12-13-98";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
