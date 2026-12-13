@@ -666,7 +666,7 @@ td.r,th.r{text-align:right}
           <div class="field"><label for="sPaper">Lebar kertas</label><select id="sPaper"><option value="32">58 mm (32 karakter)</option><option value="48">80 mm (48 karakter)</option></select></div>
           <div class="field"><label for="sAfterPay">Setelah kasir menekan Bayar</label><select id="sAfterPay"><option value="pick">Tampilkan pilihan: cetak struk fisik atau kirim struk digital</option><option value="print">Langsung cetak struk fisik</option><option value="none">Tidak melakukan apa-apa</option></select></div>
           <div class="field"><label for="sAutoPrint">Cetak otomatis bukti deposit</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
-          <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="1">Sama dengan struk digital (logo, watermark, QR keaslian)</option><option value="0">Teks biasa (lebih cepat)</option></select></div>
+          <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="text">Teks biasa (huruf besar, logo, kode keaslian)</option><option value="img">Gambar modern (watermark &amp; QR, huruf lebih kecil)</option></select></div>
           <div class="field"><label for="sLogo">Logo di atas struk</label><select id="sLogo"><option value="1">Tampilkan</option><option value="0">Tidak</option></select></div>
           <div class="field"><label for="sAutoShift">Cetak otomatis struk total saat tutup shift</label><select id="sAutoShift"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
         </div>
@@ -1096,7 +1096,7 @@ function escpos(lines,withLogo){
 }
 const useLogo=()=>+(cfg.receiptLogo??1)===1;
 const rlogo=()=>useLogo()?`<img class="rlogo" src="logo-kartu.svg" alt="">`:"";
-const printImg=()=>+(cfg.printImg??1)===1;
+const printImg=()=>cfg.printMode==="img"; // bawaan: teks biasa (huruf printer besar); gambar hanya bila dipilih
 async function printReceipt(tr,copy){if(!printImg()||tr.sample)return printLines(receiptText(tr,copy),useLogo());
   let r;try{r=await receiptRaster(tr,copy)}catch(e){console.warn(e);return printLines(receiptText(tr,copy),useLogo())}
   if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
@@ -1343,8 +1343,8 @@ function renderReport(){
 }
 
 // ---------- pengaturan ----------
-function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAfterPay").value=cfg.afterPay||"pick";$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=String(cfg.printImg??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
-$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,afterPay:$("#sAfterPay").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printImg:+$("#sPrintImg").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
+function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAfterPay").value=cfg.afterPay||"pick";$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=cfg.printMode==="img"?"img":"text";$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
+$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,afterPay:$("#sAfterPay").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printMode:$("#sPrintImg").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
 $("#sDev").onchange=()=>{const v=$("#sDev").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2);if(v){store.set("devcode",v);toast("Kode perangkat: "+v)}$("#sDev").value=devCode();renderPos()};
 $("#testSheet").onclick=async()=>{const url=$("#sSheet").value.trim(),key=$("#sKey").value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(url))return shUi("URL Web App harus seperti https://script.google.com/macros/s/…/exec");
   shUi("Mengetes…");$("#shDot").classList.remove("bad");
@@ -2917,7 +2917,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-92";
+const BUILD="2026-12-13-93";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
