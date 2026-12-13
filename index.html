@@ -362,23 +362,30 @@ td.r,th.r{text-align:right}
 .tier{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:3px 9px;text-transform:uppercase}
 .tier.gold{background:linear-gradient(135deg,#b8860b,#f6d365);color:#241800}
 .tier.plat{background:linear-gradient(135deg,#2a313b,#aab4c1);color:#fff}
-.tierpick{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 6px}
-.tcard{position:relative;aspect-ratio:1.586;border-radius:16px;border:3px solid transparent;padding:14px 16px;text-align:left;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:transform .15s,box-shadow .15s,border-color .15s;font:inherit}
+.tierpick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:4px 0 6px}
+.tcard{position:relative;aspect-ratio:1.3;border-radius:14px;border:3px solid transparent;padding:10px 12px;text-align:left;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:transform .15s,box-shadow .15s,border-color .15s;font:inherit}
 .tcard::before{content:"";position:absolute;inset:-40% -20% auto auto;width:75%;height:120%;background:radial-gradient(closest-side,rgba(255,255,255,.45),transparent);transform:rotate(25deg);pointer-events:none}
-.tcard::after{content:"";position:absolute;right:16px;bottom:18px;width:34px;height:25px;border-radius:5px;background:linear-gradient(135deg,#f3e0a2,#b99443);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);opacity:.9}
+.tcard::after{display:none;content:"";position:absolute;right:16px;bottom:18px;width:34px;height:25px;border-radius:5px;background:linear-gradient(135deg,#f3e0a2,#b99443);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);opacity:.9}
 .tcard.gold{background:linear-gradient(135deg,#8a6208 0%,#d4a62a 35%,#f8e08e 55%,#c8951c 80%,#7a5406 100%);color:#2a1a00}
 .tcard.plat{background:linear-gradient(135deg,#1d232b 0%,#5b6675 35%,#d9dfe6 55%,#7d8896 78%,#262d36 100%);color:#fff}
+.tcard.ist{background:linear-gradient(135deg,#5e0b12 0%,#a3141f 35%,#e8505a 55%,#b3161f 78%,#58080f 100%);color:#fff}
+.tcard.ist .tc-name,.tcard.ist .tc-price,.tcard.ist .tc-sub{text-shadow:0 1px 2px rgba(0,0,0,.55)}
 .tcard .tc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;position:relative}
-.tcard .tc-name{font-weight:900;letter-spacing:.14em;font-size:20px;text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.tcard .tc-name{font-weight:900;letter-spacing:.08em;font-size:15px;text-shadow:0 1px 0 rgba(255,255,255,.25)}
 .tcard.plat .tc-name{text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .tcard .tc-store{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8;text-align:right}
 .tcard .tc-bot{position:relative}
-.tcard .tc-price{font-family:var(--f-mono);font-weight:900;font-size:22px}
-.tcard .tc-sub{font-size:12px;font-weight:700;opacity:.85}
+.tcard .tc-price{font-family:var(--f-mono);font-weight:900;font-size:17px;line-height:1.25}
+.tcard .tc-sub{font-size:11px;font-weight:700;opacity:.9;line-height:1.25}
 .tcard.plat .tc-price,.tcard.plat .tc-sub{text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .tcard[aria-pressed=true]{border-color:var(--ok,#1f9d55);transform:translateY(-3px) scale(1.02);box-shadow:0 0 0 4px rgba(31,157,85,.25),0 10px 24px rgba(0,0,0,.25)}
 .tcard[aria-pressed=true] .tc-check{display:grid}
-.tc-check{display:none;place-items:center;width:28px;height:28px;border-radius:50%;background:#1f9d55;color:#fff;font-weight:900;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.tc-check{display:none;place-items:center;width:24px;height:24px;flex:none;border-radius:50%;background:#1f9d55;color:#fff;font-weight:900;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.rulegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.rulecard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg);display:grid;gap:10px;align-content:start}
+.rulecard.gold{border-top:5px solid #c8951c}.rulecard.plat{border-top:5px solid #6b7684}.rulecard.ist{border-top:5px solid #b3161f;background:linear-gradient(180deg,#fff5f5,var(--bg) 60%)}
+.rulecard .rc-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.rulecard .rc-h .hint{margin:0;font-size:12px}
+.rulecard .rc-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rulecard .field{margin:0}
 .msgcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:6px}
 .msgcard{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--bg)}
 .msgcard.mem{border-top:5px solid #c8951c}.msgcard.gen{border-top:5px solid #2f7d5b}
@@ -495,21 +502,30 @@ td.r,th.r{text-align:right}
         <div class="kpi"><div class="l">Belanja member bulan ini</div><div class="v num" id="kMemSales">Rp0</div></div>
         <div class="kpi"><div class="l">Diskon diberikan bulan ini</div><div class="v num" id="kMemDisc">Rp0</div></div>
       </div>
-      <div class="panel" id="mRules"><div class="form-grid" style="align-items:end">
-        <div class="field"><label for="mGold">Diskon Gold (%)</label><input id="mGold" inputmode="numeric" maxlength="3"></div>
-        <div class="field"><label for="mPlat">Diskon Platinum (%)</label><input id="mPlat" inputmode="numeric" maxlength="3"></div>
-        <div class="field"><label for="mBday">Diskon ulang tahun (%)</label><input id="mBday" inputmode="numeric" maxlength="3" title="Tambahan diskon sekali di bulan ulang tahun member. 0 = tidak ada promo."></div>
-        <div class="field"><label for="mDepGold">Deposit min. Gold (Rp)</label><input id="mDepGold" class="money" inputmode="numeric"></div>
-        <div class="field"><label for="mDepPlat">Deposit min. Platinum (Rp)</label><input id="mDepPlat" class="money" inputmode="numeric"></div></div>
-        <label class="hint" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mDepTier" style="width:auto"> Level ditentukan dari deposit awal saat daftar (isi ulang berikutnya tidak mengubah level; pemilik tetap bisa mengubah level lewat Ubah)</label>
-        <div style="margin-top:12px"><b style="font-size:14px"><span class="tier ist">Istimewa</span> Aturan Member Istimewa</b> <span class="hint">(pendaftaran perlu izin owner)</span></div>
-        <div class="form-grid" style="align-items:end">
-        <div class="field"><label for="mIstMax">Harga normal menu maks (Rp)</label><input id="mIstMax" class="money" inputmode="numeric"></div>
-        <div class="field"><label for="mIstTo">Menjadi harga (Rp)</label><input id="mIstTo" class="money" inputmode="numeric"></div>
-        <div class="field"><label for="mIstDep">Deposit / top up min. (Rp)</label><input id="mIstDep" class="money" inputmode="numeric"></div>
-        <div class="field"><label for="mIstDay">Maks pemakaian per hari</label><input id="mIstDay" inputmode="numeric" maxlength="2"></div></div>
-        <div class="field" style="margin-top:8px"><label for="mSaldoPin">Verifikasi bayar pakai saldo</label><select id="mSaldoPin"><option value="1">Selalu tanya 4 angka terakhir no WA</option><option value="2">Hanya belanja di atas Rp100.000</option><option value="0">Tidak perlu</option></select></div>
-        <div class="row" style="margin-top:12px;align-items:center"><p class="hint" style="flex:1;min-width:220px">Diskon dihitung dari harga menu sebelum pajak. Perubahan hanya berlaku untuk transaksi berikutnya.</p><button class="btn ghost" id="mDiscSave">Simpan aturan member</button></div></div>
+      <div class="panel" id="mRules"><h3 style="margin:0;font-size:16px">⚙️ Aturan member</h3><p class="hint" style="margin:4px 0 12px">Atur manfaat dan syarat tiap level. Perubahan hanya berlaku untuk transaksi berikutnya.</p>
+        <div class="rulegrid">
+          <div class="rulecard gold"><div class="rc-h"><span class="tier gold">Gold</span><span class="hint">Kartu emas</span></div>
+            <div class="field"><label for="mGold">Diskon tiap transaksi (%)</label><input id="mGold" inputmode="numeric" maxlength="3"></div>
+            <div class="field"><label for="mDepGold">Deposit awal (Rp)</label><input id="mDepGold" class="money" inputmode="numeric"></div>
+            <div class="field"><label for="mTopGold">Top up min. (Rp)</label><input id="mTopGold" class="money" inputmode="numeric"></div></div>
+          <div class="rulecard plat"><div class="rc-h"><span class="tier plat">Platinum</span><span class="hint">Kartu perak</span></div>
+            <div class="field"><label for="mPlat">Diskon tiap transaksi (%)</label><input id="mPlat" inputmode="numeric" maxlength="3"></div>
+            <div class="field"><label for="mDepPlat">Deposit awal (Rp)</label><input id="mDepPlat" class="money" inputmode="numeric"></div>
+            <div class="field"><label for="mTopPlat">Top up min. (Rp)</label><input id="mTopPlat" class="money" inputmode="numeric"></div></div>
+          <div class="rulecard ist"><div class="rc-h"><span class="tier ist">Istimewa</span><span class="hint">Kartu merah · perlu izin owner</span></div>
+            <div class="rc-2"><div class="field"><label for="mIstMax">Harga menu maks (Rp)</label><input id="mIstMax" class="money" inputmode="numeric"></div>
+            <div class="field"><label for="mIstTo">Menjadi harga (Rp)</label><input id="mIstTo" class="money" inputmode="numeric"></div></div>
+            <div class="rc-2"><div class="field"><label for="mIstDep">Deposit awal min. (Rp)</label><input id="mIstDep" class="money" inputmode="numeric"></div>
+            <div class="field"><label for="mIstTop">Top up min. (Rp)</label><input id="mIstTop" class="money" inputmode="numeric"></div></div>
+            <div class="rc-2"><div class="field"><label for="mIstDay">Maks pakai per hari</label><input id="mIstDay" inputmode="numeric" maxlength="2"></div></div>
+            <p class="hint" style="margin:0">1 item per struk, pesanan lain dibuat di struk baru.</p></div>
+        </div>
+        <div class="rulecard gen" style="margin-top:12px"><div class="rc-h"><b style="font-size:14px">Berlaku untuk semua member</b></div>
+          <div class="form-grid" style="align-items:end">
+            <div class="field"><label for="mBday">Diskon ulang tahun (%)</label><input id="mBday" inputmode="numeric" maxlength="3" title="Tambahan diskon sekali di bulan ulang tahun member. 0 = tidak ada promo."></div>
+            <div class="field"><label for="mSaldoPin">Verifikasi bayar pakai saldo</label><select id="mSaldoPin"><option value="1">Selalu tanya 4 angka terakhir no WA</option><option value="2">Hanya belanja di atas Rp100.000</option><option value="0">Tidak perlu</option></select></div></div>
+          <label class="hint" style="display:flex;gap:10px;align-items:center;margin:0"><input type="checkbox" id="mDepTier" style="width:auto"> Level Gold/Platinum ditentukan dari deposit awal saat daftar (isi ulang berikutnya tidak mengubah level; pemilik tetap bisa mengubah level lewat Ubah)</label></div>
+        <div class="row" style="margin-top:12px;align-items:center"><p class="hint" style="flex:1;min-width:220px">Diskon dihitung dari harga menu sebelum pajak.</p><button class="btn primary" id="mDiscSave">Simpan aturan member</button></div></div>
       <div class="row" style="align-items:center"><label class="search" style="flex:1;min-width:220px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mQ" type="search" placeholder="Cari nama, no HP, atau kode kartu…" autocomplete="off"></label>
         <select id="mTier" style="width:auto;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="">Semua level</option><option>Gold</option><option>Platinum</option><option>Istimewa</option><option value="idle">🔴 Lama tidak datang (&gt;30 hari)</option><option value="off">Nonaktif</option></select></div>
       <div class="panel hint" id="idleNote" hidden style="border-left:4px solid #d93a3a;color:var(--ink)"></div>
@@ -865,6 +881,8 @@ const memberPct=m=>!m||m.tier===IST?0:Math.max(0,Math.min(100,+(m.tier==="Platin
 // Struknya hanya boleh berisi 1 item itu (pesanan lain = struk baru), maks istDaily kali per hari, isi deposit min istDep.
 const IST="Istimewa",isIst=m=>!!m&&m.tier===IST,tierCls=t=>t==="Platinum"?"plat":t===IST?"ist":"gold";
 const kodeMax=()=>+(cfg.kodeMax??20000)||20000,kodePrice=()=>+(cfg.kodePrice??10000)||10000,istDaily=()=>+(cfg.istDaily??1)||1,istDep=()=>+(cfg.istDep??20000)||20000;
+// minimal isi ulang (top up) deposit per level
+const topMin=m=>isIst(m)?(+(cfg.istTop??10000)||10000):m&&m.tier==="Platinum"?(+(cfg.topPlat??200000)||200000):(+(cfg.topGold??100000)||100000);
 const istRule=()=>`1 item (harga normal maks ${rp(kodeMax())}) jadi ${rp(kodePrice())}, maks ${istDaily()}× per hari. Pesanan lain dibuat di struk baru.`;
 // dipakai hari ini: transaksi member ini hari ini + pesanan tersimpan (belum bayar) atas namanya, selain pesanan yang sedang dibuka
 const istToday=(m,skip)=>{const d=new Date().toDateString();return trx.filter(t=>t.member&&t.member.id===m.id&&!t.void&&new Date(t.time).toDateString()===d).length+orders.filter(o=>o.member===m.id&&o.id!==skip).length};
@@ -2313,7 +2331,8 @@ function renderMembers(){renderContacts();
   $("#mRules").hidden=!owner;$("#addManual").hidden=!owner;
   if(owner&&!$("#mRules").contains(document.activeElement)){$("#mGold").value=cfg.memberGold;$("#mBday").value=cfg.bdayPct??10;$("#mPlat").value=cfg.memberPlat;
     $("#mDepGold").value=(+cfg.depGold||0).toLocaleString("id-ID");$("#mDepPlat").value=(+cfg.depPlat||0).toLocaleString("id-ID");$("#mDepTier").checked=!!+cfg.depTier;$("#mSaldoPin").value=String(cfg.saldoPin??1);
-    $("#mIstMax").value=kodeMax().toLocaleString("id-ID");$("#mIstTo").value=kodePrice().toLocaleString("id-ID");$("#mIstDep").value=istDep().toLocaleString("id-ID");$("#mIstDay").value=istDaily()}
+    $("#mIstMax").value=kodeMax().toLocaleString("id-ID");$("#mIstTo").value=kodePrice().toLocaleString("id-ID");$("#mIstDep").value=istDep().toLocaleString("id-ID");$("#mIstDay").value=istDaily();
+    $("#mTopGold").value=topMin({tier:"Gold"}).toLocaleString("id-ID");$("#mTopPlat").value=topMin({tier:"Platinum"}).toLocaleString("id-ID");$("#mIstTop").value=topMin({tier:IST}).toLocaleString("id-ID")}
   const q=$("#mQ").value.trim(),tf=$("#mTier").value;
   const list=members.filter(m=>(tf==="off"?m.active===false:tf==="idle"?(m.active!==false&&visitInfo(m,st).lamp==="r"):(m.active!==false&&(!tf||m.tier===tf)))&&memberMatch(m,q)).sort((a,b)=>tf==="idle"?(saldoOf(b.id)-saldoOf(a.id))||(visitInfo(b,st).days-visitInfo(a,st).days):a.name.localeCompare(b.name,"id"));
   const idleN=act.filter(m=>visitInfo(m,st).lamp==="r").length,idleSal=act.filter(m=>visitInfo(m,st).lamp==="r"&&saldoOf(m.id)>0).length;
@@ -2336,12 +2355,13 @@ $("#mQ").oninput=renderMembers;$("#mTier").onchange=renderMembers;
 $("#waQ").oninput=renderContacts;$("#waVcf").onclick=()=>exportContacts("vcf");$("#waCsv").onclick=()=>exportContacts("csv");
 $("#addMember").onclick=()=>memberForm(null);$("#addManual").onclick=()=>memberForm(null,true);
 const moneyIn=el=>el&&(el.oninput=()=>{const v=el.value.replace(/\D/g,"");el.value=v?(+v).toLocaleString("id-ID"):""});
-moneyIn($("#mDepGold"));moneyIn($("#mDepPlat"));moneyIn($("#mIstMax"));moneyIn($("#mIstTo"));moneyIn($("#mIstDep"));
+moneyIn($("#mDepGold"));moneyIn($("#mTopGold"));moneyIn($("#mTopPlat"));moneyIn($("#mIstTop"));moneyIn($("#mDepPlat"));moneyIn($("#mIstMax"));moneyIn($("#mIstTo"));moneyIn($("#mIstDep"));
 const numOf=v=>+String(v||"").replace(/\D/g,"")||0;
 $("#mDiscSave").onclick=()=>{if(!isOwner())return;
   const im=numOf($("#mIstMax").value),it=numOf($("#mIstTo").value),idp=numOf($("#mIstDep").value),idy=numOf($("#mIstDay").value);
   if(!(im>0&&it>0&&it<im))return toast("Istimewa: harga khusus harus lebih kecil dari harga maks");if(!idp)return toast("Istimewa: isi deposit minimal");if(!(idy>=1&&idy<=20))return toast("Istimewa: maks pemakaian per hari 1 sampai 20");
-  Object.assign(cfg,{kodeMax:im,kodePrice:it,istDep:idp,istDaily:idy});const g=numOf($("#mGold").value),p=numOf($("#mPlat").value),dg=numOf($("#mDepGold").value),dp=numOf($("#mDepPlat").value);
+  const tg=numOf($("#mTopGold").value),tp=numOf($("#mTopPlat").value),ti=numOf($("#mIstTop").value);if(!tg||!tp||!ti)return toast("Isi top up minimal untuk semua level");
+  Object.assign(cfg,{kodeMax:im,kodePrice:it,istDep:idp,istDaily:idy,topGold:tg,topPlat:tp,istTop:ti});const g=numOf($("#mGold").value),p=numOf($("#mPlat").value),dg=numOf($("#mDepGold").value),dp=numOf($("#mDepPlat").value);
   if(g>100||p>100)return toast("Diskon maksimal 100%");if($("#mDepTier").checked&&(!dg||dp<dg))return toast("Deposit Platinum harus lebih besar dari deposit Gold");
   const bp=numOf($("#mBday").value);if(bp>100)return toast("Diskon ulang tahun maksimal 100%");
   Object.assign(cfg,{bdayPct:bp,memberGold:g,memberPlat:p,depGold:dg,depPlat:dp,depTier:$("#mDepTier").checked?1:0,saldoPin:+$("#mSaldoPin").value});saveCfg();renderMembers();toast("Aturan member disimpan")};
@@ -2359,14 +2379,14 @@ function memberForm(id,manual){
     <div class="form-grid"><div class="field"><label for="mfPhone">No WhatsApp (wajib)</label><input id="mfPhone" inputmode="tel" value="${esc(m.phone||"")}" placeholder="08xx" autocomplete="off"></div>
     <div class="field"><label for="mfEmail">Email (opsional)</label><input id="mfEmail" type="email" inputmode="email" value="${esc(m.email||"")}" placeholder="mis. rina@gmail.com" autocomplete="off"></div>
     ${byDep?"":`<div class="field"><label for="mfTier">Level</label><select id="mfTier" ${id&&!owner?"disabled":""}>${["Gold","Platinum",...(id||manual?[IST]:[])].map(t=>`<option value="${t}" ${t===m.tier?"selected":""}>${t===IST?`Istimewa (1 item jadi ${rp(kodePrice())})`:`${t} (diskon ${pctOfTier(t)}%)`}</option>`).join("")}</select></div>`}</div>
-    ${id||manual?"":`<label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mfIst" style="width:auto"> <span><span class="tier ist">Istimewa</span> Daftarkan sebagai Member Istimewa (kartu merah): ${istRule()} Deposit min. ${rp(istDep())}. <b>Perlu izin owner.</b></span></label>
+    ${id||manual?"":`<label class="hint" ${byDep?"hidden":""} style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mfIst" style="width:auto"> <span><span class="tier ist">Istimewa</span> Daftarkan sebagai Member Istimewa (kartu merah): ${istRule()} Deposit min. ${rp(istDep())}. <b>Perlu izin owner.</b></span></label>
       <div id="mfPinBox" hidden>${owner?`<p class="hint" style="margin:0">Anda masuk sebagai pemilik: izin diberikan otomatis.</p>`:pinField("mfPin","PIN pemilik untuk mengizinkan Member Istimewa")}</div>`}
-    ${byDep?`<div class="field" id="mfPickBox"><label>Pilih level member (deposit awal)</label><div class="tierpick" id="mfPick">${[["Gold",+cfg.depGold],["Platinum",+cfg.depPlat]].map(([t,v])=>`<button type="button" class="tcard ${t==="Gold"?"gold":"plat"}" data-tp="${t}" data-amt="${v}" aria-pressed="false"><div class="tc-top"><span class="tc-name">${t.toUpperCase()}</span><span class="tc-check">✓</span></div><div class="tc-bot"><div class="tc-sub">Deposit awal</div><div class="tc-price">${rp(v)}</div><div class="tc-sub">Diskon ${pctOfTier(t)}% tiap transaksi</div></div></button>`).join("")}</div></div>`:""}
+    ${byDep?`<div class="field" id="mfPickBox"><label>Pilih level member (deposit awal)</label><div class="tierpick" id="mfPick">${[["Gold",+cfg.depGold],["Platinum",+cfg.depPlat],[IST,istDep()]].map(([t,v])=>`<button type="button" class="tcard ${tierCls(t)}" data-tp="${t}" data-amt="${v}" aria-pressed="false"><div class="tc-top"><span class="tc-name">${t.toUpperCase()}</span><span class="tc-check">✓</span></div><div class="tc-bot"><div class="tc-sub">${t===IST?"Deposit awal min.":"Deposit awal"}</div><div class="tc-price">${rp(v)}</div><div class="tc-sub">${t===IST?`1 item jadi ${rp(kodePrice())} · izin owner`:`Diskon ${pctOfTier(t)}% tiap transaksi`}</div></div></button>`).join("")}</div></div>`:""}
     ${id?"":`<div class="field" id="mfDepBox" ${byDep?"hidden":""}><label for="mfDep">Deposit awal (Rp)${byDep?"":" · boleh kosong"}</label><input id="mfDep" class="money" inputmode="numeric" placeholder="${byDep?(+cfg.depGold).toLocaleString("id-ID"):"0"}" autocomplete="off"></div>
       ${byDep?"":quickAmt("mfQuick",[100000,200000,500000])}
       ${methodBtns("mfPm",["Tunai","QRIS","Transfer"],"Tunai")}
       ${proofField("mfProof")}
-      <div class="memline" id="mfTierInfo">${byDep?"Ketuk kartu Gold atau Platinum. Deposit menjadi saldo yang bisa dipakai membayar.":"Deposit menjadi saldo yang bisa dipakai membayar."}</div>
+      <div class="memline" id="mfTierInfo">${byDep?"Ketuk kartu Gold, Platinum, atau Istimewa. Deposit menjadi saldo yang bisa dipakai membayar.":"Deposit menjadi saldo yang bisa dipakai membayar."}</div>
       ${owner?"":`<p class="hint" style="margin:0">📣 Setelah disimpan, kasir <b>wajib mengabari owner</b> lewat WhatsApp sebelum jendela kartu bisa ditutup.</p>`}`}
     <div class="field"><label for="mfBday">Tanggal lahir (untuk promo ulang tahun, opsional)</label><input id="mfBday" type="date" value="${esc(m.bday||"")}" max="${new Date().toISOString().slice(0,10)}"></div>
     <div class="field"><label for="mfNote">Catatan (opsional)</label><input id="mfNote" value="${esc(m.note||"")}" placeholder="mis. suka kopi tanpa gula" autocomplete="off"></div>
@@ -2376,8 +2396,11 @@ function memberForm(id,manual){
   $("#mfName").focus();
   const pm=$("#mfPm")?pickMethod("mfPm",v=>showProof("mfProof",v)):null,proof=proofBind("mfProof");
   const istOn=()=>!!$("#mfIst")&&$("#mfIst").checked;
-  const depInfo=()=>{$("#mfErr").textContent="";if(istOn()){$("#mfTierInfo").innerHTML=`Level: ${tierPill(IST)} · deposit awal minimal ${rp(istDep())}`;return}if(!byDep){$("#mfTierInfo").textContent="Deposit menjadi saldo yang bisa dipakai membayar.";return}const t=pickTier;$("#mfTierInfo").innerHTML=t?`Level: ${tierPill(t)} · bayar deposit awal <b>${rp(t==="Platinum"?cfg.depPlat:cfg.depGold)}</b> · diskon ${pctOfTier(t)}%`:"Ketuk kartu Gold atau Platinum. Deposit menjadi saldo yang bisa dipakai membayar."};
-  let pickTier=null;document.querySelectorAll("#mfPick [data-tp]").forEach(b=>b.onclick=()=>{pickTier=b.dataset.tp;$("#mfDep").value=(+b.dataset.amt).toLocaleString("id-ID");
+  const depInfo=()=>{$("#mfErr").textContent="";if(istOn()){$("#mfTierInfo").innerHTML=`Level: ${tierPill(IST)} · deposit awal minimal ${rp(istDep())}`;return}if(!byDep){$("#mfTierInfo").textContent="Deposit menjadi saldo yang bisa dipakai membayar.";return}const t=pickTier;$("#mfTierInfo").innerHTML=t?`Level: ${tierPill(t)} · bayar deposit awal <b>${rp(t==="Platinum"?cfg.depPlat:cfg.depGold)}</b> · diskon ${pctOfTier(t)}%`:"Ketuk kartu Gold, Platinum, atau Istimewa. Deposit menjadi saldo yang bisa dipakai membayar."};
+  if($("#mfPickBox")&&$("#mfPinBox"))$("#mfPickBox").after($("#mfPinBox"));
+  let pickTier=null;document.querySelectorAll("#mfPick [data-tp]").forEach(b=>b.onclick=()=>{pickTier=b.dataset.tp;const ist=pickTier===IST;
+    $("#mfIst").checked=ist;$("#mfPinBox").hidden=!ist;$("#mfDepBox").hidden=!ist;$("#mfDep").value=(+b.dataset.amt).toLocaleString("id-ID");
+    if(ist)$("#mfDepBox label").textContent=`Deposit awal Member Istimewa (min. ${rp(istDep())})`;
     document.querySelectorAll("#mfPick [data-tp]").forEach(x=>x.setAttribute("aria-pressed",x===b));depInfo()});
   if($("#mfIst")){$("#mfIst").onchange=()=>{$("#mfPinBox").hidden=!istOn();if($("#mfTier"))$("#mfTier").disabled=istOn();if(byDep){$("#mfPickBox").hidden=istOn();$("#mfDepBox").hidden=!istOn();$("#mfDep").value=istOn()?"":(pickTier?(+(pickTier==="Platinum"?cfg.depPlat:cfg.depGold)).toLocaleString("id-ID"):"")}depInfo()};if(typeof onlyDigits==="function")onlyDigits()}
   if($("#mfDep")){moneyIn($("#mfDep"));const f=$("#mfDep").oninput;$("#mfDep").oninput=()=>{f();depInfo()};
@@ -2400,7 +2423,7 @@ function memberForm(id,manual){
       istBy=me;if(!owner){const pin=$("#mfPin").value;if(!isPin(pin))return err("Minta pemilik memasukkan PIN 6 angka untuk mengizinkan Member Istimewa");
         istBy=null;for(const u of users.filter(x=>x.role==="owner"&&x.active))if(await checkPw(u,pin)){istBy=u;break}
         if(!istBy){$("#mfPin").value="";return err("PIN pemilik salah")}}}
-    else if(byDep){if(!pickTier)return err(`Pilih level: Gold (${rp(cfg.depGold)}) atau Platinum (${rp(cfg.depPlat)})`);tier=pickTier;dep=+(tier==="Platinum"?cfg.depPlat:cfg.depGold)}
+    else if(byDep){if(!pickTier)return err(`Pilih level: Gold (${rp(cfg.depGold)}), Platinum (${rp(cfg.depPlat)}), atau Istimewa`);tier=pickTier;dep=+(tier==="Platinum"?cfg.depPlat:cfg.depGold)}
     if(!id&&dep&&!openShift())return err("Buka shift dulu untuk menerima deposit");
     if(id&&!$("#mfAct").checked&&m.active!==false&&saldoOf(m.id)>0)return err(`Saldo masih ${rp(saldoOf(m.id))}. Kalau kartu hilang, pakai "Ganti kartu" (saldo tetap aman). Kalau berhenti jadi member, tarik saldonya dulu lewat Deposit.`);
     if(tier===IST&&m.tier!==IST)Object.assign(m,{istBy:(istBy||me)?.name||"",istAt:new Date().toISOString()});
@@ -2510,8 +2533,8 @@ function depForm(m,type,back){
   const tarik=type==="Tarik",saldo=saldoOf(m.id);if(tarik&&!isOwner())return toast("Hanya pemilik yang bisa menarik saldo");
   modal(`<h3>${tarik?"Tarik saldo":"Isi deposit"} · ${esc(m.name)}</h3>
     <div class="memline">${tierPill(m.tier)} Saldo sekarang <b class="num" style="margin-left:auto">${rp(saldo)}</b></div>${tarik?`<p class="hint" style="margin:0">Aturan toko: saldo tidak dapat diuangkan. Tarik saldo hanya untuk pengecualian atas keputusan pemilik (mis. salah input atau member berhenti).</p>`:""}
-    <div class="field"><label for="dAmt">${tarik?"Jumlah ditarik":"Jumlah deposit"} (Rp)${!tarik&&isIst(m)?` · Member Istimewa min. ${rp(istDep())}`:""}</label><input id="dAmt" class="money" inputmode="numeric" placeholder="0" autocomplete="off"></div>
-    ${tarik?"":quickAmt("dQuick",[50000,100000,200000,500000,1000000])}
+    <div class="field"><label for="dAmt">${tarik?"Jumlah ditarik":"Jumlah deposit"} (Rp)${!tarik?` · top up ${m.tier||"Gold"} min. ${rp(topMin(m))}`:""}</label><input id="dAmt" class="money" inputmode="numeric" placeholder="0" autocomplete="off"></div>
+    ${tarik?"":quickAmt("dQuick",[10000,20000,50000,100000,200000,500000,1000000].filter(v=>v>=topMin(m)).slice(0,5))}
     ${methodBtns("dPm",tarik?["Tunai","Transfer"]:["Tunai","QRIS","Transfer"],"Tunai")}
     ${tarik?"":proofField("dProof")}
     <p class="hint">${tarik?"Uang dikembalikan ke pelanggan. Kalau tunai, uang keluar dari laci shift ini.":"Kalau tunai, uangnya masuk laci dan dihitung saat tutup shift. Deposit bukan penjualan: omzet tercatat saat saldo dipakai membayar."}</p>
@@ -2524,7 +2547,7 @@ function depForm(m,type,back){
   document.querySelectorAll("#dQuick [data-qa]").forEach(b=>b.onclick=()=>{$("#dAmt").value=(+b.dataset.qa).toLocaleString("id-ID");upd()});
   $("#dBack").onclick=()=>back?back():depModal(m.id);
   $("#dGo").onclick=once(async()=>{const v=numOf($("#dAmt").value),err=t=>$("#dErr").textContent=t;
-    if(!v)return err("Isi jumlahnya");if(!tarik&&isIst(m)&&v<istDep())return err(`Top up Member Istimewa minimal ${rp(istDep())}`);if(tarik&&v>saldoOf(m.id))return err("Melebihi saldo");
+    if(!v)return err("Isi jumlahnya");if(!tarik&&v<topMin(m))return err(`Top up member ${m.tier||"Gold"} minimal ${rp(topMin(m))}`);if(tarik&&v>saldoOf(m.id))return err("Melebihi saldo");
     const pf=tarik?null:proof(),d=addDep(m,type,tarik?-v:v,{method:pm()});renderPosSoft();if(!$("#v-member").hidden)renderMembers();
     const saved=pf?await proofSave(m,d,pf):false;
     modal(`<h3>${tarik?"Saldo ditarik":"Deposit tersimpan"}</h3><div class="receipt">${rlogo()}${esc(depLines(d).join("\n"))}</div>
@@ -2766,7 +2789,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-82";
+const BUILD="2026-12-13-85";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
