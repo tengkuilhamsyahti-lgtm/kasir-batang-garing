@@ -2142,6 +2142,23 @@ function autoMsgForm(g){if(!isOwner())return;const mem=g==="mem",keys=mem?["mBda
       const v={on:$("#am_"+k).checked?1:0,text:t};if($("#amd_"+k)){const d=numOf($("#amd_"+k).value);if(!(d>=7&&d<=365))return $("#amErr").textContent="Jumlah hari 7 sampai 365";v.days=d}o[k]=v}
     keys.forEach(k=>{const v=pics[k]();if(v)msgImg["a_"+k]=v;else delete msgImg["a_"+k]});saveMsgImg();
     cfg.msgAuto=o;saveCfg();closeModal();renderMsgCards();toast("Pesan otomatis disimpan")}}
+// kirim satu pesan WhatsApp ke nomor n, dengan gambar bila ada (APK: langsung ke chat penerima; browser: menu Bagikan). false bila dibatalkan.
+async function waSend(n,text,img){if(img){let done=false;try{if(APP&&APP.shareImage){await nat("shareImage",n,img.split(",")[1],text,"promo-batang-garing.jpg");done=true}
+    else{const f=new File([await (await fetch(img)).blob()],"promo-batang-garing.jpg",{type:"image/jpeg"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text});done=true}}}
+    catch(e){if(e&&e.name==="AbortError")return false;console.warn(e)}if(done)return true;toast("Gambar tidak bisa dikirim di perangkat ini, dikirim teks saja")}
+  const u=waLink(n,text);if(APP&&APP.openUrl)APP.openUrl(u);else openWa(u);return true}
+// chat satu member dari daftar member: pesan siap pakai berisi nama & saldo, bisa diubah dan diberi gambar
+function chatMember(id){const m=members.find(x=>x.id===id),n=m&&waNum(m.phone);if(!n)return toast("Member ini belum punya no WhatsApp");const r={n,name:m.name,m};
+  const T={Saldo:"Halo Kak {nama} 👋\n\nSaldo deposit member {level} Kakak di {toko} saat ini *{saldo}* dan bisa langsung dipakai untuk belanja.\n\nDitunggu kedatangannya ☕",
+    Promo:(cfg.msgTpl&&cfg.msgTpl.mem&&cfg.msgTpl.mem.Promo)||MSG_TPL.mem.Promo,Ajakan:(cfg.msgTpl&&cfg.msgTpl.mem&&cfg.msgTpl.mem.Ajakan)||MSG_TPL.mem.Ajakan};
+  modal(`<h3>💬 Chat ${esc(m.name)}</h3><div class="memline">${tierPill(m.tier)} <span class="num">${esc(fmtWa(n))}</span><b class="num" style="margin-left:auto">Saldo ${rp(saldoOf(m.id))}</b></div>
+    <div class="tplchips">${Object.keys(T).map(k=>`<button type="button" class="btn ghost sm" data-ct="${k}">${k==="Saldo"?"💰":k==="Promo"?"🏷️":"🤝"} ${k}</button>`).join("")}</div>
+    <div class="field"><label for="ctText">Isi pesan (nama &amp; saldo sudah terisi, boleh diubah)</label><textarea id="ctText" rows="7"></textarea></div>
+    <label>Gambar (opsional)</label>${imgPick("ctPic","")}
+    <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="ctGo">Kirim lewat WhatsApp</button></div>`);
+  const setT=k=>{$("#ctText").value=fillMsg(T[k],r);document.querySelectorAll("[data-ct]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.ct===k))};
+  document.querySelectorAll("[data-ct]").forEach(b=>b.onclick=()=>setT(b.dataset.ct));setT("Saldo");const pic=imgPickBind("ctPic","");
+  $("#ctGo").onclick=once(async()=>{const t=$("#ctText").value.trim();if(!t)return toast("Isi pesannya dulu");if(await waSend(n,t,pic())){closeModal();toast("WhatsApp dibuka, tekan Kirim di sana")}})}
 function startQueue(q){if(!q.items.length)return toast("Tidak ada penerima");waQ={id:uid(),created:new Date().toISOString(),by:me?.name||"",idx:0,sent:0,...q};saveQ();queueModal()}
 function queueModal(){if(!waQ)return;const q=waQ;if(q.idx>=q.items.length){modal(`<h3>✅ Selesai</h3><p class="hint">${esc(q.title)}: <b>${q.sent}</b> pesan dibuka di WhatsApp dari ${q.items.length} penerima.</p><div class="row"><button class="btn primary" data-close>Tutup</button></div>`);waQ=null;saveQ();renderMsgCards();return}
   const it=q.items[q.idx],img=q.img||(it.img&&msgImg[it.img])||"";
@@ -2153,11 +2170,7 @@ function queueModal(){if(!waQ)return;const q=waQ;if(q.idx>=q.items.length){modal
     <div class="row"><button class="btn primary" id="qSend">Buka WhatsApp ➜</button><button class="btn ghost" id="qSkip">Lewati</button></div>
     <div class="row"><button class="btn ghost sm" id="qOpt">🚫 Tidak mau dikirimi promo</button><button class="btn ghost sm" id="qStop">⏸️ Berhenti, lanjutkan nanti</button></div>`);
   const next=()=>{q.idx++;saveQ();queueModal()};
-  $("#qSend").onclick=once(async()=>{const u=waLink(it.n,it.text);let done=false;
-    if(img){try{if(APP&&APP.shareImage){await nat("shareImage",it.n,img.split(",")[1],it.text,"promo-batang-garing.jpg");done=true}
-      else{const f=new File([await (await fetch(img)).blob()],"promo-batang-garing.jpg",{type:"image/jpeg"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:it.text});done=true}}}
-      catch(e){if(e&&e.name==="AbortError")return;console.warn(e)}if(!done)toast("Gambar tidak bisa dikirim di perangkat ini, dikirim teks saja")}
-    if(!done){if(APP&&APP.openUrl)APP.openUrl(u);else openWa(u)}q.sent++;waLog[`${q.group}:${it.kind==="camp"?"camp":it.kind}:${it.n}`]=new Date().toISOString();saveLog();
+  $("#qSend").onclick=once(async()=>{if(!(await waSend(it.n,it.text,img)))return;q.sent++;waLog[`${q.group}:${it.kind==="camp"?"camp":it.kind}:${it.n}`]=new Date().toISOString();saveLog();
     if(q.group==="mem"&&it.kind==="idle"){const m=members.find(x=>waNum(x.phone)===it.n);if(m){m.remindAt=new Date().toISOString();m.remindBy=me?.name||"";saveMembers()}}
     setTimeout(next,400)});
   $("#qSkip").onclick=next;$("#qOpt").onclick=()=>{if(!waOpt.includes(it.n)){waOpt.push(it.n);saveOpt()}toast("Nomor ini tidak akan dikirimi promo lagi");next()};
@@ -2475,9 +2488,10 @@ function renderMembers(){
     <td>${m.active===false?`<span class="pill wait">Nonaktif</span>`:tierPill(m.tier)}</td><td class="r num"><b>${rp(saldoOf(m.id))}</b></td><td class="num">${esc(m.code)}</td><td>${(()=>{const v=visitInfo(m,st);const lbl=!v.ever?(v.days?`Daftar ${v.days} hari lalu, belum belanja`:"Baru daftar"):v.days===0?"Hari ini":v.days===1?"Kemarin":v.days+" hari lalu";
       const rem=m.remindAt?Math.floor((Date.now()-new Date(m.remindAt))/864e5):null;
       return `<span class="lamp ${v.lamp}" title="${v.lamp==="r"?"Lebih dari "+IDLE_DAYS+" hari tidak datang":v.lamp==="y"?"14 sampai 30 hari tidak datang":"Aktif datang"}"></span>${lbl}${v.lamp==="r"?`<div class="visit r">Lama tidak datang</div>`:""}${rem!=null?`<div class="visit">Diingatkan ${rem?rem+" hari lalu":"hari ini"}</div>`:""}`})()}</td><td class="r num">${s.n}</td><td class="r num">${rp(s.total)}</td>
-    <td class="r"><div class="row" style="justify-content:end;gap:6px;flex-wrap:nowrap">${m.active!==false&&visitInfo(m,st).lamp!=="g"?`<button class="btn sm" data-rm="${m.id}" title="Kirim pesan WhatsApp agar member datang lagi">Ajak datang</button>`:""}<button class="btn ghost sm" data-dep="${m.id}">Deposit</button><button class="btn ghost sm" data-card="${m.id}">Kartu</button>${owner?`<button class="btn ghost sm" data-me="${m.id}">Ubah</button>`:""}</div></td></tr>`}).join("")
+    <td class="r"><div class="row" style="justify-content:end;gap:6px;flex-wrap:nowrap">${m.active!==false&&visitInfo(m,st).lamp!=="g"?`<button class="btn sm" data-rm="${m.id}" title="Kirim pesan WhatsApp agar member datang lagi">Ajak datang</button>`:""}${waNum(m.phone)?`<button class="btn sm wachat" data-chat="${m.id}" title="Kirim pesan WhatsApp berisi nama dan saldo">💬 Chat</button>`:""}<button class="btn ghost sm" data-dep="${m.id}">Deposit</button><button class="btn ghost sm" data-card="${m.id}">Kartu</button>${owner?`<button class="btn ghost sm" data-me="${m.id}">Ubah</button>`:""}</div></td></tr>`}).join("")
     ||`<tr><td colspan="8" class="hint" style="padding:24px 8px">${members.length?"Member tidak ditemukan.":"Belum ada member. Ketuk <b>+ Tambah member</b> untuk mendaftarkan pelanggan pertama."}</td></tr>`;
   $("#memberRows").querySelectorAll("[data-dep]").forEach(b=>b.onclick=()=>depModal(b.dataset.dep));
+  $("#memberRows").querySelectorAll("[data-chat]").forEach(b=>b.onclick=()=>chatMember(b.dataset.chat));
   $("#memberRows").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>remindMember(b.dataset.rm));
   $("#memberRows").querySelectorAll("[data-on]").forEach(b=>b.onclick=once(async()=>{const m=members.find(x=>x.id===b.dataset.on);if(!m)return;const d=deps.find(x=>x.member===m.id)||null;
     if(await notifyOwner(m,d,true,d?await proofGet(d.id):null)){m.ownerPending=false;m.ownerAt=new Date().toISOString();saveMembers();renderMembers();toast("Owner sudah dikabari")}}));
@@ -2934,7 +2948,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-94";
+const BUILD="2026-12-13-95";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
