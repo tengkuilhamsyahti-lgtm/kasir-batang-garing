@@ -1531,16 +1531,18 @@ function kodeBlock(k,skip){if(!k)return"Kode tidak terdaftar";if(k.active===fals
   if(kodeToday(k,skip)>=kodeDaily())return`Kode ini sudah dipakai ${kodeDaily()}× hari ini. Bisa dipakai lagi besok.`;return""}
 function newKodeCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let c;do{const r=crypto.getRandomValues(new Uint8Array(6));c="BGK-"+[...r].map(x=>A[x%A.length]).join("")}while(kodeFind(c));return c}
 function kodeSummary(list){const l=list.filter(t=>t.kode).map(t=>({...t.kode,no:t.no,time:t.time,by:t.cashier}));return{n:l.length,disc:l.reduce((a,x)=>a+(x.disc||0),0),list:l}}
+let kodePrefill="";
 $("#kodeBtn").onclick=()=>{
   if(cur.kode){modal(`<h3>Kode Istimewa</h3><p>Kode <b class="num">${esc(cur.kode.code)}</b> (${esc(cur.kode.name)}) sedang dipakai di pesanan ini.</p><div class="row"><button class="btn ghost" data-close>Tutup</button><button class="btn danger" id="kdOff">Lepas kode</button></div>`);
     $("#kdOff").onclick=()=>{cur.kode=null;closeModal();renderPos();toast("Kode Istimewa dilepas")};return}
   if(!cart.length)return;const max=kodeMax(),kp=kodePrice();
   modal(`<h3>Kode Istimewa</h3><p class="hint">Untuk 1 item saja (1 porsi, harga normal maks <b>${rp(max)}</b>) menjadi <b>${rp(kp)}</b>. Maks ${kodeDaily()}× per hari. Pesanan lain buka struk baru. Pemakaian kode dilaporkan ke owner.</p>
-    <div class="field"><label for="kdIn">Kode dari pelanggan</label><input id="kdIn" placeholder="BGK-XXXXXX" autocomplete="off" style="text-transform:uppercase"></div>
+    <div class="field"><label for="kdIn">Kode dari pelanggan (ketik, atau scan QR kartunya)</label><input id="kdIn" placeholder="BGK-XXXXXX" autocomplete="off" style="text-transform:uppercase"></div>
+    ${CAN_CAM?`<div class="scanbox" id="kdCam" hidden><video id="kdVid" playsinline muted></video></div><button type="button" class="btn ghost" id="kdScan">Scan kartu pakai kamera</button>`:""}
     <div class="field"><label>Menu yang dapat harga khusus</label><div class="methods" id="kdLine" style="grid-template-columns:1fr">${cart.map(l=>{const ok=l.price<=max&&l.price>kp;
       return `<button type="button" data-l="${l.id}" ${ok?"":"disabled"} aria-pressed="false" style="display:flex;justify-content:space-between;gap:8px;text-align:left"><span>${esc(l.name)}</span><span class="num">${ok?rp(l.price)+" → "+rp(kp):l.price<=kp?"sudah ≤ "+rp(kp):"ditolak (di atas "+rp(max)+")"}</span></button>`}).join("")}</div></div>
     <p class="err" id="kdErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="kdGo">Pakai kode</button></div>`);
-  $("#kdIn").focus();const ok=[...document.querySelectorAll("#kdLine [data-l]:not([disabled])")];let line=ok.length===1?ok[0].dataset.l:"";
+  if(kodePrefill){$("#kdIn").value=kodePrefill;kodePrefill=""}$("#kdIn").focus();const ok=[...document.querySelectorAll("#kdLine [data-l]:not([disabled])")];let line=ok.length===1?ok[0].dataset.l:"";
   if(line)ok[0].setAttribute("aria-pressed","true");
   ok.forEach(b=>b.onclick=()=>{line=b.dataset.l;ok.forEach(x=>x.setAttribute("aria-pressed",x===b))});
   const go=()=>{const err=t=>$("#kdErr").textContent=t,k=kodeFind($("#kdIn").value);
@@ -1550,6 +1552,7 @@ $("#kodeBtn").onclick=()=>{
     if(!ok.length)return err(`Ditolak: tidak ada menu di pesanan dengan harga maks ${rp(max)}.`);
     if(!line)return err("Pilih menu yang mendapat harga khusus");
     cur.kode={id:k.id,code:k.code,name:k.name,line};closeModal();renderPos();const l=cart.find(x=>x.id===line);toast(`Kode ${k.code}: ${l.name} jadi ${rp(kp)}`)};
+  if($("#kdScan"))$("#kdScan").onclick=()=>camScan("#kdScan","#kdCam","#kdVid",k=>{$("#kdCam").hidden=true;$("#kdScan").textContent="Scan kartu pakai kamera";$("#kdIn").value=k.code;$("#kdErr").textContent="";if(line)go()},v=>kodeFind(v)||null,"QR ini bukan kartu Kode Istimewa terdaftar");
   $("#kdGo").onclick=go;$("#kdIn").onkeydown=e=>{if(e.key==="Enter")go()};
 };
 function renderKodeUse(list){const box=$("#kodeUseRows");if(!box)return;const t=x=>new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
@@ -1563,8 +1566,32 @@ function renderKodes(){const box=$("#kodeRows");if(!box)return;const owner=isOwn
     <td class="r">${owner?`<div class="row" style="justify-content:end;gap:6px;flex-wrap:nowrap">${waNum(k.phone)?`<button class="btn ghost sm" data-kwa="${k.id}">Kirim WA</button>`:""}<button class="btn ghost sm" data-ked="${k.id}">Ubah</button></div>`:""}</td></tr>`).join("")
     ||`<tr><td colspan="5" class="hint" style="padding:18px 8px">${owner?"Belum ada kode. Ketuk + Buat kode untuk pelanggan khusus.":"Belum ada kode."}</td></tr>`;
   box.querySelectorAll("[data-ked]").forEach(b=>b.onclick=()=>kodeForm(b.dataset.ked));
-  box.querySelectorAll("[data-kwa]").forEach(b=>b.onclick=()=>{const k=kodes.find(x=>x.id===b.dataset.kwa);if(!k)return;
-    openWa(waLink(waNum(k.phone),`Halo ${k.name}, Anda mendapat *Kode Istimewa* dari ${cfg.name}:\n\n*${k.code}*\n\nSebutkan kode ini ke kasir: 1 item menu pilihan (harga normal maks ${rp(kodeMax())}) cukup bayar ${rp(kodePrice())}. Bisa dipakai maks ${kodeDaily()}× per hari${+k.quota>0?` (total ${k.quota}×)`:""}. Pesanan lain dibayar di struk terpisah. Kode ini khusus untuk Anda, mohon tidak dibagikan.`))})}
+  box.querySelectorAll("[data-kwa]").forEach(b=>b.onclick=()=>kodeCardModal(b.dataset.kwa))}
+// kartu digital Kode Istimewa (merah), sama seperti kartu member: QR berisi kode, tautan kartu.html, gambar untuk dicetak
+const kodeCardM=k=>({name:k.name,tier:"Istimewa",code:k.code,since:k.created||""});
+const kodeCardO=side=>({...cardOpt(side),k:{kp:kodePrice(),max:kodeMax(),d:kodeDaily()}});
+async function kodeCardModal(id){const k=kodes.find(x=>x.id===id);if(!k||!isOwner())return;
+  modal(`<h3>Kartu Kode Istimewa · ${esc(k.name)}</h3><p class="hint">Menyiapkan gambar kartu…</p>`);
+  const a=document.createElement("canvas"),b=document.createElement("canvas"),m=kodeCardM(k);
+  await Promise.all([BGCard.draw(a,m,kodeCardO("front")),BGCard.draw(b,m,kodeCardO("back"))]);
+  const front=a.toDataURL("image/png"),back=b.toDataURL("image/png"),link=BGCard.link(KARTU_URL,m,{store:cfg.name,addr:cfg.addr,k:kodeCardO().k}),wa=waNum(k.phone);
+  modal(`<h3>Kartu Kode Istimewa · ${esc(k.name)}</h3>
+    ${k.active===false?`<p class="err">Kode ini nonaktif: kartunya tidak bisa dipakai di kasir.</p>`:""}
+    <div class="cardprev"><img src="${front}" alt="Kartu sisi depan"><img src="${back}" alt="Kartu sisi belakang"></div>
+    <div class="recap"><div><b>Kartu digital</b><span></span></div></div>
+    <p class="hint" style="margin-top:-6px">Kirim tautan kartu hanya ke WhatsApp pelanggan pemilik kode. Pelanggan menunjukkan QR ke kasir; kasir memindai QR atau mengetik kodenya di tombol Kode Istimewa.</p>
+    <div class="row"><button class="btn primary" id="kcWa" ${wa?"":"disabled"}>${wa?"Kirim lewat WhatsApp":"Isi no WhatsApp dulu (Ubah)"}</button><button class="btn ghost" id="kcCopy">Salin tautan</button></div>
+    <div class="recap"><div><b>Kartu fisik</b><span></span></div></div>
+    <p class="hint" style="margin-top:-6px">Ukuran kartu ATM (85,6 × 54 mm). Bawa gambar ke percetakan kartu PVC, atau cetak di kertas tebal lalu gunting dan laminasi.</p>
+    <div class="row"><button class="btn ghost" id="kcSave">Simpan gambar untuk percetakan</button><button class="btn ghost" id="kcPrint">Cetak kartu</button></div>
+    <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
+  $("#kcWa").onclick=()=>{if(!wa)return;openWa(waLink(wa,`Halo ${k.name}, Anda mendapat *Kode Istimewa* dari ${cfg.name}!\n\nKode: *${k.code}*\nKartu digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir: 1 item menu pilihan (harga normal maks ${rp(kodeMax())}) cukup bayar ${rp(kodePrice())}. Bisa dipakai maks ${kodeDaily()}× per hari${+k.quota>0?` (total ${k.quota}×)`:""}. Pesanan lain dibayar di struk terpisah.\n\n🔒 Kode ini khusus untuk Anda, mohon tidak dibagikan.`))};
+  $("#kcCopy").onclick=()=>copyText(link).then(()=>toast("Tautan kartu disalin"),()=>toast("Gagal menyalin"));
+  $("#kcSave").onclick=once(async()=>{try{const f=kodeNorm(k.code);const p=await savePng(`kartu-${f}-depan.png`,front);await savePng(`kartu-${f}-belakang.png`,back);toast("Gambar kartu disimpan: "+String(p).replace(/[^/]*$/,"")+" (depan & belakang)")}catch(e){toast(e.message||"Gagal menyimpan gambar")}});
+  $("#kcPrint").onclick=()=>{const pa=$("#printArea");pa.className="cards";
+    pa.innerHTML=`<p>Kartu Kode Istimewa · ${esc(k.name)} · ${esc(k.code)} — ukuran asli 85,6 × 54 mm. Gunting di garis putus-putus.</p><img src="${front}" alt=""><img src="${back}" alt="">`;
+    const done=()=>{pa.className="";pa.innerHTML=""};if(APP){APP.print();setTimeout(done,60000);return}try{window.print()}catch(e){}setTimeout(done,1500)};
+}
 function kodeForm(id){if(!isOwner())return;const k=id?kodes.find(x=>x.id===id):{name:"",phone:"",quota:0,note:"",active:true};
   modal(`<h3>${id?"Ubah Kode Istimewa":"Kode Istimewa baru"}</h3>
     ${id?`<p class="hint">Kode: <b class="num">${esc(k.code)}</b> · sudah dipakai ${k.used||0}×</p>`:`<p class="hint">Kode dibuat acak (mis. BGK-7KQ2MX) khusus untuk pelanggan ini. Bisa dipakai maks ${kodeDaily()}× per hari.</p>`}
@@ -2251,7 +2278,7 @@ let camStream=null,camTimer=null;
 function stopCam(){clearInterval(camTimer);camTimer=null;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}}
 const CAN_CAM=!!(window.BarcodeDetector&&navigator.mediaDevices?.getUserMedia);
 // kamera belakang membaca QR kartu; onHit(member) dipanggil sekali saat kartu terdaftar ditemukan
-async function camScan(btnSel,boxSel,vidSel,onHit){
+async function camScan(btnSel,boxSel,vidSel,onHit,find=findCode,badMsg="QR ini bukan kartu member terdaftar"){
   const btn=$(btnSel),lbl=btn.textContent;
   if(camStream){stopCam();$(boxSel).hidden=true;btn.textContent=btn.dataset.lbl||lbl;return}
   btn.dataset.lbl=lbl;
@@ -2259,8 +2286,8 @@ async function camScan(btnSel,boxSel,vidSel,onHit){
   if(!$(vidSel)){stopCam();return}
   $(boxSel).hidden=false;btn.textContent="Matikan kamera";const v=$(vidSel);v.srcObject=camStream;await v.play().catch(()=>{});
   const det=new BarcodeDetector({formats:["qr_code"]});let busy=false,lastBad="";
-  camTimer=setInterval(async()=>{if(busy||!camStream)return;busy=true;try{const r=await det.detect(v);if(r.length){const raw=r[0].rawValue,m=findCode(raw);
-    if(m){stopCam();onHit(m)}else if(raw!==lastBad){lastBad=raw;toast("QR ini bukan kartu member terdaftar")}}}catch(e){}busy=false},250);
+  camTimer=setInterval(async()=>{if(busy||!camStream)return;busy=true;try{const r=await det.detect(v);if(r.length){const raw=r[0].rawValue,m=find(raw);
+    if(m){stopCam();onHit(m)}else if(raw!==lastBad){lastBad=raw;toast(badMsg)}}}catch(e){}busy=false},250);
 }
 function useMember(m){
   if(!m)return toast("Kartu tidak terdaftar");
@@ -2324,7 +2351,7 @@ document.addEventListener("keydown",e=>{
   const onPos=!$("#v-pos").hidden,onMem=!$("#v-member").hidden;
   if(typing||!me||!(onPos||onMem)||!$("#lock").hidden||$("#modal").innerHTML)return;
   const now=Date.now();if(now-scanT>80)scanBuf="";scanT=now;
-  if(e.key==="Enter"){const m=normCode(scanBuf).length>=10&&findCode(scanBuf);scanBuf="";if(m){e.preventDefault();onPos?useMember(m):memberShow(m)}return}
+  if(e.key==="Enter"){const code=scanBuf,m=normCode(scanBuf).length>=10&&findCode(scanBuf);scanBuf="";if(m){e.preventDefault();onPos?useMember(m):memberShow(m)}else if(onPos&&kodeFind(code)&&cart.length&&!cur.kode){e.preventDefault();kodePrefill=code;$("#kodeBtn").click()}return}
   if(e.key.length===1)scanBuf+=e.key;
 });
 
@@ -2421,7 +2448,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-62";
+const BUILD="2026-12-13-63";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
