@@ -45,6 +45,9 @@ button,input,select{font:inherit;color:inherit}
 .top .t{flex:1;min-width:0}
 .top b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top small{opacity:.85;font-size:12px}
+.live{color:#5fe08f;font-weight:800;letter-spacing:.02em}
+.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:4px;vertical-align:1px;animation:livep 1.6s infinite}
+@keyframes livep{50%{opacity:.35}}
 .icobtn{background:rgba(255,255,255,.14);border:0;border-radius:10px;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;color:inherit;flex:none}
 .icobtn svg{width:20px;height:20px}
 .spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
@@ -148,20 +151,46 @@ async function api(path,opt={},retry=true){
   return r.status===204?null:r.json().catch(()=>null)}
 async function auth(body,grant){const s=await api("/auth/v1/token?grant_type="+grant,{method:"POST",body:JSON.stringify(body)},false);
   if(s&&s.access_token){sess={access_token:s.access_token,refresh_token:s.refresh_token};store.set("session",sess);return true}return false}
-async function refresh(){try{const t=sess.refresh_token;sess=null;return await auth({refresh_token:t},"refresh_token")}catch(e){store.set("session",null);return false}}
+async function refresh(){try{const t=sess.refresh_token;sess=null;const ok=await auth({refresh_token:t},"refresh_token");if(ok&&rt.ws){rtStop();rtStart()}return ok}catch(e){store.set("session",null);return false}}
+
+// ---------- real time ----------
+// Tablet kasir mengirim sinyal "sync" lewat Supabase Realtime (broadcast, channel bg-<id akun>) setiap kali selesai mengirim data.
+// Monitor mendengarkan channel itu lewat WebSocket lalu langsung menarik data baru, jadi transaksi muncul dalam hitungan detik.
+// Sinyal tidak berisi data penjualan; datanya tetap diambil lewat REST yang dilindungi RLS. Kalau WebSocket putus, monitor menarik data tiap 15 detik.
+const jwtSub=t=>{try{return JSON.parse(atob(String(t).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).sub||""}catch(e){return""}};
+const rt={ws:null,ok:false,ref:0,hb:null,retry:0,timer:null};
+let pullT=null,lastPull=0;const pullSoon=()=>{clearTimeout(pullT);pullT=setTimeout(()=>pull(false),300)};
+function rtStart(){if(!sess||rt.ws||!("WebSocket" in window))return;const sub=jwtSub(sess.access_token);if(!sub)return;clearTimeout(rt.timer);
+  let ws;try{ws=new WebSocket(CLOUD.url.replace(/^http/,"ws")+"/realtime/v1/websocket?apikey="+encodeURIComponent(CLOUD.key)+"&vsn=1.0.0")}catch(e){return rtLater()}
+  rt.ws=ws;const topic="realtime:bg-"+sub;
+  const send=(t,event,payload)=>{if(ws.readyState===1)ws.send(JSON.stringify({topic:t,event,payload,ref:String(++rt.ref),join_ref:t==="phoenix"?null:"1"}))};
+  let joinRef="";ws.onopen=()=>{joinRef=String(rt.ref+1);send(topic,"phx_join",{config:{broadcast:{self:false,ack:false},presence:{key:""},postgres_changes:[],private:false},access_token:sess.access_token});
+    clearInterval(rt.hb);rt.hb=setInterval(()=>send("phoenix","heartbeat",{}),25000)};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.topic!==topic)return;
+    if(m.event==="phx_reply"&&m.ref===joinRef){if(m.payload?.status==="ok"){rt.ok=true;rt.retry=0;render();pullSoon()}else ws.close()}
+    else if(m.event==="broadcast")pullSoon();
+    else if(m.event==="phx_error"||m.event==="phx_close"||m.event==="system"&&m.payload?.status==="error")ws.close()};
+  ws.onclose=()=>{clearInterval(rt.hb);if(rt.ws===ws)rt.ws=null;const was=rt.ok;rt.ok=false;if(was)render();if(sess)rtLater()};
+  ws.onerror=()=>{}}
+function rtLater(){clearTimeout(rt.timer);rt.timer=setTimeout(rtStart,Math.min(60000,2000*2**Math.min(rt.retry++,5)))}
+function rtStop(){clearTimeout(rt.timer);clearInterval(rt.hb);const w=rt.ws;rt.ws=null;rt.ok=false;if(w){w.onclose=null;try{w.close()}catch(e){}}}
+// kabar transaksi baru (bukan saat pertama kali memuat)
+function newTrxNote(list){if(!list.length)return;const t=list[list.length-1];
+  toast(list.length===1?`🧾 Transaksi baru ${rp(t.total)}${t.cashier?" · "+t.cashier:""}${t.no?" · "+t.no:""}`:`🧾 ${list.length} transaksi baru · ${rp(list.reduce((a,x)=>a+(+x.total||0),0))}`);
+  try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
 async function pull(manual){
   if(busy||!sess)return;if(!navigator.onLine){netErr="Tidak ada internet. Menampilkan data terakhir.";render();return}
   busy=true;spin(true);
   try{
-    let since=last?new Date(Date.parse(last)-15000).toISOString():"1970-01-01T00:00:00Z",newest=last||since,n=0;
+    let since=last?new Date(Date.parse(last)-15000).toISOString():"1970-01-01T00:00:00Z",newest=last||since,n=0;const first=!last,fresh=[];lastPull=Date.now();
     for(let page=0;page<50;page++){
       const rows=await api(`/rest/v1/kasir_data?select=coll,id,data,deleted,updated_at&coll=in.(${COLLS.join(",")})&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.asc&limit=1000`);
       if(!rows.length)break;
-      rows.forEach(r=>{if(r.deleted)delete data[r.coll][r.id];else data[r.coll][r.id]=r.data;n++});
+      rows.forEach(r=>{if(r.coll==="trx"&&!r.deleted&&!data.trx[r.id]&&!first&&Date.now()-Date.parse(r.data.time||0)<15*60000)fresh.push(r.data);if(r.deleted)delete data[r.coll][r.id];else data[r.coll][r.id]=r.data;n++});
       since=rows[rows.length-1].updated_at;if(since>newest)newest=since;if(rows.length<1000)break}
     last=newest;lastOk=new Date().toISOString();netErr="";
     store.set("data",data);store.set("last",last);store.set("lastOk",lastOk);
-    if(manual)toast(n?`${n} data baru dimuat`:"Data sudah terbaru");
+    if(fresh.length)newTrxNote(fresh);else if(manual)toast(n?`${n} data baru dimuat`:"Data sudah terbaru");
   }catch(e){
     if(!sess){busy=false;return loginScreen("Sesi berakhir. Silakan masuk lagi.")}
     netErr="Gagal mengambil data: "+e.message;if(manual)toast("Gagal memuat data")}
@@ -219,7 +248,7 @@ function chart(c){
 // ---------- tampilan ----------
 function shell(inner){
   const name=data.cfg.cfg?.name||"Batang Garing Coffee";
-  $("#app").innerHTML=`<header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>${esc(name)}</b><small>${lastOk?"Diperbarui "+tglJam(lastOk):"Memuat data…"}</small></div>
+  $("#app").innerHTML=`<header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>${esc(name)}</b><small>${rt.ok?`<span class="live">Live</span> · `:""}${lastOk?"Diperbarui "+tglJam(lastOk):"Memuat data…"}</small></div>
     <button class="icobtn" id="rf" aria-label="Muat ulang data">${IC.ref}</button></header>
     <main>${netErr?`<div class="banner">${esc(netErr)}</div>`:""}
     ${tab==="shift"?"":`<div class="chips" role="group" aria-label="Periode">${PERIODS.map(([k,l])=>`<button class="chip" data-p="${k}" aria-pressed="${k===period}">${l}</button>`).join("")}</div>`}
@@ -293,11 +322,11 @@ function shiftView(){const list=all("shifts").sort(byTime).slice(0,60);
       <div class="v num">${rp(Object.values(s.byMethod||{}).reduce((a,v)=>a+v,0)-(s.refund?.total||0))}<small><span class="pill ${d===0?"ok":"bad"}">${d===0?"Laci pas":(d>0?"Lebih ":"Kurang ")+rp(Math.abs(d))}</span></small></div></div>`}).join("")||`<p class="empty">Belum ada shift yang ditutup.</p>`}</div></section>
     ${foot()}`)}
 function foot(){const n=Object.keys(data.trx).length;
-  return `<div class="foot"><span>Masuk sebagai ${esc(email)} · ${n} transaksi tersimpan</span><span>Data otomatis diperbarui tiap 1 menit. Aplikasi ini hanya melihat, tidak bisa mengubah data kasir.</span><button class="btn" id="logout">Keluar</button></div>`}
+  return `<div class="foot"><span>Masuk sebagai ${esc(email)} · ${n} transaksi tersimpan</span><span>${rt.ok?"Tersambung real time: transaksi baru muncul dalam hitungan detik.":"Data otomatis diperbarui tiap 15 detik."} Aplikasi ini hanya melihat, tidak bisa mengubah data kasir.</span><button class="btn" id="logout">Keluar</button></div>`}
 function render(){if(!sess)return loginScreen();({home,trx:trxView,exp:expView,shift:shiftView}[tab]||home)();
   if(!Object.keys(data.trx).length&&!Object.keys(data.shifts).length&&lastOk){$("main").insertAdjacentHTML("afterbegin",`<div class="note"><b>Belum ada data dari mesin kasir.</b><br>Di tablet kasir, masuk sebagai pemilik → Atur → <b>Simpan data di cloud</b>, lalu masuk dengan email dan kata sandi yang sama seperti di sini. Setelah itu penjualan dan pengeluaran muncul di sini.</div>`)}
   $("#logout")&&($("#logout").onclick=()=>{const b=$("#logout");if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Ketuk lagi untuk keluar";return}
-    sess=null;last=null;lastOk=null;data={};COLLS.forEach(k=>data[k]={});["session","last","lastOk","data"].forEach(k=>store.set(k,null));loginScreen()})}
+    rtStop();sess=null;last=null;lastOk=null;data={};COLLS.forEach(k=>data[k]={});["session","last","lastOk","data"].forEach(k=>store.set(k,null));loginScreen()})}
 function loginScreen(msg){
   $("#app").innerHTML=`<div class="login"><img class="logo" src="../logo-192.png" alt=""><h1>Monitor Batang Garing</h1>
     <p>Lihat penjualan, pengeluaran, dan shift kasir dari HP. Masuk dengan akun cloud yang sama dengan tablet kasir (Atur → Simpan data di cloud).</p>
@@ -307,16 +336,17 @@ function loginScreen(msg){
   $("#le").value=email;
   $("#lf").onsubmit=async e=>{e.preventDefault();const em=$("#le").value.trim(),pw=$("#lp").value,b=$("#lgo");
     b.disabled=true;b.textContent="Masuk…";$("#lerr").textContent="";
-    try{if(await auth({email:em,password:pw},"password")){if(em!==email){data={};COLLS.forEach(k=>data[k]={});last=null}email=em;store.set("email",em);render();pull(false);return}
+    try{if(await auth({email:em,password:pw},"password")){if(em!==email){data={};COLLS.forEach(k=>data[k]={});last=null}email=em;store.set("email",em);render();pull(false);rtStop();rtStart();return}
       $("#lerr").textContent="Gagal masuk"}
     catch(err){$("#lerr").textContent=/invalid/i.test(err.message)?"Email atau kata sandi salah":/confirm/i.test(err.message)?"Email belum dikonfirmasi. Buka email dari Supabase dan klik tautannya.":"Gagal masuk: "+err.message}
     b.disabled=false;b.textContent="Masuk"}}
 
 render();
-if(sess)pull(false);
-setInterval(()=>{if(document.visibilityState==="visible")pull(false)},60000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pull(false)});
-addEventListener("online",()=>pull(false));
+if(sess){pull(false);rtStart()}
+// cadangan: tanpa real time tarik tiap 15 detik, dengan real time tetap cek tiap 1 menit
+setInterval(()=>{if(document.visibilityState==="visible"&&sess&&(!rt.ok||Date.now()-lastPull>60000))pull(false)},15000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){pull(false);rtStart()}});
+addEventListener("online",()=>{pull(false);rtStart()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>

@@ -2540,6 +2540,17 @@ const cardOpt=(side)=>({side,logo:"logo-kartu.svg",store:cfg.name,addr:cfg.addr,
 async function cardImages(m){const pct=memberPct(m),a=document.createElement("canvas"),b=document.createElement("canvas");
   await Promise.all([BGCard.draw(a,m,{...cardOpt("front"),pct}),BGCard.draw(b,m,{...cardOpt("back"),pct})]);return[a.toDataURL("image/png"),b.toDataURL("image/png")]}
 const cardLink=m=>BGCard.link(KARTU_URL,m,{pct:memberPct(m),store:cfg.name,addr:cfg.addr,k:isIst(m)?istInfo():undefined});
+// kartu untuk WhatsApp: sisi depan & belakang disusun jadi satu gambar PNG (QR tetap tajam), dikirim langsung ke chat pelanggan.
+async function cardSheet(front,back){const ld=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+  const [a,b]=await Promise.all([ld(front),ld(back)]),pad=40,c=document.createElement("canvas");c.width=a.width+pad*2;c.height=a.height+b.height+pad*3;
+  const x=c.getContext("2d");x.fillStyle="#ffffff";x.fillRect(0,0,c.width,c.height);x.drawImage(a,pad,pad);x.drawImage(b,pad,a.height+pad*2);return c.toDataURL("image/png")}
+async function sendCardImg(m,front,back,wa,cap,fallbackText){const name=`kartu-member-${normCode(m.code).slice(0,6)}.png`;
+  try{const url=await cardSheet(front,back);
+    if(APP&&APP.shareImage){await nat("shareImage",wa,url.split(",")[1],cap,name);return true}
+    const f=new File([await (await fetch(url)).blob()],name,{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:cap});return true}
+  }catch(e){if(e&&e.name==="AbortError")return false;console.warn(e)}
+  toast("Gambar kartu tidak bisa dikirim di perangkat ini, dikirim sebagai tautan");const u=waLink(wa,fallbackText());if(APP)APP.openUrl(u);else window.open(u,"_blank","noopener");return true}
 function savePng(name,url){if(APP)return nat("saveFile",name,"image/png",url.split(",")[1]);
   const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();return Promise.resolve("Download/"+name)}
 async function cardModal(id,fresh){
@@ -2551,7 +2562,7 @@ async function cardModal(id,fresh){
     <div class="cardprev"><img src="${front}" alt="Kartu sisi depan"><img src="${back}" alt="Kartu sisi belakang"></div>
     <div class="recap"><div><b>Kartu digital</b><span></span></div></div>
     <p class="hint" style="margin-top:-6px">Kirim tautan kartu hanya ke WhatsApp pelanggan pemilik kartu (tautan ini rahasia, berisi QR kartunya). Pelanggan membukanya di HP, menunjukkan QR ke kasir, dan bisa menyimpannya di layar utama HP.</p>
-    <div class="row"><button class="btn primary" id="cWa" ${wa?"":"disabled"}>${wa?"Kirim lewat WhatsApp":"Isi no WhatsApp dulu"}</button><button class="btn ghost" id="cCopy">Salin tautan</button></div>
+    <div class="row"><button class="btn primary" id="cWa" ${wa?"":"disabled"}>${wa?"Kirim kartu (gambar PNG)":"Isi no WhatsApp dulu"}</button><button class="btn ghost" id="cCopy">Salin tautan</button></div>
     ${fresh&&fresh.isNew?`<div class="ownerreq${m.ownerPending?"":" done"}" id="cOwnerBox"><b>📣 ${m.ownerPending?"Wajib: kabari owner dulu":"Kabari owner"}</b><p class="hint" style="margin:4px 0 8px">Kirim info member baru${fresh.dep?" dan deposit awal":""} ke WhatsApp owner${fresh.proof?", dengan foto bukti transfer terlampir":""}.${m.ownerPending?" Jendela ini baru bisa ditutup setelah owner dikabari.":""}</p><div class="row">${ownerBtn("cOwner").replace('class="btn ghost"','class="btn primary"')}</div></div>`:""}
     <div class="recap"><div><b>Kartu fisik</b><span></span></div></div>
     <p class="hint" style="margin-top:-6px">Ukuran kartu ATM (85,6 × 54 mm). Bawa gambar ke percetakan kartu PVC, atau cetak di kertas tebal lalu gunting dan laminasi.</p>
@@ -2559,8 +2570,9 @@ async function cardModal(id,fresh){
     <div class="row"><button class="btn ghost" id="cClose" data-close>Tutup</button></div>`);
   const lockClose=()=>{const c=$("#cClose");if(!c)return;const need=!!(fresh&&fresh.isNew&&m.ownerPending&&waNum(cfg.wa));c.disabled=need;c.textContent=need?"Tutup (kabari owner dulu)":"Tutup";
     if(fresh&&fresh.isNew&&m.ownerPending&&!waNum(cfg.wa))$("#cOwnerBox").insertAdjacentHTML("beforeend",`<p class="err" style="margin:8px 0 0">No WhatsApp owner belum diatur di Atur → Laporan shift ke WhatsApp. Member ini ditandai <b>belum dikabari</b>; kirim nanti dari daftar member.</p>`)};lockClose();
-  $("#cWa").onclick=()=>{if(!wa)return;const t=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! ${isIst(m)?`Sebagai Member Istimewa: ${istRule()}`:`Anda mendapat diskon ${memberPct(m)}% setiap transaksi.`}\n\nKartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar. Simpan tautannya atau tambahkan ke layar utama HP supaya mudah dibuka.\n\n🔒 *Mohon dirahasiakan:* nomor kartu, QR, dan tautan ini adalah kunci saldo deposit dan diskon Anda. Jangan dibagikan atau difoto untuk orang lain. Kalau kartu hilang, segera hubungi kami untuk ganti nomor kartu.`;
-    const u=waLink(wa,t);if(APP)APP.openUrl(u);else window.open(u,"_blank","noopener")};
+  $("#cWa").onclick=once(async()=>{if(!wa)return;const benefit=isIst(m)?`Sebagai Member Istimewa: ${istRule()}`:`Anda mendapat diskon ${memberPct(m)}% setiap transaksi.`;
+    const cap=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! ${benefit}\n\nIni kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.\n\n🔒 *Mohon dirahasiakan:* nomor kartu dan QR ini adalah kunci saldo deposit dan diskon Anda. Jangan dibagikan atau difoto untuk orang lain. Kalau kartu hilang, segera hubungi kami untuk ganti nomor kartu.`;
+    await sendCardImg(m,front,back,wa,cap,()=>cap.replace("Ini kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.",`Kartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar.`))});
   if($("#cOwner"))$("#cOwner").onclick=once(async()=>{if(await notifyOwner(m,fresh.dep,true,fresh.proof)){$("#cOwner").textContent="Owner sudah dikabari ✓";if(fresh.dep)saveDeps();m.ownerPending=false;m.ownerAt=new Date().toISOString();saveMembers();$("#cOwnerBox").classList.add("done");$("#cClose").disabled=false;$("#cClose").textContent="Tutup";renderMembers()}});
   $("#cCopy").onclick=()=>copyText(link).then(()=>toast("Tautan kartu disalin"),()=>toast("Gagal menyalin"));
   $("#cSave").onclick=once(async()=>{try{const f=normCode(m.code);const p=await savePng(`kartu-${f}-depan.png`,front);await savePng(`kartu-${f}-belakang.png`,back);toast("Gambar kartu disimpan: "+String(p).replace(/[^/]*$/,"")+" (depan & belakang)")}catch(e){toast(e.message||"Gagal menyimpan gambar")}});
@@ -2711,14 +2723,20 @@ async function cloudSync(manual){
     for(let i=0;i<up.length;i+=300){const part=up.slice(i,i+300);
       await clFetch("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(part.map(({_h,...r})=>r))});
       part.forEach(r=>{const hs=cloud.hash[r.coll]=cloud.hash[r.coll]||{};if(r.deleted)delete hs[r.id];else hs[r.id]=r._h})}
-    clSave();
+    clSave();if(up.length)clPing(up.length);
     if(changed&&!document.querySelector("#modal .scrim")&&me){const v=["pos","menu","stock","report"].find(k=>!$("#v-"+k).hidden);if(v)show(v)}
     clUi(`Tersambung sebagai ${cloud.email}. Sinkron terakhir ${jam(new Date())}${up.length?`, ${up.length} perubahan dikirim`:""}.`,true);
     if(manual)toast("Data cloud sudah sinkron");
   }catch(e){clUi("Gagal sinkron: "+e.message);if(manual)toast("Gagal sinkron: "+e.message)}
   finally{clBusy=false}}
 function clUi(t,ok){const st=$("#clStatus");if(st)st.textContent=t;$("#clDot")?.classList.toggle("on",!!ok&&!!cloud.session)}
-function clSoon(){clearTimeout(clTimer);clTimer=setTimeout(()=>cloudSync(false),3000)}
+function clSoon(){clearTimeout(clTimer);clTimer=setTimeout(()=>cloudSync(false),2000)}
+// sinyal real time untuk aplikasi Monitor pemilik: "ada data baru" lewat Supabase Realtime broadcast (channel bg-<id akun>).
+// Hanya sinyal, tanpa isi penjualan; monitor lalu menarik datanya sendiri lewat REST (RLS). Gagal kirim tidak masalah: monitor tetap menarik berkala.
+const clSub=()=>{const s=cloud.session;if(!s)return"";if(s.user)return s.user;try{return JSON.parse(atob(s.access_token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).sub||""}catch(e){return""}};
+function clPing(n){const u=clSub();if(!u)return;
+  fetch(cloud.url.replace(/\/+$/,"")+"/realtime/v1/api/broadcast",{method:"POST",headers:{apikey:cloud.key,"Content-Type":"application/json",Authorization:"Bearer "+cloud.session.access_token},
+    body:JSON.stringify({messages:[{topic:"bg-"+u,event:"sync",payload:{n,t:Date.now()}}]})}).catch(()=>{})}
 // setiap penyimpanan data memicu sinkron beberapa detik kemudian
 const _set=store.set;store.set=(k,v)=>{_set(k,v);if(cloud.session&&(CLOUD_COLLS.includes(k)||k==="cfg"))clSoon()};
 function fillCloud(){$("#clUrl").value=cloud.url;$("#clKey").value=cloud.key;$("#clEmail").value=cloud.email;$("#clPw").value="";
@@ -2748,7 +2766,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-80";
+const BUILD="2026-12-13-82";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
