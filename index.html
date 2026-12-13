@@ -379,6 +379,14 @@ td.r,th.r{text-align:right}
 .tcard[aria-pressed=true]{border-color:var(--ok,#1f9d55);transform:translateY(-3px) scale(1.02);box-shadow:0 0 0 4px rgba(31,157,85,.25),0 10px 24px rgba(0,0,0,.25)}
 .tcard[aria-pressed=true] .tc-check{display:grid}
 .tc-check{display:none;place-items:center;width:28px;height:28px;border-radius:50%;background:#1f9d55;color:#fff;font-weight:900;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.msgcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:6px}
+.msgcard{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--bg)}
+.msgcard.mem{border-top:5px solid #c8951c}.msgcard.gen{border-top:5px solid #2f7d5b}
+.msgcard h4{margin:0 0 4px;font-size:15px}.msgcard .row{gap:8px;flex-wrap:wrap}
+.autoq{display:flex;justify-content:space-between;align-items:center;gap:10px;border-radius:12px;padding:9px 12px;margin-top:10px;background:var(--brand-soft)}
+.autoq.none{background:transparent;border:1px dashed var(--line)}
+.tplchips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+.qprev{white-space:pre-wrap;background:#e7f7dc;border-radius:12px 12px 12px 2px;padding:12px 14px;font-size:14px;line-height:1.45;max-height:38vh;overflow:auto;border:1px solid #cfe9bd}
 .ownerreq{border:2px solid #d93a3a;background:#fff5f4;border-radius:14px;padding:12px 14px;margin:6px 0 10px}
 .ownerreq.done{border-color:#1f9d55;background:#f0fbf4}
 @media (max-width:520px){.tierpick{grid-template-columns:1fr}}
@@ -512,6 +520,9 @@ td.r,th.r{text-align:right}
         <div class="row" style="justify-content:space-between;align-items:center"><div><h3 style="margin:0;font-size:16px">Kontak WhatsApp pelanggan (<span id="waCount">0</span>)</h3>
           <p class="hint" style="margin:4px 0 0">Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp, ditambah member aktif. Untuk broadcast: simpan file kontak (.vcf), buka di tablet/HP agar masuk ke Kontak, lalu buat daftar siaran di WhatsApp Business. Pesan siaran hanya sampai ke pelanggan yang juga menyimpan nomor toko.</p></div>
           <div class="row" id="waExport" style="gap:8px"><button class="btn ghost" id="waVcf">Simpan kontak (.vcf)</button><button class="btn ghost" id="waCsv">Simpan daftar (CSV)</button></div></div>
+        <div id="msgBox" style="margin-top:12px"><h3 style="margin:0;font-size:16px">📣 Kirim pesan promo, ajakan &amp; event</h3>
+          <p class="hint" style="margin:4px 0 0">Pesan untuk <b>member</b> dan untuk <b>pelanggan umum</b> dipisah: pesan member bisa memuat sisa saldo deposit, pesan pelanggan umum tidak. Pesan dikirim lewat WhatsApp Business tablet ini: aplikasi membuka chat tiap pelanggan dengan pesan siap kirim, kasir tinggal ketuk Kirim.</p>
+          <div class="msgcards" id="msgCards"></div></div>
         <label class="search" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="waQ" type="search" placeholder="Cari nama atau nomor…" autocomplete="off"></label>
         <div class="table-wrap"><table><thead><tr><th>Nama</th><th>No WhatsApp</th><th class="r">Struk dikirim</th><th class="r">Total belanja</th><th>Terakhir</th></tr></thead><tbody id="waContacts"></tbody></table></div>
       </div>
@@ -1954,7 +1965,108 @@ function renderContacts(){const box=$("#waContacts");if(!box)return;const list=w
   $("#waCount").textContent=list.length;$("#waExport").hidden=!owner;
   const q=$("#waQ").value.trim().toLowerCase(),rows=list.filter(c=>!q||(c.name||"").toLowerCase().includes(q)||c.id.includes(q.replace(/\D/g,"")||"\u0000"));
   box.innerHTML=rows.slice(0,200).map(c=>`<tr><td>${esc(c.name||"-")}${c.member?` <span class="pill ok">${esc(c.member)}</span>`:""}</td><td class="num">${esc(fmtWa(c.id))}</td><td class="r num">${c.sends||0}</td><td class="r num">${rp(c.total||0)}</td><td>${c.last?esc(new Date(c.last).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})):"-"}</td></tr>`).join("")
-    ||`<tr><td colspan="5" class="hint" style="padding:18px 8px">${list.length?"Tidak ada yang cocok.":"Belum ada kontak. Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp pelanggan."}</td></tr>`}
+    ||`<tr><td colspan="5" class="hint" style="padding:18px 8px">${list.length?"Tidak ada yang cocok.":"Belum ada kontak. Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp pelanggan."}</td></tr>`;
+  renderMsgCards()}
+// ---------- kirim pesan WhatsApp: MEMBER (boleh memuat saldo) dan PELANGGAN UMUM (tanpa saldo) dipisah ----------
+// Pesan dibuka satu per satu di WhatsApp Business (wa.me) dengan teks siap kirim; tidak memakai gateway tidak resmi (risiko nomor diblokir).
+let waOpt=store.get("waopt",[]);const saveOpt=()=>store.set("waopt",waOpt);   // nomor yang tidak mau dikirimi promo
+let waLog=store.get("walog",{});const saveLog=()=>store.set("walog",waLog);    // "grup:jenis:nomor" -> waktu kirim terakhir
+let waQ=store.get("waq",null);const saveQ=()=>store.set("waq",waQ);            // antrean kirim yang sedang berjalan
+const MSG_TPL={
+  mem:{Promo:"Halo Kak {nama} 👋\n\nAda promo spesial khusus member {level} {toko} minggu ini: [tulis promonya di sini].\n\nSaldo deposit Kakak saat ini *{saldo}* dan bisa langsung dipakai. Ditunggu kedatangannya ☕",
+    Ajakan:"Halo Kak {nama} 👋\n\nKami kangen nih! Yuk mampir lagi ke {toko}. Saldo deposit member Kakak masih *{saldo}*, ditambah diskon member {diskon}.\n\nSampai jumpa ☕",
+    Event:"Halo Kak {nama} 👋\n\nAkan ada acara di {toko}: [nama acara], [tanggal & jam]. Sebagai member {level}, Kakak kami undang khusus.\n\nSaldo deposit Kakak *{saldo}* bisa dipakai saat acara. Ditunggu ya!"},
+  gen:{Promo:"Halo Kak {nama} 👋\n\nAda promo spesial di {toko} minggu ini: [tulis promonya di sini].\n\nDitunggu kedatangannya ☕",
+    Ajakan:"Halo Kak {nama} 👋\n\nTerima kasih sudah pernah ngopi di {toko}. Yuk mampir lagi, menu favorit Kakak sudah menunggu ☕",
+    Event:"Halo Kak {nama} 👋\n\nAkan ada acara di {toko}: [nama acara], [tanggal & jam]. Ajak teman-teman juga ya!"}};
+const AUTO_DEF={mBday:{on:1,text:"Selamat ulang tahun Kak {nama} 🎉\n\nSemoga sehat dan bahagia selalu! Bulan ini Kakak dapat diskon ulang tahun ekstra di {toko}. Saldo deposit Kakak *{saldo}* siap dipakai untuk merayakan ☕"},
+  mIdle:{on:1,days:30,text:"Halo Kak {nama} 👋\n\nSudah {hari} hari Kakak belum mampir ke {toko}. Saldo deposit member Kakak masih *{saldo}* dan bisa langsung dipakai.\n\nDitunggu kedatangannya ☕"},
+  gIdle:{on:1,days:30,text:"Halo Kak {nama} 👋\n\nSudah {hari} hari sejak Kakak terakhir ngopi di {toko}. Kami kangen! Yuk mampir lagi ☕"}};
+const autoCfg=k=>Object.assign({},AUTO_DEF[k],(cfg.msgAuto||{})[k]||{});
+const firstName=n=>String(n||"").trim().split(/\s+/)[0]||"";
+function fillMsg(t,r,extra){const m=r.m;return String(t).replace(/\{nama\}/g,firstName(r.name)).replace(/\{toko\}/g,cfg.name).replace(/\{hari\}/g,extra&&extra.hari!=null?extra.hari:"")
+  .replace(/\{saldo\}/g,m?rp(saldoOf(m.id)):"").replace(/\{level\}/g,m?(m.tier||"Gold"):"").replace(/\{diskon\}/g,m?(isIst(m)?"Istimewa":memberPct(m)+"%"):"").replace(/[ \t]{2,}/g," ").replace(/ ([,.!?])/g,"$1")}
+// penerima per grup
+function memRecips(f){const st=memberStats();return members.filter(m=>m.active!==false&&waNum(m.phone)&&!waOpt.includes(waNum(m.phone))).filter(m=>{
+    if(f==="idle")return visitInfo(m,st).lamp==="r";if(f==="saldo")return saldoOf(m.id)>0;if(f&&f!=="all")return (m.tier||"Gold")===f;return true})
+  .map(m=>({n:waNum(m.phone),name:m.name,m}))}
+function genRecips(f){const mem=new Set(members.filter(m=>m.active!==false).map(m=>waNum(m.phone)).filter(Boolean));
+  return (contacts||[]).filter(c=>!mem.has(c.id)&&!waOpt.includes(c.id)).filter(c=>f!=="idle"||(c.last&&Date.now()-new Date(c.last)>30*864e5)).map(c=>({n:c.id,name:c.name||"",c}))}
+const daysSince=t=>t?Math.floor((Date.now()-new Date(t))/864e5):9999;
+const campOk=(g,n)=>daysSince(waLog[g+":camp:"+n])>=7; // jangan kirim pesan otomatis bila 7 hari terakhir sudah dikirimi promo
+// pesan otomatis hari ini: ulang tahun member, member lama tidak datang, pelanggan umum lama tidak belanja
+function autoDue(g){const out=[],today=new Date(),md=String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+  if(g==="mem"){const st=memberStats(),b=autoCfg("mBday"),i=autoCfg("mIdle");
+    memRecips("all").forEach(r=>{const m=r.m;
+      if(b.on&&m.bday&&String(m.bday).slice(5)===md&&daysSince(waLog["mem:bday:"+r.n])>300)out.push({...r,kind:"bday",text:fillMsg(b.text,r)});
+      else{const v=visitInfo(m,st);if(i.on&&campOk("mem",r.n)&&v.days>=+i.days&&daysSince(waLog["mem:idle:"+r.n])>=+i.days&&daysSince(m.remindAt)>=+i.days)out.push({...r,kind:"idle",text:fillMsg(i.text,r,{hari:v.days})})}})}
+  else{const i=autoCfg("gIdle");if(i.on)genRecips("all").forEach(r=>{const d=daysSince(r.c.last);if(r.c.last&&campOk("gen",r.n)&&d>=+i.days&&daysSince(waLog["gen:idle:"+r.n])>=+i.days)out.push({...r,kind:"idle",text:fillMsg(i.text,r,{hari:d})})})}
+  return out}
+const MEM_F=[["all","Semua member"],["idle","Lama tidak datang (>30 hari)"],["saldo","Masih punya saldo"],["Gold","Gold"],["Platinum","Platinum"],[IST,"Istimewa"]],GEN_F=[["all","Semua pelanggan umum"],["idle","Lama tidak belanja (>30 hari)"]];
+function renderMsgCards(){const box=$("#msgCards");if(!box)return;const owner=isOwner(),dm=autoDue("mem"),dg=autoDue("gen");
+  const card=(g,title,desc,n,due)=>`<div class="msgcard ${g}"><h4>${title}</h4><p class="hint" style="margin:0 0 10px">${desc}</p>
+    <div class="row"><button class="btn primary" data-mc="${g}">✍️ Tulis pesan (${n} penerima)</button>${owner?`<button class="btn ghost" data-ma="${g}">⚙️ Pesan otomatis</button>`:""}</div>
+    <div class="autoq ${due.length?"":"none"}"><span class="hint" style="color:var(--ink)">${due.length?`🔔 <b>${due.length}</b> pesan otomatis siap dikirim hari ini`:"Tidak ada pesan otomatis untuk hari ini"}</span>${due.length?`<button class="btn sm" data-mq="${g}">Kirim</button>`:""}</div></div>`;
+  const resume=waQ&&waQ.idx<waQ.items.length?`<div class="autoq" style="grid-column:1/-1;background:var(--gold-soft)"><span>⏸️ Antrean <b>${esc(waQ.title)}</b> belum selesai: ${waQ.idx} dari ${waQ.items.length} sudah diproses.</span><span class="row" style="gap:6px"><button class="btn sm" id="mqResume">Lanjutkan</button><button class="btn ghost sm" id="mqDrop">Hapus antrean</button></span></div>`:"";
+  box.innerHTML=resume+card("mem","👑 Pesan untuk member","Bisa memuat <b>sisa saldo deposit</b>, level, dan diskon member masing-masing.",memRecips("all").length,dm)
+    +card("gen","🧾 Pesan untuk pelanggan umum","Pelanggan dari struk digital yang bukan member. Pesan <b>tanpa saldo</b>.",genRecips("all").length,dg)
+    +(waOpt.length?`<p class="hint" style="grid-column:1/-1;margin:0">${waOpt.length} nomor memilih tidak dikirimi promo.${owner?` <button class="btn ghost sm" id="mqOptReset">Lihat / buka lagi</button>`:""}</p>`:"");
+  box.querySelectorAll("[data-mc]").forEach(b=>b.onclick=()=>composeMsg(b.dataset.mc));
+  box.querySelectorAll("[data-ma]").forEach(b=>b.onclick=()=>autoMsgForm(b.dataset.ma));
+  box.querySelectorAll("[data-mq]").forEach(b=>b.onclick=()=>{const g=b.dataset.mq,d=autoDue(g);startQueue({title:g==="mem"?"Pesan otomatis member":"Pesan otomatis pelanggan umum",group:g,items:d.map(x=>({n:x.n,name:x.name,text:x.text,kind:x.kind}))})});
+  if($("#mqResume"))$("#mqResume").onclick=()=>queueModal();if($("#mqDrop"))$("#mqDrop").onclick=()=>{waQ=null;saveQ();renderMsgCards()};
+  if($("#mqOptReset"))$("#mqOptReset").onclick=optModal}
+function optModal(){modal(`<h3>Tidak mau dikirimi promo</h3><p class="hint">Nomor di bawah dilewati saat kirim pesan. Ketuk <b>Buka lagi</b> kalau pelanggan berubah pikiran.</p>
+  <div class="table-wrap"><table><tbody>${waOpt.map(n=>{const nm=(members.find(m=>waNum(m.phone)===n)||(contacts||[]).find(c=>c.id===n)||{}).name||"-";return `<tr><td>${esc(nm)}</td><td class="num">${esc(fmtWa(n))}</td><td class="r"><button class="btn ghost sm" data-ou="${n}">Buka lagi</button></td></tr>`}).join("")}</tbody></table></div>
+  <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
+  document.querySelectorAll("[data-ou]").forEach(b=>b.onclick=()=>{waOpt=waOpt.filter(x=>x!==b.dataset.ou);saveOpt();renderMsgCards();waOpt.length?optModal():closeModal()})}
+function composeMsg(g){const mem=g==="mem",F=mem?MEM_F:GEN_F,T=MSG_TPL[g];let tpl=Object.keys(T)[0];
+  modal(`<h3>${mem?"👑 Pesan untuk member":"🧾 Pesan untuk pelanggan umum"}</h3>
+    <div class="field"><label for="mcTo">Kirim ke</label><select id="mcTo">${F.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></div>
+    <label>Jenis pesan</label><div class="tplchips">${Object.keys(T).map(k=>`<button type="button" class="btn ghost sm" data-tk="${k}">${k==="Promo"?"🏷️":k==="Ajakan"?"🤝":"🎉"} ${k}</button>`).join("")}</div>
+    <div class="field"><label for="mcText">Isi pesan</label><textarea id="mcText" rows="8"></textarea>
+      <p class="hint" style="margin:6px 0 0">Kode yang otomatis diganti: <b>{nama}</b>, <b>{toko}</b>${mem?", <b>{saldo}</b> (sisa saldo deposit), <b>{level}</b>, <b>{diskon}</b>":""}.${mem?"":" Pesan pelanggan umum tidak memuat saldo."}</p></div>
+    <label>Contoh untuk penerima pertama</label><div class="qprev" id="mcPrev"></div>
+    <p class="hint" id="mcCount"></p><p class="err" id="mcErr"></p>
+    <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="mcGo">Mulai kirim</button></div>`);
+  const list=()=>(mem?memRecips:genRecips)($("#mcTo").value);
+  const upd=()=>{const l=list(),t=$("#mcText").value;$("#mcCount").textContent=`${l.length} penerima${waOpt.length?" (nomor yang tidak mau promo dilewati)":""}.`;
+    $("#mcPrev").textContent=l.length?fillMsg(t,l[0]):"Belum ada penerima untuk pilihan ini.";
+    document.querySelectorAll("[data-tk]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tk===tpl))};
+  const setT=k=>{tpl=k;$("#mcText").value=(cfg.msgTpl&&cfg.msgTpl[g]&&cfg.msgTpl[g][k])||T[k];upd()};
+  document.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>setT(b.dataset.tk));$("#mcText").oninput=upd;$("#mcTo").onchange=upd;setT(tpl);
+  $("#mcGo").onclick=()=>{const l=list(),t=$("#mcText").value.trim();if(!t)return $("#mcErr").textContent="Isi pesannya dulu";if(!l.length)return $("#mcErr").textContent="Belum ada penerima";
+    if(!mem&&/\{saldo\}/.test(t))return $("#mcErr").textContent="Pesan pelanggan umum tidak boleh memuat {saldo}";
+    cfg.msgTpl=cfg.msgTpl||{};cfg.msgTpl[g]=Object.assign({},cfg.msgTpl[g],{[tpl]:t});saveCfg();
+    startQueue({title:`${tpl} ${mem?"member":"pelanggan umum"}`,group:g,items:l.map(r=>({n:r.n,name:r.name,text:fillMsg(t,r),kind:"camp"}))})}}
+function autoMsgForm(g){if(!isOwner())return;const mem=g==="mem",keys=mem?["mBday","mIdle"]:["gIdle"];
+  const lbl={mBday:"🎂 Ucapan ulang tahun member (di hari ulang tahunnya)",mIdle:"⏰ Member lama tidak datang",gIdle:"⏰ Pelanggan umum lama tidak belanja"};
+  modal(`<h3>⚙️ Pesan otomatis ${mem?"member":"pelanggan umum"}</h3><p class="hint">Setiap hari aplikasi menyiapkan daftar pesan otomatis di kartu ${mem?"member":"pelanggan umum"}. Kasir cukup ketuk <b>Kirim</b>. Penerima yang sama tidak dikirimi ulang sebelum jedanya lewat.</p>
+    ${keys.map(k=>{const a=autoCfg(k);return `<div class="msgcard ${mem?"mem":"gen"}" style="margin-bottom:10px"><label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" id="am_${k}" style="width:auto" ${a.on?"checked":""}> ${lbl[k]}</label>
+      ${a.days!=null?`<div class="field"><label for="amd_${k}">Setelah berapa hari tidak datang</label><input id="amd_${k}" inputmode="numeric" value="${a.days}"></div>`:""}
+      <div class="field"><label for="amt_${k}">Isi pesan</label><textarea id="amt_${k}" rows="6">${esc(a.text)}</textarea></div></div>`}).join("")}
+    <p class="hint">Kode: <b>{nama}</b>, <b>{toko}</b>, <b>{hari}</b>${mem?", <b>{saldo}</b>, <b>{level}</b>, <b>{diskon}</b>":""}.</p><p class="err" id="amErr"></p>
+    <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="amSave">Simpan</button></div>`);
+  $("#amSave").onclick=()=>{const o=Object.assign({},cfg.msgAuto);for(const k of keys){const t=$("#amt_"+k).value.trim();if(!t)return $("#amErr").textContent="Isi pesan tidak boleh kosong";
+      if(!mem&&/\{saldo\}/.test(t))return $("#amErr").textContent="Pesan pelanggan umum tidak boleh memuat {saldo}";
+      const v={on:$("#am_"+k).checked?1:0,text:t};if($("#amd_"+k)){const d=numOf($("#amd_"+k).value);if(!(d>=7&&d<=365))return $("#amErr").textContent="Jumlah hari 7 sampai 365";v.days=d}o[k]=v}
+    cfg.msgAuto=o;saveCfg();closeModal();renderMsgCards();toast("Pesan otomatis disimpan")}}
+function startQueue(q){if(!q.items.length)return toast("Tidak ada penerima");waQ={id:uid(),created:new Date().toISOString(),by:me?.name||"",idx:0,sent:0,...q};saveQ();queueModal()}
+function queueModal(){if(!waQ)return;const q=waQ;if(q.idx>=q.items.length){modal(`<h3>✅ Selesai</h3><p class="hint">${esc(q.title)}: <b>${q.sent}</b> pesan dibuka di WhatsApp dari ${q.items.length} penerima.</p><div class="row"><button class="btn primary" data-close>Tutup</button></div>`);waQ=null;saveQ();renderMsgCards();return}
+  const it=q.items[q.idx];
+  modal(`<h3>📣 ${esc(q.title)}</h3><p class="hint">Penerima <b>${q.idx+1}</b> dari ${q.items.length} · terkirim ${q.sent}</p>
+    <div class="bar" style="height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:0 0 10px"><div style="height:100%;width:${Math.round(q.idx/q.items.length*100)}%;background:var(--ok,#1f9d55)"></div></div>
+    <p style="margin:0 0 6px"><b>${esc(it.name||"Pelanggan")}</b> · <span class="num">${esc(fmtWa(it.n))}</span></p>
+    <div class="qprev">${esc(it.text)}</div>
+    <p class="hint">Ketuk <b>Buka WhatsApp</b>, tekan Kirim di WhatsApp, lalu kembali ke sini untuk penerima berikutnya.</p>
+    <div class="row"><button class="btn primary" id="qSend">Buka WhatsApp ➜</button><button class="btn ghost" id="qSkip">Lewati</button></div>
+    <div class="row"><button class="btn ghost sm" id="qOpt">🚫 Tidak mau dikirimi promo</button><button class="btn ghost sm" id="qStop">⏸️ Berhenti, lanjutkan nanti</button></div>`);
+  const next=()=>{q.idx++;saveQ();queueModal()};
+  $("#qSend").onclick=()=>{const u=waLink(it.n,it.text);if(APP&&APP.openUrl)APP.openUrl(u);else openWa(u);q.sent++;waLog[`${q.group}:${it.kind==="camp"?"camp":it.kind}:${it.n}`]=new Date().toISOString();saveLog();
+    if(q.group==="mem"&&it.kind==="idle"){const m=members.find(x=>waNum(x.phone)===it.n);if(m){m.remindAt=new Date().toISOString();m.remindBy=me?.name||"";saveMembers()}}
+    setTimeout(next,400)};
+  $("#qSkip").onclick=next;$("#qOpt").onclick=()=>{if(!waOpt.includes(it.n)){waOpt.push(it.n);saveOpt()}toast("Nomor ini tidak akan dikirimi promo lagi");next()};
+  $("#qStop").onclick=()=>{closeModal();renderMsgCards()}}
 // ---------- struk digital sebagai gambar JPEG ----------
 // Struk digambar ulang di kanvas dari teks struk yang sama dengan struk cetak (logo di atas), lalu disimpan sebagai JPEG.
 const loadImg=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{if(src!==LOGO){i.onerror=()=>res(null);i.src=LOGO}else res(null)};i.src=src});
@@ -2560,7 +2672,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-73";
+const BUILD="2026-12-13-74";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
