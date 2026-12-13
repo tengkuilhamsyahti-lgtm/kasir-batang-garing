@@ -312,6 +312,7 @@ td.r,th.r{text-align:right}
 @media (max-width:520px){.tierpick{grid-template-columns:1fr}}
 .tier.ist{background:linear-gradient(135deg,#8a0d14,#ff4d4f);color:#fff}
 .sum .disc{color:var(--ok);font-weight:700}
+.pickstruk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pickstruk .btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 12px;font-size:16px;border:2px solid var(--line);background:var(--surface-2);color:var(--fg)}.pickstruk .btn span{font-size:30px;line-height:1}.pickstruk .btn small{font-weight:500;font-size:12px;opacity:.75}.pickstruk .btn[aria-pressed="true"]{border-color:var(--ok)}#rPickD{background:#25d366;color:#05310f;border-color:#25d366}
 .wabox{display:flex;gap:8px}.wabox input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 12px}.wabox .btn{flex:none;background:#25d366;color:#05310f}.wabox .wa-txt{background:var(--surface-2);color:var(--fg)}
 .memline{background:var(--gold-soft);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mlist{display:grid;gap:8px;max-height:46vh;overflow:auto}
@@ -566,7 +567,8 @@ td.r,th.r{text-align:right}
         <p class="hint">Printer Bluetooth mini 58 mm. Nyalakan printer dan Bluetooth tablet, ketuk Sambung Bluetooth lalu pilih printernya. Ulangi setiap kali aplikasi dibuka ulang, bisa juga lewat tombol "Sambung printer" di layar kasir. Kalau tidak bisa, struk tetap bisa dicetak lewat dialog cetak browser.</p>
         <div class="form-grid">
           <div class="field"><label for="sPaper">Lebar kertas</label><select id="sPaper"><option value="32">58 mm (32 karakter)</option><option value="48">80 mm (48 karakter)</option></select></div>
-          <div class="field"><label for="sAutoPrint">Cetak otomatis setelah bayar</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
+          <div class="field"><label for="sAfterPay">Setelah kasir menekan Bayar</label><select id="sAfterPay"><option value="pick">Tampilkan pilihan: cetak struk fisik atau kirim struk digital</option><option value="print">Langsung cetak struk fisik</option><option value="none">Tidak melakukan apa-apa</option></select></div>
+          <div class="field"><label for="sAutoPrint">Cetak otomatis bukti deposit</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
           <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="1">Sama dengan struk digital (logo, watermark, QR keaslian)</option><option value="0">Teks biasa (lebih cepat)</option></select></div>
           <div class="field"><label for="sLogo">Logo di atas struk</label><select id="sLogo"><option value="1">Tampilkan</option><option value="0">Tidak</option></select></div>
           <div class="field"><label for="sAutoShift">Cetak otomatis struk total saat tutup shift</label><select id="sAutoShift"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
@@ -722,7 +724,7 @@ let kons=store.get("kons",[]);const saveKons=()=>store.set("kons",kons);
 let members=store.get("members",[]);const saveMembers=()=>store.set("members",members);
 // kontak WhatsApp pelanggan: setiap nomor yang pernah dikirimi struk digital (untuk broadcast). id = nomor 62…
 let contacts=store.get("contacts",null);const saveContacts=()=>store.set("contacts",contacts);
-// deposit member: {id,member,memberName,code,type:"Isi"|"Pakai"|"Kembali"|"Tarik",amount (+ menambah saldo, - mengurangi),method,time,shift,by,trxNo,saldo,synced}
+// deposit member: {id,member,memberName,code,type:"Isi"|"Pakai"|"Kembali"|"Tarik"|"Hangus",amount (+ menambah saldo, - mengurangi),method,time,shift,by,trxNo,saldo,synced}
 let deps=store.get("deps",[]);const saveDeps=()=>store.set("deps",deps);
 const SALDO="Saldo member";
 // pembayaran campuran: tr.split=[{m:"Saldo member",a},{m:"Tunai"|"QRIS"|"Transfer",a}]; transaksi lama memakai satu metode
@@ -957,15 +959,20 @@ function wrap(s,W){const words=String(s).split(" ");const res=[];let cur="";word
 
 // struk yang dibuka lagi dari laporan dicetak dengan tanda SALINAN (bukan struk asli), supaya tidak dipakai dua kali
 function showReceipt(tr,fresh){
+  const ap=cfg.afterPay||"pick",pick=fresh&&!tr.sample&&ap==="pick";
   const txt=receiptText(tr,!fresh).join("\n");
   modal(`<h3>${fresh?"Pembayaran berhasil":"Struk "+tr.no}</h3>
     ${fresh&&cashOf(tr)?`<div class="change"><span>Kembalian</span><b class="num">${rp(tr.change)}</b></div>`:""}
-    ${waBox("rWa",trxPhone(tr),1)}
+    ${pick?`<p class="hint" style="margin:0">Pilih struk untuk pelanggan:</p><div class="pickstruk"><button class="btn" id="rPickP"><span>🖨️</span>Cetak struk fisik<small>${printer?"printer tersambung":"printer belum tersambung"}</small></button><button class="btn" id="rPickD"><span>💬</span>Kirim struk digital<small>gambar ke WhatsApp</small></button></div>`:""}
+    <div id="rWaBox"${pick&&!waNum(trxPhone(tr))?" hidden":""}>${waBox("rWa",trxPhone(tr),1)}</div>
     <div class="receipt">${rlogo()}${esc(txt)}</div>
     <div class="row">${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}<button class="btn ghost" id="rPrint">Cetak struk</button><button class="btn primary" data-close>${fresh?"Pesanan baru":"Tutup"}</button></div>`);
   $("#rPrint").onclick=()=>printReceipt(tr,!fresh);if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
   waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr)},(n,text)=>sendReceiptImg(tr,!fresh,n,text));
-  if(fresh&&+cfg.autoPrint&&printer)printReceipt(tr);
+  if(pick){
+    $("#rPickP").onclick=()=>{$("#rPickP").setAttribute("aria-pressed","true");$("#rPickP").querySelector("small").textContent="✓ dicetak, ketuk lagi untuk ulang";printReceipt(tr)};
+    $("#rPickD").onclick=()=>{$("#rPickD").setAttribute("aria-pressed","true");$("#rWaBox").hidden=false;const n=waNum($("#rWaN").value);if(n)$("#rWa").click();else{$("#rWaN").focus();toast("Ketik no WhatsApp pelanggan, lalu ketuk Kirim struk")}}}
+  if(fresh&&ap==="print"&&printer)printReceipt(tr);
   if(fresh&&+cfg.waAuto&&tr.member&&waNum(trxPhone(tr)))setTimeout(()=>{const n=waNum(trxPhone(tr));
     saveContact(n,tr);if(APP&&APP.shareImage)sendReceiptImg(tr,false,n,()=>receiptWa(tr,false));else openWa(waLink(n,receiptWa(tr,false)))},600);
 }
@@ -1239,8 +1246,8 @@ function renderReport(){
 }
 
 // ---------- pengaturan ----------
-function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=String(cfg.printImg??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
-$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printImg:+$("#sPrintImg").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
+function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAfterPay").value=cfg.afterPay||"pick";$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=String(cfg.printImg??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
+$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,afterPay:$("#sAfterPay").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printImg:+$("#sPrintImg").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
 $("#sDev").onchange=()=>{const v=$("#sDev").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2);if(v){store.set("devcode",v);toast("Kode perangkat: "+v)}$("#sDev").value=devCode();renderPos()};
 $("#testSheet").onclick=async()=>{const url=$("#sSheet").value.trim(),key=$("#sKey").value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(url))return shUi("URL Web App harus seperti https://script.google.com/macros/s/…/exec");
   shUi("Mengetes…");$("#shDot").classList.remove("bad");
@@ -1508,7 +1515,7 @@ function closeShiftForm(){
     s.refund={n:rf.length,total:rf.reduce((a,r)=>a+r.amount,0),cash:rfCash,sub:rf.reduce((a,r)=>a+r.sub,0),hppBack:rf.reduce((a,r)=>a+r.hppBack,0),list:rf.map(r=>({no:r.trxNo,amount:r.amount,method:r.method,reason:r.reason,by:r.approvedBy}))};
     s.byDiv=divSales(list,rf);s.items=shiftItems(list,rf);
     const dp=deps.filter(x=>x.shift===s.id&&(x.type==="Isi"||x.type==="Tarik")),dpCash=dp.filter(x=>x.method==="Tunai").reduce((a,x)=>a+x.amount,0);
-    s.deposit={n:dp.filter(x=>x.type==="Isi").length,isi:dp.filter(x=>x.type==="Isi").reduce((a,x)=>a+x.amount,0),tarik:-dp.filter(x=>x.type==="Tarik").reduce((a,x)=>a+x.amount,0),cash:dpCash,
+    s.deposit={n:dp.filter(x=>x.type==="Isi").length,isi:dp.filter(x=>x.type==="Isi").reduce((a,x)=>a+x.amount,0),tarik:-dp.filter(x=>x.type==="Tarik").reduce((a,x)=>a+x.amount,0),hangus:-deps.filter(x=>x.shift===s.id&&x.type==="Hangus").reduce((a,x)=>a+x.amount,0),cash:dpCash,
       byMethod:dp.filter(x=>x.type==="Isi").reduce((o,x)=>(o[x.method]=(o[x.method]||0)+x.amount,o),{})};
     Object.assign(s,{end:new Date().toISOString(),counted:+raw,cashSales:cash,nonCash:list.reduce((a,t)=>a+t.total,0)-cash,byMethod,trxCount:list.length,
       expTotal:ex.reduce((a,x)=>a+x.amount,0),expCash:exCash,expected:s.openCash+cash-exCash-rfCash+dpCash,closedBy:me.name,
@@ -1542,7 +1549,7 @@ function shiftLines(s){
     "PEMBAYARAN",...Object.entries(s.byMethod).map(([m,v])=>lr(m,n(v))),lr("TOTAL PENJUALAN",n(gross)),...(rfT?[lr("Refund","-"+n(rfT)),lr("TOTAL BERSIH",n(gross-rfT))]:[]),line,
     ...(s.byDiv&&s.byDiv["Ice Cream"]?["PER BAGIAN (sblm pajak)",...DIVS.map(d=>lr(d,n(s.byDiv[d]||0))),line]:[]),
     ...(s.refund&&s.refund.n?["REFUND",...s.refund.list.map(r=>lr(r.no+(r.method==="Tunai"?"":"*"),"-"+n(r.amount))),lr("Total refund","-"+n(s.refund.total)),line]:[]),
-    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik)?["DEPOSIT MEMBER (bukan omzet)",...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>lr("Isi "+m,n(v))),...(s.deposit.tarik?[lr("Tarik saldo","-"+n(s.deposit.tarik))]:[]),line]:[]),
+    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?["DEPOSIT MEMBER (bukan omzet)",...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>lr("Isi "+m,n(v))),...(s.deposit.tarik?[lr("Tarik saldo","-"+n(s.deposit.tarik))]:[]),...(s.deposit.hangus?[lr("Saldo hangus (hapus)","-"+n(s.deposit.hangus))]:[]),line]:[]),
     ...(shiftExps(s).length?["PENGELUARAN",...shiftExps(s).map(x=>lr(x.cat+(x.src==="Laci"?"":"*"),n(x.amount))),lr("Total pengeluaran",n(s.expTotal||0)),line]:[]),
     ...(s.hpp?[lr("Penjualan (tanpa pajak)",n(s.netSales)),lr("HPP",n(s.hpp)),lr("LABA KOTOR",n(s.netSales-s.hpp)),line]:[]),
     ...(s.kode&&s.kode.n?["MEMBER ISTIMEWA",...s.kode.list.map(x=>lr(`${x.name}`.slice(0,W-10),"-"+n(x.disc))),lr(`Potongan (${s.kode.n}x)`,n(s.kode.disc)),line]:[]),
@@ -2142,7 +2149,7 @@ function waText(s){
     ...(s.low&&s.low.length?[`*Stok menipis, perlu belanja:*`,...s.low.map(x=>`- ${x}`),``]:[]),
     ...(s.kode&&s.kode.n?[`*Member Istimewa* (${s.kode.n}x, potongan ${rp(s.kode.disc)})`,...s.kode.list.map(x=>`- ${x.name}: ${x.item} ${rp(x.price)} → ${rp(x.to)} (${x.no})`),``]:[]),
     ...(s.kons&&s.kons.qty?[`*Konsumsi owner & pegawai* (${s.kons.qty} item)`,...s.kons.people.map(p=>`- ${p.who}: ${p.items} (${rp(p.value)})`),`Nilai jual: ${rp(s.kons.value)} · HPP: ${rp(s.kons.hpp)}`,``]:[]),
-    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik)?[`*Deposit member* (bukan omzet)`,...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>`- Isi via ${m}: ${rp(v)}`),...(s.deposit.tarik?[`- Tarik saldo: -${rp(s.deposit.tarik)}`]:[]),``]:[]),
+    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?[`*Deposit member* (bukan omzet)`,...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>`- Isi via ${m}: ${rp(v)}`),...(s.deposit.tarik?[`- Tarik saldo: -${rp(s.deposit.tarik)}`]:[]),...(s.deposit.hangus?[`- Saldo hangus (member dihapus): -${rp(s.deposit.hangus)}`]:[]),``]:[]),
     ...(s.unpaid&&s.unpaid.n?[`*Pesanan belum dibayar:* ${s.unpaid.n} (${rp(s.unpaid.total)})`,``]:[]),
     `*Kas laci*`,`Modal awal: ${rp(s.openCash)}`,`+ Penjualan tunai: ${rp(s.cashSales)}`,`- Pengeluaran dari laci: ${rp(s.expCash||0)}`,...(s.refund&&s.refund.cash?[`- Refund tunai: ${rp(s.refund.cash)}`]:[]),...(s.deposit&&s.deposit.cash?[`${s.deposit.cash<0?"-":"+"} Deposit member tunai: ${rp(Math.abs(s.deposit.cash))}`]:[]),`= Seharusnya: ${rp(s.expected)}`,`Dihitung kasir: ${rp(s.counted)}`,
     `Selisih: *${d===0?"PAS":(d>0?"LEBIH ":"KURANG ")+rp(Math.abs(d))}*`,``,`Bersih shift (penjualan - pengeluaran): *${omzet<(s.expTotal||0)?"-":""}${rp(Math.abs(omzet-(s.expTotal||0)))}*`].join("\n");
@@ -2347,11 +2354,13 @@ function memberForm(id,manual){
   if($("#mfIst")){$("#mfIst").onchange=()=>{$("#mfPinBox").hidden=!istOn();if($("#mfTier"))$("#mfTier").disabled=istOn();if(byDep){$("#mfPickBox").hidden=istOn();$("#mfDepBox").hidden=!istOn();$("#mfDep").value=istOn()?"":(pickTier?(+(pickTier==="Platinum"?cfg.depPlat:cfg.depGold)).toLocaleString("id-ID"):"")}depInfo()};if(typeof onlyDigits==="function")onlyDigits()}
   if($("#mfDep")){moneyIn($("#mfDep"));const f=$("#mfDep").oninput;$("#mfDep").oninput=()=>{f();depInfo()};
     document.querySelectorAll("#mfQuick [data-qa]").forEach(b=>b.onclick=()=>{$("#mfDep").value=(+b.dataset.qa).toLocaleString("id-ID");depInfo()})}
-  if($("#mfDel"))$("#mfDel").onclick=()=>{const sal=saldoOf(m.id);if(sal>0)return $("#mfErr").textContent=`Saldo masih ${rp(sal)}. Tarik saldonya dulu lewat Deposit, baru member bisa dihapus.`;
-    if(!$("#mfDel").dataset.sure){$("#mfDel").dataset.sure=1;$("#mfDel").textContent="Yakin hapus? Ketuk lagi";return}
+  if($("#mfDel"))$("#mfDel").onclick=()=>{if(!isOwner())return toast("Hanya pemilik yang bisa menghapus member");const sal=saldoOf(m.id);
+    if(!$("#mfDel").dataset.sure){$("#mfDel").dataset.sure=1;$("#mfDel").textContent=sal>0?`Hapus & hanguskan ${rp(sal)}`:"Yakin hapus? Ketuk lagi";
+      if(sal>0){$("#mfErr").textContent=`Saldo deposit ${rp(sal)} akan hangus (tidak dikembalikan) dan tercatat di riwayat deposit & rekap shift. Ketuk tombol merah sekali lagi untuk menghapus.`}return}
+    if(sal>0)addDep(m,"Hangus",-sal,{note:"Member dihapus"});
     members=members.filter(x=>x.id!==m.id);saveMembers();if(cur.member===m.id)cur.member=null;
     let oc=0;orders.forEach(o=>{if(o.member===m.id){o.member=null;oc++}});if(oc)saveOrders();
-    closeModal();renderMembers();renderPosSoft();toast(`Member ${m.name} dihapus. Riwayat transaksi lama tetap tersimpan.`)};
+    closeModal();renderMembers();renderPosSoft();toast(`Member ${m.name} dihapus${sal>0?`, saldo ${rp(sal)} hangus`:""}. Riwayat transaksi lama tetap tersimpan.`)};
   if($("#mfNew"))$("#mfNew").onclick=()=>{if(!$("#mfNew").dataset.sure){$("#mfNew").dataset.sure=1;$("#mfNew").textContent="Yakin? Kartu lama tidak berlaku";return}
     m.code=memberCode();m.updated=new Date().toISOString();saveMembers();closeModal();renderMembers();toast("Kode kartu baru dibuat. Cetak dan kirim ulang kartunya.");cardModal(m.id)};
   $("#mfSave").onclick=once(async()=>{const name=$("#mfName").value.trim().replace(/\s+/g," "),phone=$("#mfPhone").value.trim(),err=t=>$("#mfErr").textContent=t;
@@ -2426,7 +2435,7 @@ function addDep(m,type,amount,o={}){const sh=openShift();
   const d={id:uid(),member:m.id,memberName:m.name,code:m.code,tier:m.tier,type,amount,method:o.method||"",time:new Date().toISOString(),shift:sh?sh.id:"",by:me?.name||"",trxNo:o.trxNo||"",note:o.note||"",synced:false};
   d.saldo=saldoOf(m.id)+amount;deps.push(d);saveDeps();
   return d}
-const DEP_LABEL={Isi:"Isi deposit",Pakai:"Bayar pakai saldo",Kembali:"Refund ke saldo",Tarik:"Tarik saldo"};
+const DEP_LABEL={Isi:"Isi deposit",Pakai:"Bayar pakai saldo",Kembali:"Refund ke saldo",Tarik:"Tarik saldo",Hangus:"Saldo hangus (member dihapus)"};
 function depLines(d){
   const W=+cfg.paper,line="-".repeat(W),n=v=>Math.round(v).toLocaleString("id-ID"),t=new Date(d.time);
   const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
@@ -2440,7 +2449,7 @@ function saldoLines(m){
   const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
   const center=x=>{x=String(x).slice(0,W);return " ".repeat(Math.max(0,Math.floor((W-x.length)/2)))+x};
   const h=deps.filter(x=>x.member===m.id).slice(-5).reverse(),dt=x=>new Date(x).toLocaleDateString("id-ID",{day:"2-digit",month:"2-digit",year:"2-digit"});
-  const SH={Isi:"Isi deposit",Pakai:"Belanja",Kembali:"Refund",Tarik:"Tarik saldo"};
+  const SH={Isi:"Isi deposit",Pakai:"Belanja",Kembali:"Refund",Tarik:"Tarik saldo",Hangus:"Saldo hangus"};
   return [center(cfg.name),center("INFO SALDO DEPOSIT"),line,lr("Tanggal",t.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})),lr("Jam",jam(t,true)+(TZ?" "+TZ:"")),lr("Kasir",me?me.name:(sh&&sh.name)||"-"),
     line,lr("Member",m.name),lr("Kode",maskCode(m.code)),lr("Level",m.tier),line,
     ...(h.length?["Riwayat terakhir",...h.map(x=>lr(dt(x.time)+" "+(SH[x.type]||x.type),(x.amount<0?"-":"+")+n(Math.abs(x.amount)))),line]:[]),
@@ -2741,7 +2750,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-87";
+const BUILD="2026-12-13-89";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
