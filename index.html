@@ -400,6 +400,8 @@ td.r,th.r{text-align:right}
 @media (max-width:520px){.tierpick{grid-template-columns:1fr}}
 .tier.ist{background:linear-gradient(135deg,#8a0d14,#ff4d4f);color:#fff}
 .sum .disc{color:var(--ok);font-weight:700}
+.pickstruk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pickstruk .btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 12px;font-size:16px;border:2px solid var(--line);background:var(--surface-2);color:var(--fg)}.pickstruk .btn span{font-size:30px;line-height:1}.pickstruk .btn small{font-weight:500;font-size:12px;opacity:.75}.pickstruk .btn[aria-pressed="true"]{border-color:var(--ok)}#rPickD{background:#25d366;color:#05310f;border-color:#25d366}
+.wachat{background:#25d366;color:#05310f;padding:8px 12px}
 .wabox{display:flex;gap:8px}.wabox input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 12px}.wabox .btn{flex:none;background:#25d366;color:#05310f}.wabox .wa-txt{background:var(--surface-2);color:var(--fg)}
 .memline{background:var(--gold-soft);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mlist{display:grid;gap:8px;max-height:46vh;overflow:auto}
@@ -436,6 +438,7 @@ td.r,th.r{text-align:right}
     <button class="nav" data-view="pos" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/></svg>Kasir</button>
     <button class="nav" data-view="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Menu</button>
     <button class="nav" data-view="member"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M13 10h5M13 14h3"/></svg>Member</button>
+    <button class="nav" data-view="cust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Pelanggan</button>
     <button class="nav" data-view="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>Stok</button>
     <button class="nav" data-view="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Laporan</button>
     <button class="nav" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Atur</button>
@@ -539,15 +542,22 @@ td.r,th.r{text-align:right}
         <thead><tr><th>Member</th><th>Level</th><th class="r">Saldo deposit</th><th>Kode kartu</th><th>Terakhir datang</th><th class="r">Kunjungan</th><th class="r">Total belanja</th><th></th></tr></thead>
         <tbody id="memberRows"></tbody>
       </table></div>
+    </div></div>
+  </section>
+
+  <!-- PELANGGAN -->
+  <section class="view" id="v-cust" hidden>
+    <div class="page"><div class="page-in">
+      <div><h1>Pelanggan</h1><p class="lead">Daftar pelanggan yang pernah dikirimi struk digital lewat WhatsApp, ditambah member aktif. Dari sini Batang Garing bisa mengirim pesan WhatsApp satu per satu atau promo ke banyak pelanggan sekaligus.</p></div>
       <div class="panel" id="waPanel">
         <div class="row" style="justify-content:space-between;align-items:center"><div><h3 style="margin:0;font-size:16px">Kontak WhatsApp pelanggan (<span id="waCount">0</span>)</h3>
           <p class="hint" style="margin:4px 0 0">Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp, ditambah member aktif. Untuk broadcast: simpan file kontak (.vcf), buka di tablet/HP agar masuk ke Kontak, lalu buat daftar siaran di WhatsApp Business. Pesan siaran hanya sampai ke pelanggan yang juga menyimpan nomor toko.</p></div>
           <div class="row" id="waExport" style="gap:8px"><button class="btn ghost" id="waVcf">Simpan kontak (.vcf)</button><button class="btn ghost" id="waCsv">Simpan daftar (CSV)</button></div></div>
-        <div id="msgBox" style="margin-top:12px"><h3 style="margin:0;font-size:16px">📣 Kirim pesan promo, ajakan &amp; event</h3>
+        <label class="search" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="waQ" type="search" placeholder="Cari nama atau nomor…" autocomplete="off"></label>
+        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>No WhatsApp</th><th class="r">Struk dikirim</th><th class="r">Total belanja</th><th>Terakhir</th><th></th></tr></thead><tbody id="waContacts"></tbody></table></div>
+        <div id="msgBox" style="margin-top:18px"><h3 style="margin:0;font-size:16px">📣 Kirim pesan promo, ajakan &amp; event</h3>
           <p class="hint" style="margin:4px 0 0">Pesan untuk <b>member</b> dan untuk <b>pelanggan umum</b> dipisah: pesan member bisa memuat sisa saldo deposit, pesan pelanggan umum tidak. Pesan dikirim lewat WhatsApp Business tablet ini: aplikasi membuka chat tiap pelanggan dengan pesan siap kirim, kasir tinggal ketuk Kirim.</p>
           <div class="msgcards" id="msgCards"></div></div>
-        <label class="search" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="waQ" type="search" placeholder="Cari nama atau nomor…" autocomplete="off"></label>
-        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>No WhatsApp</th><th class="r">Struk dikirim</th><th class="r">Total belanja</th><th>Terakhir</th></tr></thead><tbody id="waContacts"></tbody></table></div>
       </div>
     </div></div>
   </section>
@@ -654,8 +664,9 @@ td.r,th.r{text-align:right}
         <p class="hint">Printer Bluetooth mini 58 mm. Nyalakan printer dan Bluetooth tablet, ketuk Sambung Bluetooth lalu pilih printernya. Ulangi setiap kali aplikasi dibuka ulang, bisa juga lewat tombol "Sambung printer" di layar kasir. Kalau tidak bisa, struk tetap bisa dicetak lewat dialog cetak browser.</p>
         <div class="form-grid">
           <div class="field"><label for="sPaper">Lebar kertas</label><select id="sPaper"><option value="32">58 mm (32 karakter)</option><option value="48">80 mm (48 karakter)</option></select></div>
-          <div class="field"><label for="sAutoPrint">Cetak otomatis setelah bayar</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
-          <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="1">Sama dengan struk digital (logo, watermark, QR keaslian)</option><option value="0">Teks biasa (lebih cepat)</option></select></div>
+          <div class="field"><label for="sAfterPay">Setelah kasir menekan Bayar</label><select id="sAfterPay"><option value="pick">Tampilkan pilihan: cetak struk fisik atau kirim struk digital</option><option value="print">Langsung cetak struk fisik</option><option value="none">Tidak melakukan apa-apa</option></select></div>
+          <div class="field"><label for="sAutoPrint">Cetak otomatis bukti deposit</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
+          <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="text">Teks biasa (huruf besar, logo, kode keaslian)</option><option value="img">Gambar modern (watermark &amp; QR, huruf lebih kecil)</option></select></div>
           <div class="field"><label for="sLogo">Logo di atas struk</label><select id="sLogo"><option value="1">Tampilkan</option><option value="0">Tidak</option></select></div>
           <div class="field"><label for="sAutoShift">Cetak otomatis struk total saat tutup shift</label><select id="sAutoShift"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
         </div>
@@ -810,7 +821,7 @@ let kons=store.get("kons",[]);const saveKons=()=>store.set("kons",kons);
 let members=store.get("members",[]);const saveMembers=()=>store.set("members",members);
 // kontak WhatsApp pelanggan: setiap nomor yang pernah dikirimi struk digital (untuk broadcast). id = nomor 62…
 let contacts=store.get("contacts",null);const saveContacts=()=>store.set("contacts",contacts);
-// deposit member: {id,member,memberName,code,type:"Isi"|"Pakai"|"Kembali"|"Tarik",amount (+ menambah saldo, - mengurangi),method,time,shift,by,trxNo,saldo,synced}
+// deposit member: {id,member,memberName,code,type:"Isi"|"Pakai"|"Kembali"|"Tarik"|"Hangus",amount (+ menambah saldo, - mengurangi),method,time,shift,by,trxNo,saldo,synced}
 let deps=store.get("deps",[]);const saveDeps=()=>store.set("deps",deps);
 const SALDO="Saldo member";
 // pembayaran campuran: tr.split=[{m:"Saldo member",a},{m:"Tunai"|"QRIS"|"Transfer",a}]; transaksi lama memakai satu metode
@@ -857,8 +868,8 @@ function renderDivTabs(){
 function show(v){
   if(OWNER_VIEWS.includes(v)&&(!me||me.role!=="owner")){toast("Hanya pemilik yang bisa membuka halaman ini");v="pos"}
   document.querySelectorAll(".nav[data-view]").forEach(b=>{if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  ["pos","menu","member","stock","report","settings"].forEach(k=>$("#v-"+k).hidden=k!==v);
-  if(v==="stock")renderStock(); if(v==="menu")renderMenu(); if(v==="report")renderReport(); if(v==="settings")fillSettings(); if(v==="member")renderMembers(); if(v==="pos")renderPos();
+  ["pos","menu","member","cust","stock","report","settings"].forEach(k=>$("#v-"+k).hidden=k!==v);
+  if(v==="stock")renderStock(); if(v==="menu")renderMenu(); if(v==="report")renderReport(); if(v==="settings")fillSettings(); if(v==="member")renderMembers();if(v==="cust")renderContacts(); if(v==="pos")renderPos();
 }
 
 // ---------- kasir ----------
@@ -1045,15 +1056,20 @@ function wrap(s,W){const words=String(s).split(" ");const res=[];let cur="";word
 
 // struk yang dibuka lagi dari laporan dicetak dengan tanda SALINAN (bukan struk asli), supaya tidak dipakai dua kali
 function showReceipt(tr,fresh){
+  const ap=cfg.afterPay||"pick",pick=fresh&&!tr.sample&&ap==="pick";
   const txt=receiptText(tr,!fresh).join("\n");
   modal(`<h3>${fresh?"Pembayaran berhasil":"Struk "+tr.no}</h3>
     ${fresh&&cashOf(tr)?`<div class="change"><span>Kembalian</span><b class="num">${rp(tr.change)}</b></div>`:""}
-    ${waBox("rWa",trxPhone(tr),1)}
+    ${pick?`<p class="hint" style="margin:0">Pilih struk untuk pelanggan:</p><div class="pickstruk"><button class="btn" id="rPickP"><span>🖨️</span>Cetak struk fisik<small>${printer?"printer tersambung":"printer belum tersambung"}</small></button><button class="btn" id="rPickD"><span>💬</span>Kirim struk digital<small>gambar ke WhatsApp</small></button></div>`:""}
+    <div id="rWaBox"${pick&&!waNum(trxPhone(tr))?" hidden":""}>${waBox("rWa",trxPhone(tr),1)}</div>
     <div class="receipt">${rlogo()}${esc(txt)}</div>
     <div class="row">${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}<button class="btn ghost" id="rPrint">Cetak struk</button><button class="btn primary" data-close>${fresh?"Pesanan baru":"Tutup"}</button></div>`);
   $("#rPrint").onclick=()=>printReceipt(tr,!fresh);if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
   waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr)},(n,text)=>sendReceiptImg(tr,!fresh,n,text));
-  if(fresh&&+cfg.autoPrint&&printer)printReceipt(tr);
+  if(pick){
+    $("#rPickP").onclick=()=>{$("#rPickP").setAttribute("aria-pressed","true");$("#rPickP").querySelector("small").textContent="✓ dicetak, ketuk lagi untuk ulang";printReceipt(tr)};
+    $("#rPickD").onclick=()=>{$("#rPickD").setAttribute("aria-pressed","true");$("#rWaBox").hidden=false;const n=waNum($("#rWaN").value);if(n)$("#rWa").click();else{$("#rWaN").focus();toast("Ketik no WhatsApp pelanggan, lalu ketuk Kirim struk")}}}
+  if(fresh&&ap==="print"&&printer)printReceipt(tr);
   if(fresh&&+cfg.waAuto&&tr.member&&waNum(trxPhone(tr)))setTimeout(()=>{const n=waNum(trxPhone(tr));
     saveContact(n,tr);if(APP&&APP.shareImage)sendReceiptImg(tr,false,n,()=>receiptWa(tr,false));else openWa(waLink(n,receiptWa(tr,false)))},600);
 }
@@ -1080,7 +1096,7 @@ function escpos(lines,withLogo){
 }
 const useLogo=()=>+(cfg.receiptLogo??1)===1;
 const rlogo=()=>useLogo()?`<img class="rlogo" src="logo-kartu.svg" alt="">`:"";
-const printImg=()=>+(cfg.printImg??1)===1;
+const printImg=()=>cfg.printMode==="img"; // bawaan: teks biasa (huruf printer besar); gambar hanya bila dipilih
 async function printReceipt(tr,copy){if(!printImg()||tr.sample)return printLines(receiptText(tr,copy),useLogo());
   let r;try{r=await receiptRaster(tr,copy)}catch(e){console.warn(e);return printLines(receiptText(tr,copy),useLogo())}
   if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
@@ -1327,8 +1343,8 @@ function renderReport(){
 }
 
 // ---------- pengaturan ----------
-function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=String(cfg.printImg??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
-$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printImg:+$("#sPrintImg").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
+function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAfterPay").value=cfg.afterPay||"pick";$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=cfg.printMode==="img"?"img":"text";$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
+$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,afterPay:$("#sAfterPay").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printMode:$("#sPrintImg").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
 $("#sDev").onchange=()=>{const v=$("#sDev").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2);if(v){store.set("devcode",v);toast("Kode perangkat: "+v)}$("#sDev").value=devCode();renderPos()};
 $("#testSheet").onclick=async()=>{const url=$("#sSheet").value.trim(),key=$("#sKey").value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(url))return shUi("URL Web App harus seperti https://script.google.com/macros/s/…/exec");
   shUi("Mengetes…");$("#shDot").classList.remove("bad");
@@ -1596,7 +1612,7 @@ function closeShiftForm(){
     s.refund={n:rf.length,total:rf.reduce((a,r)=>a+r.amount,0),cash:rfCash,sub:rf.reduce((a,r)=>a+r.sub,0),hppBack:rf.reduce((a,r)=>a+r.hppBack,0),list:rf.map(r=>({no:r.trxNo,amount:r.amount,method:r.method,reason:r.reason,by:r.approvedBy}))};
     s.byDiv=divSales(list,rf);s.items=shiftItems(list,rf);
     const dp=deps.filter(x=>x.shift===s.id&&(x.type==="Isi"||x.type==="Tarik")),dpCash=dp.filter(x=>x.method==="Tunai").reduce((a,x)=>a+x.amount,0);
-    s.deposit={n:dp.filter(x=>x.type==="Isi").length,isi:dp.filter(x=>x.type==="Isi").reduce((a,x)=>a+x.amount,0),tarik:-dp.filter(x=>x.type==="Tarik").reduce((a,x)=>a+x.amount,0),cash:dpCash,
+    s.deposit={n:dp.filter(x=>x.type==="Isi").length,isi:dp.filter(x=>x.type==="Isi").reduce((a,x)=>a+x.amount,0),tarik:-dp.filter(x=>x.type==="Tarik").reduce((a,x)=>a+x.amount,0),hangus:-deps.filter(x=>x.shift===s.id&&x.type==="Hangus").reduce((a,x)=>a+x.amount,0),cash:dpCash,
       byMethod:dp.filter(x=>x.type==="Isi").reduce((o,x)=>(o[x.method]=(o[x.method]||0)+x.amount,o),{})};
     Object.assign(s,{end:new Date().toISOString(),counted:+raw,cashSales:cash,nonCash:list.reduce((a,t)=>a+t.total,0)-cash,byMethod,trxCount:list.length,
       expTotal:ex.reduce((a,x)=>a+x.amount,0),expCash:exCash,expected:s.openCash+cash-exCash-rfCash+dpCash,closedBy:me.name,
@@ -1630,7 +1646,7 @@ function shiftLines(s){
     "PEMBAYARAN",...Object.entries(s.byMethod).map(([m,v])=>lr(m,n(v))),lr("TOTAL PENJUALAN",n(gross)),...(rfT?[lr("Refund","-"+n(rfT)),lr("TOTAL BERSIH",n(gross-rfT))]:[]),line,
     ...(s.byDiv&&s.byDiv["Ice Cream"]?["PER BAGIAN (sblm pajak)",...DIVS.map(d=>lr(d,n(s.byDiv[d]||0))),line]:[]),
     ...(s.refund&&s.refund.n?["REFUND",...s.refund.list.map(r=>lr(r.no+(r.method==="Tunai"?"":"*"),"-"+n(r.amount))),lr("Total refund","-"+n(s.refund.total)),line]:[]),
-    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik)?["DEPOSIT MEMBER (bukan omzet)",...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>lr("Isi "+m,n(v))),...(s.deposit.tarik?[lr("Tarik saldo","-"+n(s.deposit.tarik))]:[]),line]:[]),
+    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?["DEPOSIT MEMBER (bukan omzet)",...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>lr("Isi "+m,n(v))),...(s.deposit.tarik?[lr("Tarik saldo","-"+n(s.deposit.tarik))]:[]),...(s.deposit.hangus?[lr("Saldo hangus (hapus)","-"+n(s.deposit.hangus))]:[]),line]:[]),
     ...(shiftExps(s).length?["PENGELUARAN",...shiftExps(s).map(x=>lr(x.cat+(x.src==="Laci"?"":"*"),n(x.amount))),lr("Total pengeluaran",n(s.expTotal||0)),line]:[]),
     ...(s.hpp?[lr("Penjualan (tanpa pajak)",n(s.netSales)),lr("HPP",n(s.hpp)),lr("LABA KOTOR",n(s.netSales-s.hpp)),line]:[]),
     ...(s.kode&&s.kode.n?["MEMBER ISTIMEWA",...s.kode.list.map(x=>lr(`${x.name}`.slice(0,W-10),"-"+n(x.disc))),lr(`Potongan (${s.kode.n}x)`,n(s.kode.disc)),line]:[]),
@@ -2003,7 +2019,7 @@ function saveContact(n,tr){n=waNum(n);if(!n)return;contacts=contacts||[];
   if(!c){c={id:n,name:"",first:now,last:now,sends:0,trxs:[],total:0};contacts.push(c)}
   if(name&&!c.name)c.name=name;c.last=now;c.sends=(c.sends||0)+1;
   if(tr&&tr.no&&!(c.trxs||[]).includes(tr.no)){c.trxs=[...(c.trxs||[]),tr.no].slice(-50);c.total=(c.total||0)+(+tr.total||0)}
-  saveContacts();if(!$("#v-member").hidden)renderContacts()}
+  saveContacts();if(!$("#v-cust").hidden)renderContacts()}
 if(!contacts){contacts=[];trx.forEach(tr=>{const n=waNum(tr.wa);if(!n)return;let c=contacts.find(x=>x.id===n);
   if(!c){c={id:n,name:"",first:tr.time,last:tr.time,sends:0,trxs:[],total:0};contacts.push(c)}
   if(!c.name&&tr.customer)c.name=tr.customer;if(tr.time>c.last)c.last=tr.time;if(tr.time<c.first)c.first=tr.time;c.sends++;c.trxs.push(tr.no);c.total+=+tr.total||0});saveContacts()}
@@ -2025,8 +2041,9 @@ function exportContacts(kind){const list=waContacts();if(!list.length)return toa
 function renderContacts(){const box=$("#waContacts");if(!box)return;const list=waContacts(),owner=me&&me.role==="owner";
   $("#waCount").textContent=list.length;$("#waExport").hidden=!owner;
   const q=$("#waQ").value.trim().toLowerCase(),rows=list.filter(c=>!q||(c.name||"").toLowerCase().includes(q)||c.id.includes(q.replace(/\D/g,"")||"\u0000"));
-  box.innerHTML=rows.slice(0,200).map(c=>`<tr><td>${esc(c.name||"-")}${c.member?` <span class="pill ok">${esc(c.member)}</span>`:""}</td><td class="num">${esc(fmtWa(c.id))}</td><td class="r num">${c.sends||0}</td><td class="r num">${rp(c.total||0)}</td><td>${c.last?esc(new Date(c.last).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})):"-"}</td></tr>`).join("")
-    ||`<tr><td colspan="5" class="hint" style="padding:18px 8px">${list.length?"Tidak ada yang cocok.":"Belum ada kontak. Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp pelanggan."}</td></tr>`;
+  box.innerHTML=rows.slice(0,200).map(c=>`<tr><td>${esc(c.name||"-")}${c.member?` <span class="pill ok">${esc(c.member)}</span>`:""}</td><td class="num">${esc(fmtWa(c.id))}</td><td class="r num">${c.sends||0}</td><td class="r num">${rp(c.total||0)}</td><td>${c.last?esc(new Date(c.last).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})):"-"}</td><td class="r"><button class="btn sm wachat" data-wc="${c.id}">💬 Chat</button></td></tr>`).join("")
+    ||`<tr><td colspan="6" class="hint" style="padding:18px 8px">${list.length?"Tidak ada yang cocok.":"Belum ada kontak. Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp pelanggan."}</td></tr>`;
+  box.querySelectorAll("[data-wc]").forEach(b=>b.onclick=()=>{const c=list.find(x=>x.id===b.dataset.wc);openWa(waLink(c.id,`Halo Kak ${firstName(c.name)||""} 👋\n\n`.replace("Kak  ","Kak ")))});
   renderMsgCards()}
 // ---------- kirim pesan WhatsApp: MEMBER (boleh memuat saldo) dan PELANGGAN UMUM (tanpa saldo) dipisah ----------
 // Pesan dibuka satu per satu di WhatsApp Business (wa.me) dengan teks siap kirim; tidak memakai gateway tidak resmi (risiko nomor diblokir).
@@ -2192,16 +2209,85 @@ async function receiptCanvas(tr,copy){
   return {c,px,py,pw,ph};
 }
 async function receiptImage(tr,copy){return (await receiptCanvas(tr,copy)).c.toDataURL("image/jpeg",.92)}
-// struk CETAK dengan desain yang sama: kertas struk digital dipotong, diperkecil ke lebar printer (58 mm = 384 titik, 80 mm = 576 titik),
-// lalu dijadikan hitam-putih (teks tegas, watermark/garis samar jadi titik halus) dan dikirim sebagai gambar GS v 0 per potongan.
-const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-async function receiptRaster(tr,copy){const {c,px,py,pw,ph}=await receiptCanvas(tr,copy),W=+cfg.paper===48?576:384,H=Math.round(ph*W/pw);
-  const o=document.createElement("canvas");o.width=W;o.height=H;const x=o.getContext("2d",{willReadFrequently:true});x.fillStyle="#fff";x.fillRect(0,0,W,H);x.imageSmoothingQuality="high";
-  x.drawImage(c,px,py,pw,ph,0,0,W,H);const d=x.getImageData(0,0,W,H).data,bw=W/8,out=new Uint8Array(bw*H);
-  for(let y=0;y<H;y++)for(let i=0;i<W;i++){const k=(y*W+i)*4,l=.299*d[k]+.587*d[k+1]+.114*d[k+2];
-    const blk=l<150||(l<252&&(l-150)/102*16<BAYER[(y&3)*4+(i&3)]);if(blk)out[y*bw+(i>>3)]|=0x80>>(i&7)}
-  const im=x.createImageData(W,H);for(let y=0;y<H;y++)for(let i=0;i<W;i++){const v=out[y*bw+(i>>3)]&(0x80>>(i&7))?0:255,k=(y*W+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}
-  x.putImageData(im,0,0);return {bw,h:H,data:out,url:o.toDataURL("image/png")}}
+// struk CETAK: desain modern khusus printer thermal (hitam-putih murni, digambar langsung di lebar printer 384/576 titik supaya tajam).
+// Pengaman: pita mikroteks + garis keamanan atas-bawah, watermark diagonal berupa titik halus, kode keaslian dalam blok hitam, QR keaslian, tanda SALINAN.
+async function receiptRaster(tr,copy){
+  const W=+cfg.paper===48?576:384,k=W/384,P=Math.round(14*k),IW=W-P*2,seal=sealOf(tr),qrN=!!seal&&typeof qrcode==="function";
+  const F="'Plus Jakarta Sans',Inter,Roboto,'Helvetica Neue',Arial,sans-serif";
+  try{await Promise.all([800,700,500].map(w=>document.fonts.load(`${w} 20px 'Plus Jakarta Sans'`)))}catch(e){}
+  const logo=useLogo()?await logoBw():null,n=v=>Math.round(v).toLocaleString("id-ID"),d=new Date(tr.time);
+  const c=document.createElement("canvas");c.width=W;c.height=Math.round(5000*k);const x=c.getContext("2d",{willReadFrequently:true});
+  x.fillStyle="#fff";x.fillRect(0,0,W,c.height);x.fillStyle="#000";x.strokeStyle="#000";x.textBaseline="alphabetic";
+  const fnt=(w,sz)=>x.font=`${w} ${Math.round(sz*k)}px ${F}`;
+  const txt=(t,X,Y,al="left",col="#000")=>{x.textAlign=al;x.fillStyle=col;x.fillText(t,X,Y)};
+  const rr=(X,Y,w,h,r,fill=true)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h);fill?x.fill():x.stroke()};
+  const wrapW=(t,max)=>{const out=[];let cur="";String(t).split(" ").forEach(w=>{const tt=(cur+" "+w).trim();if(x.measureText(tt).width>max&&cur){out.push(cur);cur=w}else cur=tt});if(cur)out.push(cur);return out};
+  const dots=(Y)=>{for(let i=P;i<W-P;i+=Math.round(6*k))x.fillRect(i,Y,Math.max(3,Math.round(3*k)),Math.max(2,Math.round(2*k)))};
+  const lr=(l,r,Y,wl=500,wr=700,sz=15)=>{fnt(wl,sz);txt(l,P,Y);fnt(wr,sz);txt(r,W-P,Y,"right")};
+  // pita keamanan: mikroteks di antara garis tipis + garis zig-zag halus
+  const micro=(Y)=>{x.save();x.beginPath();x.rect(P,Y-2,IW,Math.round(22*k));x.clip();x.fillRect(P,Y,IW,1);x.font=`${Math.max(6,Math.round(6*k))}px ${F}`;txt(("BATANG GARING · "+(tr.no||"")+" · "+(seal||"")+" · ").repeat(14),P,Y+Math.round(8*k));x.textAlign="left";
+    x.fillRect(P,Y+Math.round(10*k),IW,1);x.lineWidth=1;x.beginPath();for(let i=0;i<=IW;i+=Math.round(4*k)){const yy=Y+Math.round(14*k)+((i/Math.round(4*k))%2?Math.round(3*k):0);i?x.lineTo(P+i,yy):x.moveTo(P,yy)}x.stroke();x.restore()};
+  let y=Math.round(6*k);micro(y);y+=Math.round(24*k);
+  // header blok hitam: logo dalam lingkaran putih + nama toko
+  const hh=Math.round((logo?96:70)*k);rr(P,y,IW,hh,Math.round(14*k));
+  let tx=P+Math.round(14*k);if(logo){const ls=hh-Math.round(16*k),lx=P+Math.round(8*k),ly=y+Math.round(8*k);x.fillStyle="#fff";x.beginPath();x.arc(lx+ls/2,ly+ls/2,ls/2,0,7);x.fill();
+    const li=ls*.86;x.drawImage(logo,lx+(ls-li)/2,ly+(ls-li)/2,li,li);tx=lx+ls+Math.round(12*k)}
+  const name=String(cfg.name||"Batang Garing");fnt(800,22);let nl=wrapW(name,W-P-tx-Math.round(10*k));if(nl.length>2){fnt(800,18);nl=wrapW(name,W-P-tx-Math.round(10*k)).slice(0,2)}
+  const sub=copy?"SALINAN STRUK":"STRUK BELANJA",blockH=nl.length*Math.round(24*k)+Math.round(20*k);let ty=y+(hh-blockH)/2+Math.round(19*k);
+  nl.forEach(l=>{txt(l,tx,ty,"left","#fff");ty+=Math.round(24*k)});fnt(800,11);
+  if(copy){const sw=x.measureText(sub).width+Math.round(14*k);x.fillStyle="#fff";rr(tx,ty-Math.round(12*k),sw,Math.round(17*k),Math.round(8*k));txt(sub,tx+Math.round(7*k),ty,"left","#000")}
+  else txt(sub.split("").join(" "),tx,ty,"left","#fff");
+  y+=hh+Math.round(12*k);
+  if(cfg.addr){fnt(600,12);wrapW(cfg.addr,IW).forEach(l=>{txt(l,W/2,y+Math.round(10*k),"center");y+=Math.round(16*k)});y+=Math.round(4*k)}
+  // info transaksi 2 kolom
+  const info=[["No struk",tr.no||"-"],["Tanggal",d.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})],["Jam",jam(d)+(TZ?" "+TZ:"")],...(tr.cashier?[["Kasir",tr.cashier]]:[]),
+    ...(tr.table?[[tr.table==="TA"?"Pesanan":"Meja",tr.table==="TA"?"Bawa pulang":String(tr.table)]]:[]),...(tr.customer?[["Nama",tr.customer]]:[]),...(tr.member?[["Member "+tr.member.tier,tr.member.name]]:[])];
+  const colW=IW/2;for(let i=0;i<info.length;i+=2){[0,1].forEach(j=>{const it=info[i+j];if(!it)return;const X=P+j*colW;fnt(600,12);txt(it[0],X,y+Math.round(11*k));fnt(700,14);
+      let v=it[1];while(x.measureText(v).width>colW-Math.round(8*k)&&v.length>3)v=v.slice(0,-2)+"…";txt(v,X,y+Math.round(28*k))});y+=Math.round(36*k)}
+  y+=Math.round(2*k);x.fillRect(P,y,IW,Math.max(2,Math.round(2*k)));y+=Math.round(12*k);
+  // daftar item
+  tr.items.forEach((i,ix)=>{fnt(700,15);const nmW=IW-Math.round(96*k);const ls=wrapW(i.name,nmW);
+    ls.forEach((l,li)=>{txt(l,P,y+Math.round(15*k));if(li===0){txt(n(i.qty*i.price),W-P,y+Math.round(15*k),"right")}y+=Math.round(19*k)});
+    fnt(600,12);txt(`${i.qty} × ${n(i.price)}`,P,y+Math.round(10*k));y+=Math.round(18*k);
+    if(ix<tr.items.length-1){dots(y);y+=Math.round(9*k)}});
+  y+=Math.round(4*k);x.fillRect(P,y,IW,Math.max(2,Math.round(2*k)));y+=Math.round(20*k);
+  lr("Subtotal",n(tr.gross||tr.sub),y);y+=Math.round(21*k);
+  const kd=tr.kode?tr.kode.disc:0;
+  if(tr.disc-kd){lr(tr.member?discLabel(tr.member.tier,tr.member.bday?tr.member.pct-tr.member.bday:tr.member.pct,tr.member.bday||0):"Diskon member","-"+n(tr.disc-kd),y);y+=Math.round(21*k)}
+  if(kd){lr("Member Istimewa","-"+n(kd),y);y+=Math.round(17*k);fnt(600,12);txt(`${tr.kode.item} jadi ${n(tr.kode.to)}`,P,y);y+=Math.round(19*k)}
+  if(tr.tax){lr(`Pajak ${cfg.tax}%`,n(tr.tax),y);y+=Math.round(21*k)}
+  // TOTAL blok hitam
+  const th=Math.round(50*k);rr(P,y-Math.round(6*k),IW,th,Math.round(12*k));fnt(700,13);txt("TOTAL",P+Math.round(14*k),y+th/2-Math.round(6*k)+Math.round(5*k),"left","#fff");
+  fnt(800,26);txt("Rp"+n(tr.total),W-P-Math.round(14*k),y+th/2-Math.round(6*k)+Math.round(9*k),"right","#fff");y+=th+Math.round(14*k);
+  if(tr.split){tr.split.forEach(pp=>{lr(pp.m==="Tunai"?"Tunai diterima":pp.m,n(pp.m==="Tunai"?tr.paid:pp.a),y);y+=Math.round(20*k)});if(tr.split.some(pp=>pp.m==="Tunai")){lr("Kembali",n(tr.change),y);y+=Math.round(20*k)}}
+  else{lr(tr.method,n(tr.paid),y);y+=Math.round(20*k);if(tr.method==="Tunai"){lr("Kembali",n(tr.change),y);y+=Math.round(20*k)}}
+  const rfs=tr.no?refunds.filter(r=>r.trxNo===tr.no):[];
+  if(rfs.length){rfs.forEach(r=>{lr("Refund "+new Date(r.time).toLocaleDateString("id-ID",{day:"2-digit",month:"short"}),"-"+n(r.amount),y);y+=Math.round(20*k)});lr("BERSIH","Rp"+n(tr.total-rfs.reduce((a,r)=>a+r.amount,0)),y,800,800);y+=Math.round(22*k)}
+  if(tr.member&&tr.saldo!=null){y+=Math.round(4*k);const bh=Math.round(54*k);x.lineWidth=Math.max(2,Math.round(2*k));rr(P+1,y,IW-2,bh,Math.round(12*k),false);
+    fnt(600,12);txt("Kartu "+tr.member.tier+" · "+maskCode(tr.member.code),P+Math.round(12*k),y+Math.round(20*k));fnt(600,12);txt("Sisa saldo deposit",P+Math.round(12*k),y+Math.round(40*k));
+    fnt(800,18);txt("Rp"+n(tr.saldo),W-P-Math.round(12*k),y+Math.round(36*k),"right");y+=bh+Math.round(10*k)}
+  // blok keaslian: QR di kiri, kode di kanan
+  if(seal){y+=Math.round(6*k);const qs=qrN?Math.round(124*k):0,bh=Math.max(qs+Math.round(16*k),Math.round(92*k));x.lineWidth=Math.max(2,Math.round(2*k));rr(P+1,y,IW-2,bh,Math.round(14*k),false);
+    let rx=P+Math.round(14*k);
+    if(qrN){const qr=qrcode(0,"M");qr.addData(sealQr(tr));qr.make();const m=qr.getModuleCount(),cell=Math.floor(qs/(m+2)),q2=cell*(m+2),qx=P+Math.round(8*k),qy=y+(bh-q2)/2;x.fillStyle="#000";
+      for(let r=0;r<m;r++)for(let cc=0;cc<m;cc++)if(qr.isDark(r,cc))x.fillRect(qx+(cc+1)*cell,qy+(r+1)*cell,cell,cell);rx=qx+q2+Math.round(8*k)}
+    const rw=W-P-Math.round(12*k)-rx;let yy=y+Math.round(24*k);fnt(800,11);txt("KODE KEASLIAN",rx,yy);yy+=Math.round(8*k);
+    fnt(800,19);const cwid=Math.min(rw,x.measureText(seal).width+Math.round(16*k));rr(rx,yy,cwid,Math.round(28*k),Math.round(8*k));txt(seal,rx+cwid/2,yy+Math.round(20*k),"center","#fff");yy+=Math.round(44*k);
+    fnt(600,12);wrapW("Pindai QR di kasir untuk cek keaslian struk",rw).forEach(l=>{txt(l,rx,yy);yy+=Math.round(14*k)});
+    y+=bh+Math.round(14*k)}
+  if(cfg.footer){fnt(700,14);wrapW(cfg.footer,IW).forEach(l=>{txt(l,W/2,y+Math.round(12*k),"center");y+=Math.round(19*k)});y+=Math.round(6*k)}
+  micro(y);y+=Math.round(26*k);
+  const H=Math.ceil(y);
+  // watermark diagonal: masker teks lalu dicetak sebagai titik jarang (tampak abu-abu muda di kertas thermal)
+  const mk=document.createElement("canvas");mk.width=W;mk.height=H;const mx=mk.getContext("2d",{willReadFrequently:true});
+  mx.translate(W/2,H/2);mx.rotate(-Math.PI/7);mx.font=`800 ${Math.round(24*k)}px ${F}`;mx.textAlign="center";mx.textBaseline="middle";mx.fillStyle="#000";
+  const wm="BATANG GARING  ✦  ASLI  ✦  ",dg=Math.hypot(W,H);for(let yy=-dg/2,j=0;yy<dg/2;yy+=Math.round(70*k),j++)mx.fillText(wm.repeat(5),(j%2)*Math.round(60*k),yy);
+  const md=mx.getImageData(0,0,W,H).data,dd=x.getImageData(0,0,W,H).data,bw=W/8,out=new Uint8Array(bw*H);
+  for(let yy=0;yy<H;yy++)for(let i=0;i<W;i++){const q=(yy*W+i)*4,l=.299*dd[q]+.587*dd[q+1]+.114*dd[q+2];
+    const blk=l<150||(md[q+3]>128&&yy%3===0&&(i+(yy%6?0:1))%3===0);if(blk)out[yy*bw+(i>>3)]|=0x80>>(i&7)}
+  const o=document.createElement("canvas");o.width=W;o.height=H;const ox=o.getContext("2d");const im=ox.createImageData(W,H);
+  for(let yy=0;yy<H;yy++)for(let i=0;i<W;i++){const v=out[yy*bw+(i>>3)]&(0x80>>(i&7))?0:255,q=(yy*W+i)*4;im.data[q]=im.data[q+1]=im.data[q+2]=v;im.data[q+3]=255}
+  ox.putImageData(im,0,0);return {bw,h:H,data:out,url:o.toDataURL("image/png")}}
 function escposImage(r){const b=[0x1b,0x40,0x1b,0x61,1];for(let y=0;y<r.h;y+=96){const h=Math.min(96,r.h-y);b.push(0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,h&255,h>>8);
     const seg=r.data.subarray(y*r.bw,(y+h)*r.bw);for(let i=0;i<seg.length;i++)b.push(seg[i])}
   b.push(0x1b,0x61,0,0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);return new Uint8Array(b)}
@@ -2230,7 +2316,7 @@ function waText(s){
     ...(s.low&&s.low.length?[`*Stok menipis, perlu belanja:*`,...s.low.map(x=>`- ${x}`),``]:[]),
     ...(s.kode&&s.kode.n?[`*Member Istimewa* (${s.kode.n}x, potongan ${rp(s.kode.disc)})`,...s.kode.list.map(x=>`- ${x.name}: ${x.item} ${rp(x.price)} → ${rp(x.to)} (${x.no})`),``]:[]),
     ...(s.kons&&s.kons.qty?[`*Konsumsi owner & pegawai* (${s.kons.qty} item)`,...s.kons.people.map(p=>`- ${p.who}: ${p.items} (${rp(p.value)})`),`Nilai jual: ${rp(s.kons.value)} · HPP: ${rp(s.kons.hpp)}`,``]:[]),
-    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik)?[`*Deposit member* (bukan omzet)`,...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>`- Isi via ${m}: ${rp(v)}`),...(s.deposit.tarik?[`- Tarik saldo: -${rp(s.deposit.tarik)}`]:[]),``]:[]),
+    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?[`*Deposit member* (bukan omzet)`,...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>`- Isi via ${m}: ${rp(v)}`),...(s.deposit.tarik?[`- Tarik saldo: -${rp(s.deposit.tarik)}`]:[]),...(s.deposit.hangus?[`- Saldo hangus (member dihapus): -${rp(s.deposit.hangus)}`]:[]),``]:[]),
     ...(s.unpaid&&s.unpaid.n?[`*Pesanan belum dibayar:* ${s.unpaid.n} (${rp(s.unpaid.total)})`,``]:[]),
     `*Kas laci*`,`Modal awal: ${rp(s.openCash)}`,`+ Penjualan tunai: ${rp(s.cashSales)}`,`- Pengeluaran dari laci: ${rp(s.expCash||0)}`,...(s.refund&&s.refund.cash?[`- Refund tunai: ${rp(s.refund.cash)}`]:[]),...(s.deposit&&s.deposit.cash?[`${s.deposit.cash<0?"-":"+"} Deposit member tunai: ${rp(Math.abs(s.deposit.cash))}`]:[]),`= Seharusnya: ${rp(s.expected)}`,`Dihitung kasir: ${rp(s.counted)}`,
     `Selisih: *${d===0?"PAS":(d>0?"LEBIH ":"KURANG ")+rp(Math.abs(d))}*`,``,`Bersih shift (penjualan - pengeluaran): *${omzet<(s.expTotal||0)?"-":""}${rp(Math.abs(omzet-(s.expTotal||0)))}*`].join("\n");
@@ -2352,7 +2438,7 @@ function remindText(m,v){const sal=saldoOf(m.id),nm=String(m.name||"").split(" "
   return `Halo Kak ${nm} 👋\n\nKami dari ${cfg.name} kangen nih! Sudah ${v.days} hari Kakak belum mampir.${sal>0?`\n\nSaldo deposit member Kakak masih *${rp(sal)}* dan bisa langsung dipakai untuk pesan kopi favorit.`:""}${isIst(m)?"":`\nJangan lupa, sebagai member ${m.tier||"Gold"} Kakak dapat diskon ${memberPct(m)}%.`}\n\nDitunggu kedatangannya ya ☕ Terima kasih!`}
 function remindMember(id){const m=members.find(x=>x.id===id);if(!m)return;const n=waNum(m.phone);if(!n)return toast("Member ini belum punya nomor WhatsApp. Isi lewat Ubah (pemilik).");
   const v=visitInfo(m,memberStats());openWa(waLink(n,remindText(m,v)));m.remindAt=new Date().toISOString();m.remindBy=me?.name||"";saveMembers();renderMembers()}
-function renderMembers(){renderContacts();
+function renderMembers(){
   const act=members.filter(m=>m.active!==false),st=memberStats(),d=new Date(),from=new Date(d.getFullYear(),d.getMonth(),1),owner=isOwner();
   const mt=trx.filter(t=>t.member&&!t.sample&&new Date(t.time)>=from);
   $("#kMemGold").textContent=act.filter(m=>m.tier==="Gold"||!m.tier).length;$("#kMemPlat").textContent=act.filter(m=>m.tier==="Platinum").length;
@@ -2435,11 +2521,13 @@ function memberForm(id,manual){
   if($("#mfIst")){$("#mfIst").onchange=()=>{$("#mfPinBox").hidden=!istOn();if($("#mfTier"))$("#mfTier").disabled=istOn();if(byDep){$("#mfPickBox").hidden=istOn();$("#mfDepBox").hidden=!istOn();$("#mfDep").value=istOn()?"":(pickTier?(+(pickTier==="Platinum"?cfg.depPlat:cfg.depGold)).toLocaleString("id-ID"):"")}depInfo()};if(typeof onlyDigits==="function")onlyDigits()}
   if($("#mfDep")){moneyIn($("#mfDep"));const f=$("#mfDep").oninput;$("#mfDep").oninput=()=>{f();depInfo()};
     document.querySelectorAll("#mfQuick [data-qa]").forEach(b=>b.onclick=()=>{$("#mfDep").value=(+b.dataset.qa).toLocaleString("id-ID");depInfo()})}
-  if($("#mfDel"))$("#mfDel").onclick=()=>{const sal=saldoOf(m.id);if(sal>0)return $("#mfErr").textContent=`Saldo masih ${rp(sal)}. Tarik saldonya dulu lewat Deposit, baru member bisa dihapus.`;
-    if(!$("#mfDel").dataset.sure){$("#mfDel").dataset.sure=1;$("#mfDel").textContent="Yakin hapus? Ketuk lagi";return}
+  if($("#mfDel"))$("#mfDel").onclick=()=>{if(!isOwner())return toast("Hanya pemilik yang bisa menghapus member");const sal=saldoOf(m.id);
+    if(!$("#mfDel").dataset.sure){$("#mfDel").dataset.sure=1;$("#mfDel").textContent=sal>0?`Hapus & hanguskan ${rp(sal)}`:"Yakin hapus? Ketuk lagi";
+      if(sal>0){$("#mfErr").textContent=`Saldo deposit ${rp(sal)} akan hangus (tidak dikembalikan) dan tercatat di riwayat deposit & rekap shift. Ketuk tombol merah sekali lagi untuk menghapus.`}return}
+    if(sal>0)addDep(m,"Hangus",-sal,{note:"Member dihapus"});
     members=members.filter(x=>x.id!==m.id);saveMembers();if(cur.member===m.id)cur.member=null;
     let oc=0;orders.forEach(o=>{if(o.member===m.id){o.member=null;oc++}});if(oc)saveOrders();
-    closeModal();renderMembers();renderPosSoft();toast(`Member ${m.name} dihapus. Riwayat transaksi lama tetap tersimpan.`)};
+    closeModal();renderMembers();renderPosSoft();toast(`Member ${m.name} dihapus${sal>0?`, saldo ${rp(sal)} hangus`:""}. Riwayat transaksi lama tetap tersimpan.`)};
   if($("#mfNew"))$("#mfNew").onclick=()=>{if(!$("#mfNew").dataset.sure){$("#mfNew").dataset.sure=1;$("#mfNew").textContent="Yakin? Kartu lama tidak berlaku";return}
     m.code=memberCode();m.updated=new Date().toISOString();saveMembers();closeModal();renderMembers();toast("Kode kartu baru dibuat. Cetak dan kirim ulang kartunya.");cardModal(m.id)};
   $("#mfSave").onclick=once(async()=>{const name=$("#mfName").value.trim().replace(/\s+/g," "),phone=$("#mfPhone").value.trim(),err=t=>$("#mfErr").textContent=t;
@@ -2514,7 +2602,7 @@ function addDep(m,type,amount,o={}){const sh=openShift();
   const d={id:uid(),member:m.id,memberName:m.name,code:m.code,tier:m.tier,type,amount,method:o.method||"",time:new Date().toISOString(),shift:sh?sh.id:"",by:me?.name||"",trxNo:o.trxNo||"",note:o.note||"",synced:false};
   d.saldo=saldoOf(m.id)+amount;deps.push(d);saveDeps();
   return d}
-const DEP_LABEL={Isi:"Isi deposit",Pakai:"Bayar pakai saldo",Kembali:"Refund ke saldo",Tarik:"Tarik saldo"};
+const DEP_LABEL={Isi:"Isi deposit",Pakai:"Bayar pakai saldo",Kembali:"Refund ke saldo",Tarik:"Tarik saldo",Hangus:"Saldo hangus (member dihapus)"};
 function depLines(d){
   const W=+cfg.paper,line="-".repeat(W),n=v=>Math.round(v).toLocaleString("id-ID"),t=new Date(d.time);
   const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
@@ -2528,7 +2616,7 @@ function saldoLines(m){
   const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
   const center=x=>{x=String(x).slice(0,W);return " ".repeat(Math.max(0,Math.floor((W-x.length)/2)))+x};
   const h=deps.filter(x=>x.member===m.id).slice(-5).reverse(),dt=x=>new Date(x).toLocaleDateString("id-ID",{day:"2-digit",month:"2-digit",year:"2-digit"});
-  const SH={Isi:"Isi deposit",Pakai:"Belanja",Kembali:"Refund",Tarik:"Tarik saldo"};
+  const SH={Isi:"Isi deposit",Pakai:"Belanja",Kembali:"Refund",Tarik:"Tarik saldo",Hangus:"Saldo hangus"};
   return [center(cfg.name),center("INFO SALDO DEPOSIT"),line,lr("Tanggal",t.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})),lr("Jam",jam(t,true)+(TZ?" "+TZ:"")),lr("Kasir",me?me.name:(sh&&sh.name)||"-"),
     line,lr("Member",m.name),lr("Kode",maskCode(m.code)),lr("Level",m.tier),line,
     ...(h.length?["Riwayat terakhir",...h.map(x=>lr(dt(x.time)+" "+(SH[x.type]||x.type),(x.amount<0?"-":"+")+n(Math.abs(x.amount)))),line]:[]),
@@ -2829,7 +2917,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-87";
+const BUILD="2026-12-13-93";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
