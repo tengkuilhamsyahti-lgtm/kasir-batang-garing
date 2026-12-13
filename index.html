@@ -362,23 +362,25 @@ td.r,th.r{text-align:right}
 .tier{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:3px 9px;text-transform:uppercase}
 .tier.gold{background:linear-gradient(135deg,#b8860b,#f6d365);color:#241800}
 .tier.plat{background:linear-gradient(135deg,#2a313b,#aab4c1);color:#fff}
-.tierpick{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 6px}
-.tcard{position:relative;aspect-ratio:1.586;border-radius:16px;border:3px solid transparent;padding:14px 16px;text-align:left;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:transform .15s,box-shadow .15s,border-color .15s;font:inherit}
+.tierpick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:4px 0 6px}
+.tcard{position:relative;aspect-ratio:1.3;border-radius:14px;border:3px solid transparent;padding:10px 12px;text-align:left;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:transform .15s,box-shadow .15s,border-color .15s;font:inherit}
 .tcard::before{content:"";position:absolute;inset:-40% -20% auto auto;width:75%;height:120%;background:radial-gradient(closest-side,rgba(255,255,255,.45),transparent);transform:rotate(25deg);pointer-events:none}
-.tcard::after{content:"";position:absolute;right:16px;bottom:18px;width:34px;height:25px;border-radius:5px;background:linear-gradient(135deg,#f3e0a2,#b99443);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);opacity:.9}
+.tcard::after{display:none;content:"";position:absolute;right:16px;bottom:18px;width:34px;height:25px;border-radius:5px;background:linear-gradient(135deg,#f3e0a2,#b99443);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);opacity:.9}
 .tcard.gold{background:linear-gradient(135deg,#8a6208 0%,#d4a62a 35%,#f8e08e 55%,#c8951c 80%,#7a5406 100%);color:#2a1a00}
 .tcard.plat{background:linear-gradient(135deg,#1d232b 0%,#5b6675 35%,#d9dfe6 55%,#7d8896 78%,#262d36 100%);color:#fff}
+.tcard.ist{background:linear-gradient(135deg,#5e0b12 0%,#a3141f 35%,#e8505a 55%,#b3161f 78%,#58080f 100%);color:#fff}
+.tcard.ist .tc-name,.tcard.ist .tc-price,.tcard.ist .tc-sub{text-shadow:0 1px 2px rgba(0,0,0,.55)}
 .tcard .tc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;position:relative}
-.tcard .tc-name{font-weight:900;letter-spacing:.14em;font-size:20px;text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.tcard .tc-name{font-weight:900;letter-spacing:.08em;font-size:15px;text-shadow:0 1px 0 rgba(255,255,255,.25)}
 .tcard.plat .tc-name{text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .tcard .tc-store{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8;text-align:right}
 .tcard .tc-bot{position:relative}
-.tcard .tc-price{font-family:var(--f-mono);font-weight:900;font-size:22px}
-.tcard .tc-sub{font-size:12px;font-weight:700;opacity:.85}
+.tcard .tc-price{font-family:var(--f-mono);font-weight:900;font-size:17px;line-height:1.25}
+.tcard .tc-sub{font-size:11px;font-weight:700;opacity:.9;line-height:1.25}
 .tcard.plat .tc-price,.tcard.plat .tc-sub{text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .tcard[aria-pressed=true]{border-color:var(--ok,#1f9d55);transform:translateY(-3px) scale(1.02);box-shadow:0 0 0 4px rgba(31,157,85,.25),0 10px 24px rgba(0,0,0,.25)}
 .tcard[aria-pressed=true] .tc-check{display:grid}
-.tc-check{display:none;place-items:center;width:28px;height:28px;border-radius:50%;background:#1f9d55;color:#fff;font-weight:900;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.tc-check{display:none;place-items:center;width:24px;height:24px;flex:none;border-radius:50%;background:#1f9d55;color:#fff;font-weight:900;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .msgcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:6px}
 .msgcard{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--bg)}
 .msgcard.mem{border-top:5px solid #c8951c}.msgcard.gen{border-top:5px solid #2f7d5b}
@@ -2359,14 +2361,14 @@ function memberForm(id,manual){
     <div class="form-grid"><div class="field"><label for="mfPhone">No WhatsApp (wajib)</label><input id="mfPhone" inputmode="tel" value="${esc(m.phone||"")}" placeholder="08xx" autocomplete="off"></div>
     <div class="field"><label for="mfEmail">Email (opsional)</label><input id="mfEmail" type="email" inputmode="email" value="${esc(m.email||"")}" placeholder="mis. rina@gmail.com" autocomplete="off"></div>
     ${byDep?"":`<div class="field"><label for="mfTier">Level</label><select id="mfTier" ${id&&!owner?"disabled":""}>${["Gold","Platinum",...(id||manual?[IST]:[])].map(t=>`<option value="${t}" ${t===m.tier?"selected":""}>${t===IST?`Istimewa (1 item jadi ${rp(kodePrice())})`:`${t} (diskon ${pctOfTier(t)}%)`}</option>`).join("")}</select></div>`}</div>
-    ${id||manual?"":`<label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mfIst" style="width:auto"> <span><span class="tier ist">Istimewa</span> Daftarkan sebagai Member Istimewa (kartu merah): ${istRule()} Deposit min. ${rp(istDep())}. <b>Perlu izin owner.</b></span></label>
+    ${id||manual?"":`<label class="hint" ${byDep?"hidden":""} style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mfIst" style="width:auto"> <span><span class="tier ist">Istimewa</span> Daftarkan sebagai Member Istimewa (kartu merah): ${istRule()} Deposit min. ${rp(istDep())}. <b>Perlu izin owner.</b></span></label>
       <div id="mfPinBox" hidden>${owner?`<p class="hint" style="margin:0">Anda masuk sebagai pemilik: izin diberikan otomatis.</p>`:pinField("mfPin","PIN pemilik untuk mengizinkan Member Istimewa")}</div>`}
-    ${byDep?`<div class="field" id="mfPickBox"><label>Pilih level member (deposit awal)</label><div class="tierpick" id="mfPick">${[["Gold",+cfg.depGold],["Platinum",+cfg.depPlat]].map(([t,v])=>`<button type="button" class="tcard ${t==="Gold"?"gold":"plat"}" data-tp="${t}" data-amt="${v}" aria-pressed="false"><div class="tc-top"><span class="tc-name">${t.toUpperCase()}</span><span class="tc-check">✓</span></div><div class="tc-bot"><div class="tc-sub">Deposit awal</div><div class="tc-price">${rp(v)}</div><div class="tc-sub">Diskon ${pctOfTier(t)}% tiap transaksi</div></div></button>`).join("")}</div></div>`:""}
+    ${byDep?`<div class="field" id="mfPickBox"><label>Pilih level member (deposit awal)</label><div class="tierpick" id="mfPick">${[["Gold",+cfg.depGold],["Platinum",+cfg.depPlat],[IST,istDep()]].map(([t,v])=>`<button type="button" class="tcard ${tierCls(t)}" data-tp="${t}" data-amt="${v}" aria-pressed="false"><div class="tc-top"><span class="tc-name">${t.toUpperCase()}</span><span class="tc-check">✓</span></div><div class="tc-bot"><div class="tc-sub">${t===IST?"Deposit awal min.":"Deposit awal"}</div><div class="tc-price">${rp(v)}</div><div class="tc-sub">${t===IST?`1 item jadi ${rp(kodePrice())} · izin owner`:`Diskon ${pctOfTier(t)}% tiap transaksi`}</div></div></button>`).join("")}</div></div>`:""}
     ${id?"":`<div class="field" id="mfDepBox" ${byDep?"hidden":""}><label for="mfDep">Deposit awal (Rp)${byDep?"":" · boleh kosong"}</label><input id="mfDep" class="money" inputmode="numeric" placeholder="${byDep?(+cfg.depGold).toLocaleString("id-ID"):"0"}" autocomplete="off"></div>
       ${byDep?"":quickAmt("mfQuick",[100000,200000,500000])}
       ${methodBtns("mfPm",["Tunai","QRIS","Transfer"],"Tunai")}
       ${proofField("mfProof")}
-      <div class="memline" id="mfTierInfo">${byDep?"Ketuk kartu Gold atau Platinum. Deposit menjadi saldo yang bisa dipakai membayar.":"Deposit menjadi saldo yang bisa dipakai membayar."}</div>
+      <div class="memline" id="mfTierInfo">${byDep?"Ketuk kartu Gold, Platinum, atau Istimewa. Deposit menjadi saldo yang bisa dipakai membayar.":"Deposit menjadi saldo yang bisa dipakai membayar."}</div>
       ${owner?"":`<p class="hint" style="margin:0">📣 Setelah disimpan, kasir <b>wajib mengabari owner</b> lewat WhatsApp sebelum jendela kartu bisa ditutup.</p>`}`}
     <div class="field"><label for="mfBday">Tanggal lahir (untuk promo ulang tahun, opsional)</label><input id="mfBday" type="date" value="${esc(m.bday||"")}" max="${new Date().toISOString().slice(0,10)}"></div>
     <div class="field"><label for="mfNote">Catatan (opsional)</label><input id="mfNote" value="${esc(m.note||"")}" placeholder="mis. suka kopi tanpa gula" autocomplete="off"></div>
@@ -2376,8 +2378,11 @@ function memberForm(id,manual){
   $("#mfName").focus();
   const pm=$("#mfPm")?pickMethod("mfPm",v=>showProof("mfProof",v)):null,proof=proofBind("mfProof");
   const istOn=()=>!!$("#mfIst")&&$("#mfIst").checked;
-  const depInfo=()=>{$("#mfErr").textContent="";if(istOn()){$("#mfTierInfo").innerHTML=`Level: ${tierPill(IST)} · deposit awal minimal ${rp(istDep())}`;return}if(!byDep){$("#mfTierInfo").textContent="Deposit menjadi saldo yang bisa dipakai membayar.";return}const t=pickTier;$("#mfTierInfo").innerHTML=t?`Level: ${tierPill(t)} · bayar deposit awal <b>${rp(t==="Platinum"?cfg.depPlat:cfg.depGold)}</b> · diskon ${pctOfTier(t)}%`:"Ketuk kartu Gold atau Platinum. Deposit menjadi saldo yang bisa dipakai membayar."};
-  let pickTier=null;document.querySelectorAll("#mfPick [data-tp]").forEach(b=>b.onclick=()=>{pickTier=b.dataset.tp;$("#mfDep").value=(+b.dataset.amt).toLocaleString("id-ID");
+  const depInfo=()=>{$("#mfErr").textContent="";if(istOn()){$("#mfTierInfo").innerHTML=`Level: ${tierPill(IST)} · deposit awal minimal ${rp(istDep())}`;return}if(!byDep){$("#mfTierInfo").textContent="Deposit menjadi saldo yang bisa dipakai membayar.";return}const t=pickTier;$("#mfTierInfo").innerHTML=t?`Level: ${tierPill(t)} · bayar deposit awal <b>${rp(t==="Platinum"?cfg.depPlat:cfg.depGold)}</b> · diskon ${pctOfTier(t)}%`:"Ketuk kartu Gold, Platinum, atau Istimewa. Deposit menjadi saldo yang bisa dipakai membayar."};
+  if($("#mfPickBox")&&$("#mfPinBox"))$("#mfPickBox").after($("#mfPinBox"));
+  let pickTier=null;document.querySelectorAll("#mfPick [data-tp]").forEach(b=>b.onclick=()=>{pickTier=b.dataset.tp;const ist=pickTier===IST;
+    $("#mfIst").checked=ist;$("#mfPinBox").hidden=!ist;$("#mfDepBox").hidden=!ist;$("#mfDep").value=(+b.dataset.amt).toLocaleString("id-ID");
+    if(ist)$("#mfDepBox label").textContent=`Deposit awal Member Istimewa (min. ${rp(istDep())})`;
     document.querySelectorAll("#mfPick [data-tp]").forEach(x=>x.setAttribute("aria-pressed",x===b));depInfo()});
   if($("#mfIst")){$("#mfIst").onchange=()=>{$("#mfPinBox").hidden=!istOn();if($("#mfTier"))$("#mfTier").disabled=istOn();if(byDep){$("#mfPickBox").hidden=istOn();$("#mfDepBox").hidden=!istOn();$("#mfDep").value=istOn()?"":(pickTier?(+(pickTier==="Platinum"?cfg.depPlat:cfg.depGold)).toLocaleString("id-ID"):"")}depInfo()};if(typeof onlyDigits==="function")onlyDigits()}
   if($("#mfDep")){moneyIn($("#mfDep"));const f=$("#mfDep").oninput;$("#mfDep").oninput=()=>{f();depInfo()};
@@ -2400,7 +2405,7 @@ function memberForm(id,manual){
       istBy=me;if(!owner){const pin=$("#mfPin").value;if(!isPin(pin))return err("Minta pemilik memasukkan PIN 6 angka untuk mengizinkan Member Istimewa");
         istBy=null;for(const u of users.filter(x=>x.role==="owner"&&x.active))if(await checkPw(u,pin)){istBy=u;break}
         if(!istBy){$("#mfPin").value="";return err("PIN pemilik salah")}}}
-    else if(byDep){if(!pickTier)return err(`Pilih level: Gold (${rp(cfg.depGold)}) atau Platinum (${rp(cfg.depPlat)})`);tier=pickTier;dep=+(tier==="Platinum"?cfg.depPlat:cfg.depGold)}
+    else if(byDep){if(!pickTier)return err(`Pilih level: Gold (${rp(cfg.depGold)}), Platinum (${rp(cfg.depPlat)}), atau Istimewa`);tier=pickTier;dep=+(tier==="Platinum"?cfg.depPlat:cfg.depGold)}
     if(!id&&dep&&!openShift())return err("Buka shift dulu untuk menerima deposit");
     if(id&&!$("#mfAct").checked&&m.active!==false&&saldoOf(m.id)>0)return err(`Saldo masih ${rp(saldoOf(m.id))}. Kalau kartu hilang, pakai "Ganti kartu" (saldo tetap aman). Kalau berhenti jadi member, tarik saldonya dulu lewat Deposit.`);
     if(tier===IST&&m.tier!==IST)Object.assign(m,{istBy:(istBy||me)?.name||"",istAt:new Date().toISOString()});
@@ -2766,7 +2771,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-82";
+const BUILD="2026-12-13-83";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
