@@ -52,7 +52,6 @@ button,a.btn{font:700 16px var(--f);border-radius:14px;padding:15px 16px;border:
         <a class="btn ghost" id="save" download="kartu-member.png">Simpan gambar kartu</a>
       </div>
       <div class="box secret" id="secM"><b>🔒 Rahasiakan kartu Anda</b><br>Nomor kartu dan QR ini sama seperti kunci saldo deposit dan diskon member Anda. Jangan bagikan tautan, tangkapan layar, atau foto kartu ini kepada siapa pun. Tunjukkan QR hanya kepada kasir Batang Garing saat membayar. Kalau kartu hilang atau tautannya tersebar, segera hubungi kasir untuk mengganti nomor kartu.</div>
-      <div class="box secret" id="secK" hidden><b>🔒 Rahasiakan kartu Anda</b><br>Kode dan QR ini khusus untuk Anda. Jangan bagikan tautan, tangkapan layar, atau foto kartu ini kepada siapa pun. Tunjukkan QR hanya kepada kasir saat memesan.</div>
       <div class="box" id="kRule" hidden></div>
       <div class="box" id="depBox"><b>Ketentuan saldo deposit:</b> saldo berlaku tanpa batas waktu, hanya bisa dipakai untuk belanja di Batang Garing, dan tidak dapat diuangkan.</div>
       <div class="box"><b>Cara pakai:</b> sebelum membayar, buka halaman ini lalu ketuk <b>Tampilkan QR untuk kasir</b>. Kasir akan memindai QR atau mengetik kode di bawah kartu.
@@ -66,16 +65,14 @@ button,a.btn{font:700 16px var(--f);border-radius:14px;padding:15px 16px;border:
 (function(){
   var KEY="bgcard";
   var d=location.hash.length>1?BGCard.parse(location.hash):null;
-  if(d&&d.m.tier==="Istimewa")KEY="bgcard-k"; // jangan menimpa kartu member yang tersimpan di HP yang sama
   try{if(d)localStorage.setItem(KEY,location.hash);else{var h=localStorage.getItem(KEY);if(h){d=BGCard.parse(h);if(d)history.replaceState(null,"",location.pathname+h)}}}catch(e){}
   if(!d){document.getElementById("bad").hidden=false;return}
   var m=d.m,o=d.o,store=o.store||"Batang Garing Coffee";
   document.getElementById("store").textContent=store;document.title="Kartu "+m.tier+" · "+store;
   var opt=function(side){return{side:side,logo:"logo-kartu.svg",store:store,addr:o.addr,pct:o.pct,k:o.k}};
   if(m.tier==="Istimewa"){var k=o.k||{},rp=function(v){return "Rp"+Math.round(+v||0).toLocaleString("id-ID")};
-    document.title="Kartu Kode Istimewa · "+store;document.getElementById("kind").textContent="Kartu Kode Istimewa";
-    ["secM","depBox"].forEach(function(i){document.getElementById(i).hidden=true});document.getElementById("secK").hidden=false;
-    var r=document.getElementById("kRule");r.hidden=false;r.innerHTML="<b>Ketentuan:</b> 1 item menu dengan harga normal maks "+rp(k.max||20000)+" cukup bayar <b>"+rp(k.kp||10000)+"</b>. Bisa dipakai maks "+(k.d||2)+"× per hari. Pesanan lain dibayar di struk terpisah.";}
+    document.getElementById("kind").textContent="Kartu Member Istimewa";
+    var r=document.getElementById("kRule");r.hidden=false;r.innerHTML="<b>Ketentuan:</b> 1 item menu dengan harga normal maks "+rp(k.max||20000)+" cukup bayar <b>"+rp(k.kp||10000)+"</b>. Bisa dipakai maks "+(k.d||1)+"× per hari, untuk 1 item per struk. Pesanan lain dibayar di struk terpisah.";}
   var cf=document.createElement("canvas"),cb=document.createElement("canvas");
   Promise.all([BGCard.draw(cf,m,opt("front")),BGCard.draw(cb,m,opt("back"))]).then(function(){
     var f=cf.toDataURL("image/png");document.getElementById("f").src=f;document.getElementById("b").src=cb.toDataURL("image/png");

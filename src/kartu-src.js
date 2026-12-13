@@ -36,16 +36,16 @@
       var store=String(o.store||"Batang Garing Coffee").trim(),parts=store.split(" "),last=parts.length>1?parts.pop():"",first=parts.join(" ");
       if(o.side==="back"){
         bg(c,t);c.save();rr(c,0,0,W,H,R);c.clip();c.fillStyle="rgba(255,255,255,.93)";rr(c,34,150,W-68,H-184,26);c.fill();c.restore();
-        c.fillStyle=t.ink;c.font="800 40px "+FONT;spaced(c,isK?"KARTU KODE ISTIMEWA":"KARTU MEMBER "+tier,56,100,4);
+        c.fillStyle=t.ink;c.font="800 40px "+FONT;spaced(c,"KARTU MEMBER "+tier,56,100,4);
         logo(c,l,W-56-90,32,90,"rgba(255,255,255,.85)");
         var qx=W-70-220;qr(c,m.code,qx,182,220,18);
         c.fillStyle="#222";c.font="600 24px "+MONO;c.textAlign="center";c.fillText(m.code,qx+110,440);c.textAlign="left";
         var y=212,k=o.k||{},tw=W-72-300-48;c.fillStyle=isK?"#b3121b":"#1b1b1b";c.font="800 44px "+FONT;c.fillText(isK?"Bayar "+rp(k.kp||10000):o.pct?"Diskon "+o.pct+"%":"Member "+(m.tier||"Gold"),72,y+10);
         c.font="600 26px "+FONT;c.fillStyle="#444";c.fillText(isK?"1 item menu (harga maks "+rp(k.max||20000)+")":"untuk setiap transaksi",72,y+50);
         c.font="500 23px "+FONT;c.fillStyle="#333";y+=104;
-        lines(c,isK?"Tunjukkan kartu ini ke kasir sebelum membayar. Maks "+(k.d||2)+"× per hari. Pesanan lain dibayar di struk terpisah.":"Tunjukkan kartu ini (fisik atau di HP) ke kasir sebelum membayar.",tw).forEach(function(s){c.fillText(s,72,y);y+=32});
+        lines(c,isK?"Tunjukkan kartu ini ke kasir sebelum memesan. Maks "+(k.d||1)+"× per hari, 1 item per struk; pesanan lain di struk terpisah.":"Tunjukkan kartu ini (fisik atau di HP) ke kasir sebelum membayar.",tw).forEach(function(s){c.fillText(s,72,y);y+=32});
         y+=6;c.fillStyle="#666";c.font="500 20px "+FONT;
-        lines(c,isK?"RAHASIAKAN kode & QR kartu ini, jangan difoto atau dibagikan. Khusus untuk pemilik kartu, tidak dapat dipindahtangankan atau diuangkan.":"RAHASIAKAN nomor & QR kartu ini, jangan difoto atau dibagikan. Kartu tidak dapat dipindahtangankan. Saldo deposit berlaku tanpa batas waktu, hanya untuk belanja, tidak dapat diuangkan.",tw).forEach(function(s){c.fillText(s,72,y);y+=28});
+        lines(c,isK?"RAHASIAKAN nomor & QR kartu ini, jangan difoto atau dibagikan. Kartu tidak dapat dipindahtangankan. Saldo deposit hanya untuk belanja, tidak dapat diuangkan.":"RAHASIAKAN nomor & QR kartu ini, jangan difoto atau dibagikan. Kartu tidak dapat dipindahtangankan. Saldo deposit berlaku tanpa batas waktu, hanya untuk belanja, tidak dapat diuangkan.",tw).forEach(function(s){c.fillText(s,72,y);y+=28});
         c.fillStyle="#555";c.font="600 21px "+FONT;var foot=store+(o.addr?" · "+o.addr:"");c.fillText(fit(c,foot,W-144),72,H-62);
         return canvas}
       bg(c,t);
@@ -53,13 +53,13 @@
       c.fillStyle=t.ink;c.font="800 40px "+FONT;c.fillText(fit(c,(first||store).toUpperCase(),400),228,114);
       if(last){c.font="600 22px "+FONT;c.fillStyle=t.soft;spaced(c,last.toUpperCase(),230,150,9)}
       c.fillStyle=t.ink;c.font="800 46px "+FONT;spaced(c,tier,W-56,100,6,"right");
-      c.font="600 22px "+FONT;c.fillStyle=t.soft;spaced(c,isK?"PELANGGAN KHUSUS":"MEMBER",W-56,136,isK?5:10,"right");
+      c.font="600 22px "+FONT;c.fillStyle=t.soft;spaced(c,"MEMBER",W-56,136,10,"right");
       var qs=236;qr(c,m.code,W-56-qs,H-52-qs,qs,16);
       var mx=W-56-qs-40-56;
-      c.fillStyle=t.soft;c.font="600 21px "+FONT;spaced(c,isK?"NAMA PELANGGAN":"NAMA MEMBER",58,H-206,4);
+      c.fillStyle=t.soft;c.font="600 21px "+FONT;spaced(c,"NAMA MEMBER",58,H-206,4);
       var nm=String(m.name||"").toUpperCase(),fs=50;c.fillStyle=t.ink;do{c.font="800 "+fs+"px "+FONT}while(c.measureText(nm).width>mx&&(fs-=2)>=36);c.fillText(fit(c,nm,mx),56,H-148);
       c.font="600 32px "+MONO;spaced(c,m.code,58,H-96,2);
-      var s=since(m.since);if(s){c.font="500 21px "+FONT;c.fillStyle=t.soft;c.fillText((isK?"Berlaku sejak ":"Member sejak ")+s,58,H-56)}
+      var s=since(m.since);if(s){c.font="500 21px "+FONT;c.fillStyle=t.soft;c.fillText("Member sejak "+s,58,H-56)}
       return canvas})}
   function enc(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
   function dec(s){s=String(s).replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return decodeURIComponent(escape(atob(s)))}
