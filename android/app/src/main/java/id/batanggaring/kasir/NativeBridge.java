@@ -177,7 +177,7 @@ public class NativeBridge {
                 File[] old = dir.listFiles();
                 if (old != null) for (File o : old) if (System.currentTimeMillis() - o.lastModified() > 3600_000L) o.delete();
                 String safe = name.replaceAll("[^A-Za-z0-9._-]", "-");
-                if (!safe.endsWith(".jpg")) safe += ".jpg";
+                if (!safe.endsWith(".jpg") && !safe.endsWith(".png")) safe += ".jpg"; // struk = JPEG, kartu member = PNG
                 f = new File(dir, safe);
                 try (FileOutputStream o = new FileOutputStream(f)) { o.write(Base64.decode(b64, Base64.DEFAULT)); }
             } catch (Exception e) {
@@ -214,7 +214,7 @@ public class NativeBridge {
 
     Intent imageIntent(Uri uri, String caption) {
         Intent i = new Intent(Intent.ACTION_SEND);
-        i.setType("image/jpeg");
+        i.setType(String.valueOf(uri.getLastPathSegment()).endsWith(".png") ? "image/png" : "image/jpeg");
         i.putExtra(Intent.EXTRA_STREAM, uri);
         if (caption != null && !caption.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, caption);
         i.setClipData(ClipData.newRawUri("struk", uri));

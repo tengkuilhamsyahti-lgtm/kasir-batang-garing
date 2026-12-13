@@ -50,7 +50,7 @@ public class ReceiptProvider extends ContentProvider {
     }
 
     @Override
-    public String getType(Uri uri) { return "image/jpeg"; }
+    public String getType(Uri uri) { return String.valueOf(uri.getLastPathSegment()).endsWith(".png") ? "image/png" : "image/jpeg"; }
 
     @Override
     public Uri insert(Uri uri, ContentValues v) { return null; }
