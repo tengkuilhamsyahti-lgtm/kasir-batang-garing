@@ -1924,7 +1924,7 @@ function expForm(){
 // Teks struk dikirim dalam blok ``` supaya kolom angka tetap rata di WhatsApp. Nomor diambil dari data member, atau diketik kasir.
 const openWa=u=>window.open(u,"_blank","noopener");
 const trxPhone=tr=>{const m=tr.member&&members.find(x=>x.id===tr.member.id);return (m&&m.phone)||tr.wa||""};
-function receiptWa(tr,copy){return [`*Struk digital ${cfg.name}*`,"```",...receiptText(tr,copy),"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[])].join("\n")}
+function receiptWa(tr,copy){return [`*Struk belanja ${cfg.name}*`,"```",...receiptText(tr,copy),"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[])].join("\n")}
 // img: struk dikirim sebagai gambar JPEG (tombol utama), teks tetap ada sebagai pilihan cadangan
 const waBox=(id,phone,img)=>`<div class="wabox"><input id="${id}N" inputmode="tel" placeholder="No WhatsApp pelanggan (08…)" value="${esc(phone||"")}" autocomplete="off"><button class="btn ghost" id="${id}">${img?"Kirim struk (gambar)":"Kirim ke WhatsApp"}</button>${img?`<button class="btn ghost wa-txt" id="${id}T">Teks</button>`:""}</div>`;
 function waBoxBind(id,text,onSent,img){const b=$("#"+id);if(!b)return;
@@ -2070,25 +2070,37 @@ function queueModal(){if(!waQ)return;const q=waQ;if(q.idx>=q.items.length){modal
 // ---------- struk digital sebagai gambar JPEG ----------
 // Struk digambar ulang di kanvas dari teks struk yang sama dengan struk cetak (logo di atas), lalu disimpan sebagai JPEG.
 const loadImg=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{if(src!==LOGO){i.onerror=()=>res(null);i.src=LOGO}else res(null)};i.src=src});
+// logo hitam-putih tajam: SVG logo diwarnai ulang (semua warna jadi hitam) lalu digambar besar di kanvas
+let LOGO_BW=null;
+async function logoBw(){if(LOGO_BW)return LOGO_BW;
+  try{const t=await (await fetch("logo-kartu.svg")).text();const bw=t.replace(/fill="#(?!fff\b|ffffff\b)[0-9a-fA-F]{3,6}"/g,'fill="#000"').replace(/stroke="#(?!fff\b|ffffff\b)[0-9a-fA-F]{3,6}"/g,'stroke="#000"');
+    LOGO_BW=await loadImg("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(bw))}catch(e){LOGO_BW=null}
+  return LOGO_BW||loadImg("logo-kartu.svg")}
+// Gambar struk untuk WhatsApp: kertas struk putih di tengah latar abu muda, rasio gambar dibuat mendekati 4:5
+// supaya di chat WhatsApp tampil utuh dan kecil (tidak memanjang memenuhi layar); resolusi tinggi sehingga tajam saat diketuk/diperbesar.
 async function receiptImage(tr,copy){
-  const lines=receiptText(tr,copy),W=+cfg.paper||32,S=2,fs=13*S,lh=Math.round(fs*1.42),pad=18*S;
+  const lines=receiptText(tr,copy),W=+cfg.paper||32,S=3,fs=13*S,lh=Math.round(fs*1.42),pad=20*S;
   const font="'DejaVu Sans Mono','Roboto Mono','Courier New',ui-monospace,monospace";
   const c=document.createElement("canvas"),x=c.getContext("2d");x.font=`${fs}px ${font}`;const cw=x.measureText("0").width;
-  const logo=useLogo()?await loadImg("logo-kartu.svg"):null,lg=logo?96*S:0;
-  c.width=Math.ceil(W*cw+pad*2);c.height=Math.ceil(pad*2+(lg?lg+10*S:0)+lines.length*lh+lh);
-  x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
-  let y=pad;if(logo){x.drawImage(logo,(c.width-lg)/2,y,lg,lg);y+=lg+10*S}
-  x.fillStyle="#1a1a1a";x.textBaseline="top";
-  lines.forEach((l,i)=>{if(i===0){x.font=`bold ${fs*1.15}px ${font}`;x.textAlign="center";x.fillText(l.trim(),c.width/2,y)}
-    else{x.font=`${/^TOTAL\b|^BERSIH\b/.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,pad,y)}y+=lh});
-  x.font=`${fs*.8}px ${font}`;x.textAlign="center";x.fillStyle="#888";x.fillText("Struk digital",c.width/2,y+lh*.2);
-  return c.toDataURL("image/jpeg",.9);
+  const logo=useLogo()?await logoBw():null,lg=logo?84*S:0;
+  const pw=Math.ceil(W*cw+pad*2),ph=Math.ceil(pad*2+(lg?lg+12*S:0)+lines.length*lh);
+  const m=28*S,cwid=Math.max(pw+m*2,Math.ceil((ph+m*2)/1.25)),chei=ph+m*2;c.width=cwid;c.height=chei;
+  x.fillStyle="#eceef1";x.fillRect(0,0,cwid,chei);
+  const px=Math.round((cwid-pw)/2),py=m;
+  x.save();x.shadowColor="rgba(0,0,0,.16)";x.shadowBlur=18*S;x.shadowOffsetY=4*S;x.fillStyle="#fff";x.fillRect(px,py,pw,ph);x.restore();
+  // tepi bawah bergerigi seperti kertas struk
+  x.save();x.beginPath();x.rect(px,py,pw,ph+2);x.clip();x.fillStyle="#eceef1";const z=pw/Math.round(pw/(16*S))/2;for(let i=px;i<px+pw-1;i+=z*2){x.beginPath();x.moveTo(i,py+ph+1);x.lineTo(i+z,py+ph-z*.8);x.lineTo(i+z*2,py+ph+1);x.fill()}x.restore();
+  let y=py+pad;if(logo){x.imageSmoothingQuality="high";x.drawImage(logo,px+(pw-lg)/2,y,lg,lg);y+=lg+12*S}
+  x.fillStyle="#111";x.textBaseline="top";
+  lines.forEach((l,i)=>{if(i===0){x.font=`bold ${fs*1.15}px ${font}`;x.textAlign="center";x.fillText(l.trim(),px+pw/2,y)}
+    else{x.font=`${/^TOTAL\b|^BERSIH\b/.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,px+pad,y)}y+=lh});
+  return c.toDataURL("image/jpeg",.92);
 }
 const strukName=tr=>`struk-${String(tr.no||"bg").replace(/[^\w-]/g,"-")}.jpg`;
 // kirim gambar struk: di aplikasi Android langsung ke chat pelanggan di WhatsApp (kasir tinggal tekan Kirim);
 // di browser lewat menu Bagikan (pilih WhatsApp lalu kontak). Kalau tidak bisa, kirim struk teks seperti biasa.
 async function sendReceiptImg(tr,copy,n,text){
-  const cap=`Struk digital ${cfg.name}${tr.no?" "+tr.no:""}`+(String(cfg.waNote||"").trim()?"\n\n"+String(cfg.waNote).trim():"");
+  const cap=`Struk belanja ${cfg.name}${tr.no?" "+tr.no:""}`+(String(cfg.waNote||"").trim()?"\n\n"+String(cfg.waNote).trim():"");
   try{const url=await receiptImage(tr,copy);
     if(APP&&APP.shareImage){await nat("shareImage",n,url.split(",")[1],cap,strukName(tr));return true}
     const f=new File([await (await fetch(url)).blob()],strukName(tr),{type:"image/jpeg"});
@@ -2674,7 +2686,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-76";
+const BUILD="2026-12-13-77";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
