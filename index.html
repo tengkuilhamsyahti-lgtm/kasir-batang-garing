@@ -381,6 +381,11 @@ td.r,th.r{text-align:right}
 .tcard[aria-pressed=true]{border-color:var(--ok,#1f9d55);transform:translateY(-3px) scale(1.02);box-shadow:0 0 0 4px rgba(31,157,85,.25),0 10px 24px rgba(0,0,0,.25)}
 .tcard[aria-pressed=true] .tc-check{display:grid}
 .tc-check{display:none;place-items:center;width:24px;height:24px;flex:none;border-radius:50%;background:#1f9d55;color:#fff;font-weight:900;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.rulegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.rulecard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg);display:grid;gap:10px;align-content:start}
+.rulecard.gold{border-top:5px solid #c8951c}.rulecard.plat{border-top:5px solid #6b7684}.rulecard.ist{border-top:5px solid #b3161f;background:linear-gradient(180deg,#fff5f5,var(--bg) 60%)}
+.rulecard .rc-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.rulecard .rc-h .hint{margin:0;font-size:12px}
+.rulecard .rc-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rulecard .field{margin:0}
 .msgcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:6px}
 .msgcard{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--bg)}
 .msgcard.mem{border-top:5px solid #c8951c}.msgcard.gen{border-top:5px solid #2f7d5b}
@@ -497,21 +502,27 @@ td.r,th.r{text-align:right}
         <div class="kpi"><div class="l">Belanja member bulan ini</div><div class="v num" id="kMemSales">Rp0</div></div>
         <div class="kpi"><div class="l">Diskon diberikan bulan ini</div><div class="v num" id="kMemDisc">Rp0</div></div>
       </div>
-      <div class="panel" id="mRules"><div class="form-grid" style="align-items:end">
-        <div class="field"><label for="mGold">Diskon Gold (%)</label><input id="mGold" inputmode="numeric" maxlength="3"></div>
-        <div class="field"><label for="mPlat">Diskon Platinum (%)</label><input id="mPlat" inputmode="numeric" maxlength="3"></div>
-        <div class="field"><label for="mBday">Diskon ulang tahun (%)</label><input id="mBday" inputmode="numeric" maxlength="3" title="Tambahan diskon sekali di bulan ulang tahun member. 0 = tidak ada promo."></div>
-        <div class="field"><label for="mDepGold">Deposit min. Gold (Rp)</label><input id="mDepGold" class="money" inputmode="numeric"></div>
-        <div class="field"><label for="mDepPlat">Deposit min. Platinum (Rp)</label><input id="mDepPlat" class="money" inputmode="numeric"></div></div>
-        <label class="hint" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mDepTier" style="width:auto"> Level ditentukan dari deposit awal saat daftar (isi ulang berikutnya tidak mengubah level; pemilik tetap bisa mengubah level lewat Ubah)</label>
-        <div style="margin-top:12px"><b style="font-size:14px"><span class="tier ist">Istimewa</span> Aturan Member Istimewa</b> <span class="hint">(pendaftaran perlu izin owner)</span></div>
-        <div class="form-grid" style="align-items:end">
-        <div class="field"><label for="mIstMax">Harga normal menu maks (Rp)</label><input id="mIstMax" class="money" inputmode="numeric"></div>
-        <div class="field"><label for="mIstTo">Menjadi harga (Rp)</label><input id="mIstTo" class="money" inputmode="numeric"></div>
-        <div class="field"><label for="mIstDep">Deposit / top up min. (Rp)</label><input id="mIstDep" class="money" inputmode="numeric"></div>
-        <div class="field"><label for="mIstDay">Maks pemakaian per hari</label><input id="mIstDay" inputmode="numeric" maxlength="2"></div></div>
-        <div class="field" style="margin-top:8px"><label for="mSaldoPin">Verifikasi bayar pakai saldo</label><select id="mSaldoPin"><option value="1">Selalu tanya 4 angka terakhir no WA</option><option value="2">Hanya belanja di atas Rp100.000</option><option value="0">Tidak perlu</option></select></div>
-        <div class="row" style="margin-top:12px;align-items:center"><p class="hint" style="flex:1;min-width:220px">Diskon dihitung dari harga menu sebelum pajak. Perubahan hanya berlaku untuk transaksi berikutnya.</p><button class="btn ghost" id="mDiscSave">Simpan aturan member</button></div></div>
+      <div class="panel" id="mRules"><h3 style="margin:0;font-size:16px">⚙️ Aturan member</h3><p class="hint" style="margin:4px 0 12px">Atur manfaat dan syarat tiap level. Perubahan hanya berlaku untuk transaksi berikutnya.</p>
+        <div class="rulegrid">
+          <div class="rulecard gold"><div class="rc-h"><span class="tier gold">Gold</span><span class="hint">Kartu emas</span></div>
+            <div class="field"><label for="mGold">Diskon tiap transaksi (%)</label><input id="mGold" inputmode="numeric" maxlength="3"></div>
+            <div class="field"><label for="mDepGold">Deposit awal (Rp)</label><input id="mDepGold" class="money" inputmode="numeric"></div></div>
+          <div class="rulecard plat"><div class="rc-h"><span class="tier plat">Platinum</span><span class="hint">Kartu perak</span></div>
+            <div class="field"><label for="mPlat">Diskon tiap transaksi (%)</label><input id="mPlat" inputmode="numeric" maxlength="3"></div>
+            <div class="field"><label for="mDepPlat">Deposit awal (Rp)</label><input id="mDepPlat" class="money" inputmode="numeric"></div></div>
+          <div class="rulecard ist"><div class="rc-h"><span class="tier ist">Istimewa</span><span class="hint">Kartu merah · perlu izin owner</span></div>
+            <div class="rc-2"><div class="field"><label for="mIstMax">Harga menu maks (Rp)</label><input id="mIstMax" class="money" inputmode="numeric"></div>
+            <div class="field"><label for="mIstTo">Menjadi harga (Rp)</label><input id="mIstTo" class="money" inputmode="numeric"></div></div>
+            <div class="rc-2"><div class="field"><label for="mIstDep">Deposit / top up min. (Rp)</label><input id="mIstDep" class="money" inputmode="numeric"></div>
+            <div class="field"><label for="mIstDay">Maks pakai per hari</label><input id="mIstDay" inputmode="numeric" maxlength="2"></div></div>
+            <p class="hint" style="margin:0">1 item per struk, pesanan lain dibuat di struk baru.</p></div>
+        </div>
+        <div class="rulecard gen" style="margin-top:12px"><div class="rc-h"><b style="font-size:14px">Berlaku untuk semua member</b></div>
+          <div class="form-grid" style="align-items:end">
+            <div class="field"><label for="mBday">Diskon ulang tahun (%)</label><input id="mBday" inputmode="numeric" maxlength="3" title="Tambahan diskon sekali di bulan ulang tahun member. 0 = tidak ada promo."></div>
+            <div class="field"><label for="mSaldoPin">Verifikasi bayar pakai saldo</label><select id="mSaldoPin"><option value="1">Selalu tanya 4 angka terakhir no WA</option><option value="2">Hanya belanja di atas Rp100.000</option><option value="0">Tidak perlu</option></select></div></div>
+          <label class="hint" style="display:flex;gap:10px;align-items:center;margin:0"><input type="checkbox" id="mDepTier" style="width:auto"> Level Gold/Platinum ditentukan dari deposit awal saat daftar (isi ulang berikutnya tidak mengubah level; pemilik tetap bisa mengubah level lewat Ubah)</label></div>
+        <div class="row" style="margin-top:12px;align-items:center"><p class="hint" style="flex:1;min-width:220px">Diskon dihitung dari harga menu sebelum pajak.</p><button class="btn primary" id="mDiscSave">Simpan aturan member</button></div></div>
       <div class="row" style="align-items:center"><label class="search" style="flex:1;min-width:220px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mQ" type="search" placeholder="Cari nama, no HP, atau kode kartu…" autocomplete="off"></label>
         <select id="mTier" style="width:auto;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="">Semua level</option><option>Gold</option><option>Platinum</option><option>Istimewa</option><option value="idle">🔴 Lama tidak datang (&gt;30 hari)</option><option value="off">Nonaktif</option></select></div>
       <div class="panel hint" id="idleNote" hidden style="border-left:4px solid #d93a3a;color:var(--ink)"></div>
@@ -2771,7 +2782,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-83";
+const BUILD="2026-12-13-84";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
