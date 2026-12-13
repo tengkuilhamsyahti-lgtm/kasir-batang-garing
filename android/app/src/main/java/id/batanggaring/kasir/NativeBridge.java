@@ -487,8 +487,12 @@ public class NativeBridge {
     @SuppressWarnings("deprecation")
     void write(byte[] data) throws Exception {
         if (out != null) {
-            out.write(data);
-            out.flush();
+            // kirim bertahap: struk gambar bisa puluhan KB, buffer printer thermal murah kecil
+            for (int i = 0; i < data.length; i += 1024) {
+                out.write(data, i, Math.min(1024, data.length - i));
+                out.flush();
+                if (data.length > 4096) Thread.sleep(12);
+            }
             return;
         }
         if (gatt == null || ch == null) throw new IOException("belum tersambung");
