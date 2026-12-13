@@ -471,8 +471,6 @@ td.r,th.r{text-align:right}
         <div class="field"><label for="mDepPlat">Deposit min. Platinum (Rp)</label><input id="mDepPlat" class="money" inputmode="numeric"></div></div>
         <label class="hint" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mDepTier" style="width:auto"> Level ditentukan dari deposit awal saat daftar (isi ulang berikutnya tidak mengubah level; pemilik tetap bisa mengubah level lewat Ubah)</label>
         <div class="field" style="margin-top:8px"><label for="mSaldoPin">Verifikasi bayar pakai saldo</label><select id="mSaldoPin"><option value="1">Selalu tanya 4 angka terakhir no WA</option><option value="2">Hanya belanja di atas Rp100.000</option><option value="0">Tidak perlu</option></select></div>
-        <label class="hint" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="mWaAuto" style="width:auto"> Kirim struk ke WhatsApp member otomatis setelah bayar (WhatsApp terbuka, kasir tinggal ketuk Kirim)</label>
-        <div class="field" style="margin-top:10px"><label for="mWaNote">Pesan di bawah struk WhatsApp</label><textarea id="mWaNote" rows="3" style="border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;width:100%;font:inherit;resize:vertical"></textarea></div>
         <div class="row" style="margin-top:12px;align-items:center"><p class="hint" style="flex:1;min-width:220px">Diskon dihitung dari harga menu sebelum pajak. Perubahan hanya berlaku untuk transaksi berikutnya.</p><button class="btn ghost" id="mDiscSave">Simpan aturan member</button></div></div>
       <div class="row" style="align-items:center"><label class="search" style="flex:1;min-width:220px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mQ" type="search" placeholder="Cari nama, no HP, atau kode kartu…" autocomplete="off"></label>
         <select id="mTier" style="width:auto;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="">Semua level</option><option>Gold</option><option>Platinum</option><option value="off">Nonaktif</option></select></div>
@@ -634,6 +632,13 @@ td.r,th.r{text-align:right}
           <div class="field"><label for="sIdle">Kunci layar otomatis</label><select id="sIdle"><option value="2">Setelah 2 menit tidak dipakai</option><option value="5">Setelah 5 menit</option><option value="10">Setelah 10 menit</option><option value="30">Setelah 30 menit</option></select></div>
         </div>
         <div class="row"><button class="btn primary" id="addUser">+ Tambah kasir</button></div>
+      </div>
+      <div class="panel" style="display:grid;gap:12px" id="rcWaPanel">
+        <h3 style="margin:0;font-size:16px">Struk digital WhatsApp</h3>
+        <p class="hint">Berlaku untuk semua pelanggan, member maupun bukan. Struk dikirim sebagai gambar JPEG ke WhatsApp pelanggan, dengan pesan di bawah ini sebagai keterangannya.</p>
+        <div class="field"><label for="sWaNote">Pesan terima kasih di bawah struk</label><textarea id="sWaNote" rows="3" style="border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;width:100%;font:inherit;resize:vertical"></textarea></div>
+        <label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="sWaAuto" style="width:auto"> Kirim struk otomatis setelah bayar kalau nomor WhatsApp pelanggan sudah diketahui (member). WhatsApp terbuka, kasir tinggal ketuk Kirim.</label>
+        <div class="row"><button class="btn primary" id="saveWaNote">Simpan</button><button class="btn ghost" id="resetWaNote">Pakai pesan bawaan</button></div>
       </div>
       <div class="panel" style="display:grid;gap:12px">
         <h3 style="margin:0;font-size:16px"><span class="status-dot" id="waDot"></span>Laporan shift ke WhatsApp</h3>
@@ -1224,7 +1229,7 @@ function renderReport(){
 }
 
 // ---------- pengaturan ----------
-function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
+function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
 $("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
 $("#sDev").onchange=()=>{const v=$("#sDev").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2);if(v){store.set("devcode",v);toast("Kode perangkat: "+v)}$("#sDev").value=devCode();renderPos()};
 $("#testSheet").onclick=async()=>{const url=$("#sSheet").value.trim(),key=$("#sKey").value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(url))return shUi("URL Web App harus seperti https://script.google.com/macros/s/…/exec");
@@ -1241,6 +1246,8 @@ $("#exportMenu").onclick=()=>{const s=JSON.stringify({menu,bahan},null,1);copyTe
 $("#importMenu").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{let d=JSON.parse(t);if(!Array.isArray(d)){if(!d||!Array.isArray(d.menu))throw 0;if(Array.isArray(d.bahan)){bahan=d.bahan;saveBahan()}d=d.menu}
     menu=d.filter(x=>x&&String(x.name||"").trim()&&+x.price>0).map(x=>({...x,id:x.id||uid(),name:String(x.name).trim(),cat:x.cat||"Lainnya",price:Math.round(+x.price),on:x.on!==false,recipe:Array.isArray(x.recipe)?x.recipe:[]}));saveMenu();toast(`${menu.length} menu dimuat`);renderPos()}).catch(()=>toast("File tidak dikenali"))};
 $("#backupAll").onclick=backupAll;$("#restoreAll").onchange=e=>{restoreAll(e.target.files[0]);e.target.value=""};
+$("#saveWaNote").onclick=()=>{cfg.waNote=$("#sWaNote").value.trim();cfg.waAuto=$("#sWaAuto").checked?1:0;saveCfg();toast("Pengaturan struk WhatsApp disimpan")};
+$("#resetWaNote").onclick=()=>{$("#sWaNote").value=WA_NOTE;toast("Pesan bawaan dipasang. Ketuk Simpan untuk memakainya.")};
 $("#saveWa").onclick=()=>{const v=$("#sWa").value.trim();if(v&&!waNum(v))return toast("Nomor WhatsApp tidak valid");cfg.wa=v;saveCfg();fillSettings();toast(v?"Nomor WhatsApp disimpan":"Laporan WhatsApp dimatikan")};
 $("#testWa").onclick=()=>{const n=waNum($("#sWa").value);if(!n)return toast("Isi nomor WhatsApp dulu");window.open(waLink(n,`Tes laporan kasir ${cfg.name}. Kalau pesan ini sampai, laporan tutup shift akan dikirim ke nomor ini.`),"_blank","noopener")};
 $("#sTables").onchange=()=>{cfg.tables=Math.max(0,Math.min(60,Math.round(+$("#sTables").value||0)));saveCfg();toast(`Jumlah meja: ${cfg.tables}`)};
@@ -2159,7 +2166,7 @@ function renderMembers(){renderContacts();renderKodes();
   $("#kMemSales").textContent=rp(mt.reduce((a,t)=>a+t.total,0));$("#kMemDisc").textContent=rp(mt.reduce((a,t)=>a+(t.disc||0),0));
   $("#mRules").hidden=!owner;
   if(owner&&!$("#mRules").contains(document.activeElement)){$("#mGold").value=cfg.memberGold;$("#mBday").value=cfg.bdayPct??10;$("#mPlat").value=cfg.memberPlat;
-    $("#mDepGold").value=(+cfg.depGold||0).toLocaleString("id-ID");$("#mDepPlat").value=(+cfg.depPlat||0).toLocaleString("id-ID");$("#mDepTier").checked=!!+cfg.depTier;$("#mWaAuto").checked=!!+cfg.waAuto;$("#mSaldoPin").value=String(cfg.saldoPin??1);$("#mWaNote").value=cfg.waNote??""}
+    $("#mDepGold").value=(+cfg.depGold||0).toLocaleString("id-ID");$("#mDepPlat").value=(+cfg.depPlat||0).toLocaleString("id-ID");$("#mDepTier").checked=!!+cfg.depTier;$("#mSaldoPin").value=String(cfg.saldoPin??1)}
   const q=$("#mQ").value.trim(),tf=$("#mTier").value;
   const list=members.filter(m=>(tf==="off"?m.active===false:(m.active!==false&&(!tf||m.tier===tf)))&&memberMatch(m,q)).sort((a,b)=>a.name.localeCompare(b.name,"id"));
   $("#memberRows").innerHTML=list.map(m=>{const s=st[m.id]||{n:0,total:0};return `<tr><td><b>${esc(m.name)}</b>${bdayPctOf(m)?` <span class="pill gold">Ultah bulan ini</span>`:""}${m.phone?`<div class="hint">${esc(m.phone)}</div>`:""}</td>
@@ -2179,7 +2186,7 @@ const numOf=v=>+String(v||"").replace(/\D/g,"")||0;
 $("#mDiscSave").onclick=()=>{if(!isOwner())return;const g=numOf($("#mGold").value),p=numOf($("#mPlat").value),dg=numOf($("#mDepGold").value),dp=numOf($("#mDepPlat").value);
   if(g>100||p>100)return toast("Diskon maksimal 100%");if($("#mDepTier").checked&&(!dg||dp<dg))return toast("Deposit Platinum harus lebih besar dari deposit Gold");
   const bp=numOf($("#mBday").value);if(bp>100)return toast("Diskon ulang tahun maksimal 100%");
-  Object.assign(cfg,{bdayPct:bp,memberGold:g,memberPlat:p,depGold:dg,depPlat:dp,depTier:$("#mDepTier").checked?1:0,waAuto:$("#mWaAuto").checked?1:0,saldoPin:+$("#mSaldoPin").value,waNote:$("#mWaNote").value.trim()});saveCfg();renderMembers();toast("Aturan member disimpan")};
+  Object.assign(cfg,{bdayPct:bp,memberGold:g,memberPlat:p,depGold:dg,depPlat:dp,depTier:$("#mDepTier").checked?1:0,saldoPin:+$("#mSaldoPin").value});saveCfg();renderMembers();toast("Aturan member disimpan")};
 // level hanya ditentukan dari deposit awal saat daftar; isi ulang berikutnya tidak mengubah level
 const tierFor=v=>v>=(+cfg.depPlat||Infinity)?"Platinum":v>=(+cfg.depGold||0)?"Gold":null;
 const methodBtns=(id,list,sel)=>`<div class="methods" id="${id}">${list.map(m=>`<button type="button" data-pm="${m}" aria-pressed="${m===sel}">${m}</button>`).join("")}</div>`;
@@ -2535,7 +2542,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-63";
+const BUILD="2026-12-13-64";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
