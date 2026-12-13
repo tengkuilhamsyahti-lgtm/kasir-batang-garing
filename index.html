@@ -717,7 +717,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAA
 // kalau penuh, transaksi baru diam-diam tidak tersimpan dan hilang saat aplikasi dibuka ulang.
 // Semua data dimuat ke memori saat aplikasi dibuka, lalu setiap perubahan langsung ditulis ke IndexedDB.
 // Data lama di localStorage dipindahkan otomatis sekali. Setelan khusus perangkat (printer, jadwal cadangan) tetap di localStorage.
-const LS_ONLY=k=>k.startsWith("bgcafe.bt")||k==="bgcafe.autoBackup";
+const LS_ONLY=k=>k.startsWith("bgcafe.bt")||k==="bgcafe.autoBackup"||k==="bgcafe.bkManual";
 const DB={c:new Map(),db:null,pend:new Map(),busy:false,bad:false};
 const idbReq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 function dbOpen(){if(!window.indexedDB)return Promise.reject(new Error("IndexedDB tidak ada"));
@@ -1435,7 +1435,7 @@ function setupScreen(){
 }
 // cadangan lengkap: semua data kasir di perangkat ini dalam satu file, untuk pindah ke aplikasi atau tablet lain
 // kode perangkat tidak ikut cadangan: perangkat yang dipulihkan dari cadangan tetap punya kode sendiri (nomor struk tidak bentrok)
-const backupKey=k=>k&&k.startsWith("bgcafe.")&&!k.startsWith("bgcafe.bt")&&k!=="bgcafe.autoBackup"&&k!=="bgcafe.devcode";
+const backupKey=k=>k&&k.startsWith("bgcafe.")&&!k.startsWith("bgcafe.bt")&&k!=="bgcafe.autoBackup"&&k!=="bgcafe.bkManual"&&k!=="bgcafe.devcode";
 function backupData(){
   const data={};DB.c.forEach((v,k)=>{if(backupKey(k))data[k]=v});
   if(data["bgcafe.cloud"])try{const c=JSON.parse(data["bgcafe.cloud"]);c.session=null;data["bgcafe.cloud"]=JSON.stringify(c)}catch(e){} // sesi login cloud tidak ikut
@@ -1443,10 +1443,24 @@ function backupData(){
 }
 function backupAll(){
   const {txt,name}=backupData();
-  if(APP)return nat("saveFile",name,"application/json",txt).then(p=>toast("Cadangan disimpan: "+p),e=>toast(e.message));
+  if(APP)return nat("saveFile",name,"application/json",txt).then(p=>{bkMark(p);toast("Cadangan disimpan: "+p);return p},e=>{toast(e.message);throw e});
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download=name;document.body.append(a);a.click();a.remove();
-  toast("Cadangan diunduh ke folder Download: "+name);
+  bkMark("Download/"+name);toast("Cadangan diunduh ke folder Download: "+name);return Promise.resolve(name);
 }
+// ---- cadangan WAJIB setiap 3 hari (siapa pun yang sedang masuk): file disimpan di tablet (folder Download).
+// Kalau sudah lewat 3 hari, jendela "Wajib cadangkan data" muncul dan tidak bisa ditutup sebelum cadangan tersimpan.
+const BK_DAYS=3;
+function bkLast(){try{return JSON.parse(localStorage.getItem("bgcafe.bkManual")||"null")}catch(e){return null}}
+function bkMark(path){try{localStorage.setItem("bgcafe.bkManual",JSON.stringify({t:Date.now(),by:me?.name||"",path:String(path||"")}))}catch(e){}if(typeof autoBackupInfo==="function")autoBackupInfo()}
+function bkDue(){const l=bkLast();if(!l){ // pertama kali: hitungan 3 hari dimulai sekarang (atau langsung wajib kalau sudah ada transaksi lebih dari 3 hari)
+    const old=trx.length&&Date.now()-Date.parse(trx[0].time)>=BK_DAYS*864e5;try{localStorage.setItem("bgcafe.bkManual",JSON.stringify({t:old?0:Date.now(),by:"",path:"",start:1}))}catch(e){}return !!old}
+  return Date.now()-l.t>=BK_DAYS*864e5}
+function bkCheck(){if(!me||!$("#lock").hidden||$("#modal").innerHTML||!bkDue())return;const l=bkLast(),d=l&&l.t?Math.floor((Date.now()-l.t)/864e5):0;
+  modal(`<h3>💾 Wajib cadangkan data</h3><div class="ownerreq"><b>${d?`⚠️ Sudah ${d} hari sejak cadangan terakhir.`:"⚠️ Data kasir belum pernah dicadangkan."}</b><p class="hint" style="margin:4px 0 0;color:var(--ink)">Demi keamanan data, cadangan wajib dibuat setiap ${BK_DAYS} hari. File cadangan (menu, stok, transaksi, member, shift, pengaturan) disimpan di <b>tablet ini</b>, folder Download. Kasir tidak bisa lanjut sebelum cadangan tersimpan.</p></div>
+    ${l&&!l.start?`<p class="hint">Terakhir: ${new Date(l.t).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}${l.by?" oleh "+esc(l.by):""}.</p>`:""}
+    <p class="err" id="bkErr"></p><div class="row"><button class="btn primary" id="bkGo">Cadangkan sekarang</button></div>`);
+  $("#bkGo").onclick=once(async()=>{try{const p=await backupAll();closeModal();toast("✅ Cadangan tersimpan di tablet: "+p,6000)}catch(e){$("#bkErr").textContent="Gagal menyimpan: "+(e&&e.message||e)+". Coba lagi."}})}
+setInterval(bkCheck,60000);
 function restoreAll(f){if(!f)return;f.text().then(t=>{const d=JSON.parse(t);if(!d||d.app!=="kasir-batang-garing"||!d.data)throw 0;
   const tr=JSON.parse(d.data["bgcafe.trx"]||"[]").length,mn=JSON.parse(d.data["bgcafe.menu"]||"[]").length;
   modal(`<h3>Pulihkan cadangan?</h3><p class="hint">File tanggal <b>${esc(String(d.time||"").slice(0,10))}</b> berisi ${mn} menu dan ${tr} transaksi. Semua data kasir di perangkat ini akan diganti dengan isi file.</p>
@@ -1465,8 +1479,9 @@ function autoBackup(force){
 function storeInfo(){const el=$("#storeInfo");if(!el)return;let b=0;DB.c.forEach((v,k)=>b+=(k.length+String(v).length)*2);
   el.textContent=`Penyimpanan data: ${(b/1048576).toLocaleString("id-ID",{maximumFractionDigits:1})} MB, ${trx.length.toLocaleString("id-ID")} transaksi (${DB.db?"IndexedDB, kapasitas besar":"localStorage, maks. ±5 MB"}).`;
   if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(x=>{if(x&&x.quota&&DB.db)el.textContent+=` Ruang tersedia untuk kasir: ±${Math.round((x.quota-x.usage)/1048576).toLocaleString("id-ID")} MB.`}).catch(()=>{})}
-function autoBackupInfo(){const el=$("#autoBkInfo");if(!el||!APP)return;el.hidden=false;const t=+localStorage.getItem("bgcafe.autoBackup")||0;
-  el.textContent="Cadangan otomatis: setiap hari dan saat tutup shift, ke folder Download/BatangGaring (7 terakhir). Terakhir: "+(t?new Date(t).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"}):"belum ada")+"."}
+function autoBackupInfo(){const el=$("#autoBkInfo");if(!el)return;el.hidden=false;const t=+localStorage.getItem("bgcafe.autoBackup")||0,l=bkLast(),f=d=>new Date(d).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"});
+  el.innerHTML=`<b>Cadangan wajib setiap ${BK_DAYS} hari</b> (disimpan di tablet, folder Download). Terakhir: ${l&&!l.start?f(l.t)+(l.by?" oleh "+esc(l.by):""):"belum ada"}. Berikutnya paling lambat: <b>${f((l?l.t:Date.now())+BK_DAYS*864e5)}</b>.`
+    +(APP?`<br>Cadangan otomatis: setiap hari dan saat tutup shift, ke folder Download/BatangGaring (7 terakhir). Terakhir: ${t?f(t):"belum ada"}.`:"")}
 function forgotScreen(){
   lockShell(`<div><b style="font-size:17px">Atur ulang PIN pemilik</b><p class="hint" style="margin-top:4px">Masukkan kode pemulihan yang dicatat saat akun pemilik dibuat.</p></div>
     <div class="field"><label for="fCode">Kode pemulihan</label><input id="fCode" autocomplete="off" placeholder="XXXX-XXXX" style="text-transform:uppercase"></div>
@@ -1507,7 +1522,7 @@ function openShiftScreen(){
   if($("#sSkip"))$("#sSkip").onclick=unlock;
   $("#sBack").onclick=()=>{me=null;lockScreen()};
 }
-function unlock(){$("#lock").hidden=true;$("#lock").innerHTML="";applyRole();show("pos");resetIdle()}
+function unlock(){$("#lock").hidden=true;$("#lock").innerHTML="";applyRole();show("pos");resetIdle();setTimeout(bkCheck,1500)}
 function applyRole(){
   const owner=me&&me.role==="owner";
   OWNER_VIEWS.forEach(v=>document.querySelector(`.nav[data-view="${v}"]`).hidden=!owner);
@@ -2733,7 +2748,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-79";
+const BUILD="2026-12-13-80";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
