@@ -318,6 +318,7 @@ td.r,th.r{text-align:right}
 .wachat{background:#25d366;color:#05310f;padding:8px 12px}
 .wabox{display:flex;gap:8px}.wabox input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 12px}.wabox .btn{flex:none;background:#25d366;color:#05310f}.wabox .wa-txt{background:var(--surface-2);color:var(--fg)}
 .memline{background:var(--gold-soft);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pinref{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--surface-2);border-radius:10px;padding:8px 10px;font-size:14px;margin-bottom:6px}.pinref>span{flex:1}.pinref u{text-decoration:none;background:var(--gold-soft);padding:0 4px;border-radius:4px;font-size:16px}
 .mlist{display:grid;gap:8px;max-height:46vh;overflow:auto}
 .mitem{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);text-align:left;width:100%}
 .mitem small{display:block;color:var(--muted);font-size:12px;font-family:var(--f-mono)}
@@ -879,7 +880,7 @@ $("#payBtn").onclick=()=>{
   modal(`<h3>Pembayaran · ${esc(tableLabel(cur.table))}${cur.name?" · "+esc(cur.name):""}</h3>${t.m?`<div class="memline"><span class="tier ${tierCls(t.m.tier)}">${t.m.tier}</span> <b>${esc(t.m.name)}</b> · ${isIst(t.m)?(t.kl?`${esc(t.kl.name)} jadi ${rp(kodePrice())}`:"harga normal"):`diskon ${t.pct}%`}${t.bd?` <b>(termasuk promo ulang tahun ${t.bd}%)</b>`:""} (−${rp(t.disc)})</div>`:""}<div><div class="hint">Total tagihan</div><div class="big-total num">${rp(t.total)}</div></div>
     <div id="directBox" hidden class="change"><span>Dibayar pakai saldo member · sisa saldo</span><b class="num">${t.m?rp(saldoOf(t.m.id)-t.total):""}</b></div>
     <div class="methods" id="methodsBox">${["Tunai","QRIS","Transfer",...(t.m?[SALDO]:[])].map(m=>`<button data-m="${m}" aria-pressed="${m==="Tunai"}">${m===SALDO?`Saldo<small style="display:block;font-size:11px;font-weight:600">${rp(saldoOf(t.m.id))}</small>`:m}</button>`).join("")}</div>
-    <div class="field" id="pinBox" hidden><label for="sPin">4 angka terakhir no WhatsApp member (tanyakan ke pelanggan)</label><input id="sPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="mis. 7890"></div>
+    <div class="field" id="pinBox" hidden><label for="sPin">Minta pelanggan menyebutkan 4 angka terakhir no WhatsApp-nya</label>${t.m?(()=>{const ph=String(t.m.phone||"").replace(/\D/g,"");return ph?`<div class="pinref"><span>No WA member: <b class="num" id="pinNo" data-full="${esc(ph.slice(0,-4).replace(/(\d{4})(?=\d)/g,"$1-"))}-<u>${esc(ph.slice(-4))}</u>">${esc(ph.slice(0,4))}-••••-••••</b></span><button type="button" class="btn ghost sm" id="pinEye" aria-pressed="false">👁 Lihat</button><button type="button" class="btn ghost sm" id="pinOk" hidden>✓ Cocok</button></div>`:`<div class="hint">Member ini belum punya no WA.</div>`})():""}<input id="sPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="mis. 7890"></div>
     <div id="restBox" hidden style="display:grid;gap:8px"><div class="hint">Saldo ${rp(t.m?Math.min(saldoOf(t.m.id),t.total):0)} dipakai semua. <b>Sisa ${rp(t.m?Math.max(0,t.total-saldoOf(t.m.id)):0)}</b> dibayar dengan:</div><div class="methods" id="restM">${["Tunai","QRIS","Transfer"].map(m=>`<button data-r="${m}" aria-pressed="${m==="Tunai"}">${m}</button>`).join("")}</div></div>
     <div id="cashBox" style="display:grid;gap:10px"><div class="field"><label for="paid">Uang diterima</label><input id="paid" class="money" inputmode="none" readonly value="${t.total.toLocaleString("id-ID")}" autocomplete="off"></div>
     <div class="quick paybtns">${round.map(v=>`<button class="btn ghost" data-v="${v}" aria-pressed="${v===t.total}">${v===t.total?"Uang pas":rp(v)}</button>`).join("")}<button class="btn ghost" id="paidOther" aria-pressed="false">Lainnya</button></div>
@@ -907,6 +908,8 @@ $("#payBtn").onclick=()=>{
   document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{method=b.dataset.m;document.querySelectorAll("[data-m]").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#cashBox").hidden=method!=="Tunai";roundBtns(due())});
   document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{rest=b.dataset.r;document.querySelectorAll("[data-r]").forEach(x=>x.setAttribute("aria-pressed",x===b));roundBtns(due())});
   upd();
+  if($("#pinEye")){const no=$("#pinNo"),masked=no.innerHTML;$("#pinEye").onclick=()=>{const on=$("#pinEye").getAttribute("aria-pressed")!=="true";$("#pinEye").setAttribute("aria-pressed",on);$("#pinEye").textContent=on?"🙈 Tutup":"👁 Lihat";no.innerHTML=on?no.dataset.full:masked;$("#pinOk").hidden=!on};
+    $("#pinOk").onclick=()=>{$("#sPin").value=String(t.m.phone||"").replace(/\D/g,"").slice(-4);$("#confirmPay").click()}}
   // member bersaldo cukup: langsung bayar pakai saldo (tanpa pilih metode). Kalau perlu verifikasi 4 angka WA, hanya kolom itu yang tampil.
   const direct=!!t.m&&+(cfg.saldoDirect??1)===1&&saldoOf(t.m.id)>=t.total&&t.total>0;
   if(direct){$(`[data-m="${SALDO}"]`).click();$("#methodsBox").hidden=true;$("#chg").hidden=true;$("#directBox").hidden=false;
@@ -2943,7 +2946,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-99";
+const BUILD="2026-12-13-100";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub

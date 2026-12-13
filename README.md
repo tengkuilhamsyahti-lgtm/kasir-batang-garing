@@ -92,7 +92,7 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 
 **Tambahan (Desember 2026):**
 - Bayar campuran: kalau saldo kurang, saldo dipakai habis lalu sisanya Tunai/QRIS/Transfer (struk dan setoran shift memisahkan keduanya).
-- Bayar pakai saldo wajib verifikasi 4 angka terakhir no WhatsApp member (bisa diubah pemilik di aturan member).
+- Bayar pakai saldo wajib verifikasi 4 angka terakhir no WhatsApp member (bisa diubah pemilik di aturan member). Di layar bayar, kasir bisa menekan **👁 Lihat** untuk melihat no WA member (disamarkan secara bawaan), mencocokkan dengan yang disebut pelanggan, lalu menekan **✓ Cocok**.
 - Promo ulang tahun: isi tanggal lahir member; di bulan ulang tahunnya diskon ekstra (default 10%) otomatis sekali dalam tahun itu.
 - Ketentuan saldo: tanpa batas waktu, hanya untuk belanja, tidak dapat diuangkan (tercetak di kartu, kartu digital, dan struk deposit).
 - Struk "Info saldo deposit" dan tombol "Pindai kartu" di halaman Member.
