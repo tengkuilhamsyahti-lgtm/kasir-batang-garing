@@ -2303,6 +2303,17 @@ const cardOpt=(side)=>({side,logo:"logo-kartu.svg",store:cfg.name,addr:cfg.addr,
 async function cardImages(m){const pct=memberPct(m),a=document.createElement("canvas"),b=document.createElement("canvas");
   await Promise.all([BGCard.draw(a,m,{...cardOpt("front"),pct}),BGCard.draw(b,m,{...cardOpt("back"),pct})]);return[a.toDataURL("image/png"),b.toDataURL("image/png")]}
 const cardLink=m=>BGCard.link(KARTU_URL,m,{pct:memberPct(m),store:cfg.name,addr:cfg.addr,k:isIst(m)?istInfo():undefined});
+// kartu untuk WhatsApp: sisi depan & belakang disusun jadi satu gambar PNG (QR tetap tajam), dikirim langsung ke chat pelanggan.
+async function cardSheet(front,back){const ld=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+  const [a,b]=await Promise.all([ld(front),ld(back)]),pad=40,c=document.createElement("canvas");c.width=a.width+pad*2;c.height=a.height+b.height+pad*3;
+  const x=c.getContext("2d");x.fillStyle="#ffffff";x.fillRect(0,0,c.width,c.height);x.drawImage(a,pad,pad);x.drawImage(b,pad,a.height+pad*2);return c.toDataURL("image/png")}
+async function sendCardImg(m,front,back,wa,cap,fallbackText){const name=`kartu-member-${normCode(m.code).slice(0,6)}.png`;
+  try{const url=await cardSheet(front,back);
+    if(APP&&APP.shareImage){await nat("shareImage",wa,url.split(",")[1],cap,name);return true}
+    const f=new File([await (await fetch(url)).blob()],name,{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:cap});return true}
+  }catch(e){if(e&&e.name==="AbortError")return false;console.warn(e)}
+  toast("Gambar kartu tidak bisa dikirim di perangkat ini, dikirim sebagai tautan");const u=waLink(wa,fallbackText());if(APP)APP.openUrl(u);else window.open(u,"_blank","noopener");return true}
 function savePng(name,url){if(APP)return nat("saveFile",name,"image/png",url.split(",")[1]);
   const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();return Promise.resolve("Download/"+name)}
 async function cardModal(id,fresh){
@@ -2314,14 +2325,15 @@ async function cardModal(id,fresh){
     <div class="cardprev"><img src="${front}" alt="Kartu sisi depan"><img src="${back}" alt="Kartu sisi belakang"></div>
     <div class="recap"><div><b>Kartu digital</b><span></span></div></div>
     <p class="hint" style="margin-top:-6px">Kirim tautan kartu hanya ke WhatsApp pelanggan pemilik kartu (tautan ini rahasia, berisi QR kartunya). Pelanggan membukanya di HP, menunjukkan QR ke kasir, dan bisa menyimpannya di layar utama HP.</p>
-    <div class="row"><button class="btn primary" id="cWa" ${wa?"":"disabled"}>${wa?"Kirim lewat WhatsApp":"Isi no WhatsApp dulu"}</button><button class="btn ghost" id="cCopy">Salin tautan</button></div>
+    <div class="row"><button class="btn primary" id="cWa" ${wa?"":"disabled"}>${wa?"Kirim kartu (gambar PNG)":"Isi no WhatsApp dulu"}</button><button class="btn ghost" id="cCopy">Salin tautan</button></div>
     ${fresh&&fresh.isNew?`<div class="recap"><div><b>Kabari owner</b><span></span></div></div><p class="hint" style="margin-top:-6px">Kirim info member baru${fresh.dep?" dan deposit awal":""} ke WhatsApp owner${fresh.proof?", dengan foto bukti transfer terlampir":""}.</p><div class="row">${ownerBtn("cOwner")}</div>`:""}
     <div class="recap"><div><b>Kartu fisik</b><span></span></div></div>
     <p class="hint" style="margin-top:-6px">Ukuran kartu ATM (85,6 × 54 mm). Bawa gambar ke percetakan kartu PVC, atau cetak di kertas tebal lalu gunting dan laminasi.</p>
     <div class="row"><button class="btn ghost" id="cSave">Simpan gambar untuk percetakan</button><button class="btn ghost" id="cPrint">Cetak kartu</button></div>
     <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
-  $("#cWa").onclick=()=>{if(!wa)return;const t=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! ${isIst(m)?`Sebagai Member Istimewa: ${istRule()}`:`Anda mendapat diskon ${memberPct(m)}% setiap transaksi.`}\n\nKartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar. Simpan tautannya atau tambahkan ke layar utama HP supaya mudah dibuka.\n\n🔒 *Mohon dirahasiakan:* nomor kartu, QR, dan tautan ini adalah kunci saldo deposit dan diskon Anda. Jangan dibagikan atau difoto untuk orang lain. Kalau kartu hilang, segera hubungi kami untuk ganti nomor kartu.`;
-    const u=waLink(wa,t);if(APP)APP.openUrl(u);else window.open(u,"_blank","noopener")};
+  $("#cWa").onclick=once(async()=>{if(!wa)return;const benefit=isIst(m)?`Sebagai Member Istimewa: ${istRule()}`:`Anda mendapat diskon ${memberPct(m)}% setiap transaksi.`;
+    const cap=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! ${benefit}\n\nIni kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.\n\n🔒 *Mohon dirahasiakan:* nomor kartu dan QR ini adalah kunci saldo deposit dan diskon Anda. Jangan dibagikan atau difoto untuk orang lain. Kalau kartu hilang, segera hubungi kami untuk ganti nomor kartu.`;
+    await sendCardImg(m,front,back,wa,cap,()=>cap.replace("Ini kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.",`Kartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar.`))});
   if($("#cOwner"))$("#cOwner").onclick=once(async()=>{if(await notifyOwner(m,fresh.dep,true,fresh.proof)){$("#cOwner").textContent="Owner sudah dikabari ✓";if(fresh.dep)saveDeps()}});
   $("#cCopy").onclick=()=>copyText(link).then(()=>toast("Tautan kartu disalin"),()=>toast("Gagal menyalin"));
   $("#cSave").onclick=once(async()=>{try{const f=normCode(m.code);const p=await savePng(`kartu-${f}-depan.png`,front);await savePng(`kartu-${f}-belakang.png`,back);toast("Gambar kartu disimpan: "+String(p).replace(/[^/]*$/,"")+" (depan & belakang)")}catch(e){toast(e.message||"Gagal menyimpan gambar")}});
@@ -2514,7 +2526,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-69";
+const BUILD="2026-12-13-81";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
