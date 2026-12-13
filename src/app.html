@@ -2121,16 +2121,38 @@ async function receiptCanvas(tr,copy){
   return {c,px,py,pw,ph};
 }
 async function receiptImage(tr,copy){return (await receiptCanvas(tr,copy)).c.toDataURL("image/jpeg",.92)}
-// struk CETAK dengan desain yang sama: kertas struk digital dipotong, diperkecil ke lebar printer (58 mm = 384 titik, 80 mm = 576 titik),
-// lalu dijadikan hitam-putih (teks tegas, watermark/garis samar jadi titik halus) dan dikirim sebagai gambar GS v 0 per potongan.
-const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-async function receiptRaster(tr,copy){const {c,px,py,pw,ph}=await receiptCanvas(tr,copy),W=+cfg.paper===48?576:384,H=Math.round(ph*W/pw);
-  const o=document.createElement("canvas");o.width=W;o.height=H;const x=o.getContext("2d",{willReadFrequently:true});x.fillStyle="#fff";x.fillRect(0,0,W,H);x.imageSmoothingQuality="high";
-  x.drawImage(c,px,py,pw,ph,0,0,W,H);const d=x.getImageData(0,0,W,H).data,bw=W/8,out=new Uint8Array(bw*H);
-  for(let y=0;y<H;y++)for(let i=0;i<W;i++){const k=(y*W+i)*4,l=.299*d[k]+.587*d[k+1]+.114*d[k+2];
-    const blk=l<150||(l<252&&(l-150)/102*16<BAYER[(y&3)*4+(i&3)]);if(blk)out[y*bw+(i>>3)]|=0x80>>(i&7)}
-  const im=x.createImageData(W,H);for(let y=0;y<H;y++)for(let i=0;i<W;i++){const v=out[y*bw+(i>>3)]&(0x80>>(i&7))?0:255,k=(y*W+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}
-  x.putImageData(im,0,0);return {bw,h:H,data:out,url:o.toDataURL("image/png")}}
+// struk CETAK: desain khusus printer thermal (hitam-putih murni, digambar langsung di lebar printer 384/576 titik supaya tajam).
+// Pengaman tetap ada: pita guilloche atas-bawah, mikroteks, watermark diagonal berupa titik halus, kode keaslian dalam kotak hitam, QR keaslian.
+async function receiptRaster(tr,copy){
+  const lines=receiptText(tr,copy),cols=+cfg.paper||32,W=+cfg.paper===48?576:384,cw=W/(cols+2),fs=Math.floor(cw/.6),lh=Math.round(fs*1.25),pad=Math.round(cw);
+  const font="'DejaVu Sans Mono','Roboto Mono','Courier New',monospace",seal=sealOf(tr),qrN=!!seal&&typeof qrcode==="function";
+  const logo=useLogo()?await logoBw():null,lg=logo?Math.round(W*.42):0,band=22,qrS=Math.round(W*.5);
+  const H=Math.ceil(band+8+(lg?lg+8:0)+lines.length*lh+(seal?lh*.8:0)+(qrN?qrS+fs*2.6:0)+band+14);
+  const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d",{willReadFrequently:true});
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";x.strokeStyle="#000";x.textBaseline="top";
+  // pita guilloche + mikroteks
+  const guil=(y0,ph)=>{x.lineWidth=1;for(let k=0;k<4;k++){x.beginPath();for(let gx=0;gx<=W;gx+=2){const yy=y0+k*3+Math.sin(gx/17+k*.9+ph)*4+Math.sin(gx/6+k)*1.2;gx?x.lineTo(gx,yy):x.moveTo(0,yy)}x.stroke()}};
+  const micro=y=>{x.font=`7px ${font}`;x.textAlign="left";x.fillText(("BATANGGARING"+(tr.no||"")+(seal||"")).repeat(12),2,y,W-4)};
+  micro(1);guil(9,0);
+  let y=band+8;if(logo){x.imageSmoothingQuality="high";x.drawImage(logo,(W-lg)/2,y,lg,lg);y+=lg+8}
+  lines.forEach((l,i)=>{
+    if(/^-+$/.test(l.trim())){x.fillRect(pad,y+lh/2-1,W-pad*2,2);for(let d=pad;d<W-pad;d+=8)x.clearRect(d+5,y+lh/2-1,3,2);y+=lh;return}
+    if(i===0){x.font=`bold ${Math.round(fs*1.25)}px ${font}`;x.textAlign="center";x.fillText(l.trim(),W/2,y-2,W-pad*2);y+=Math.round(lh*1.2);return}
+    if(/^Kode keaslian/.test(l)){x.fillRect(pad,y-3,W-pad*2,lh+6);x.fillStyle="#fff";x.font=`bold ${fs}px ${font}`;x.textAlign="left";x.fillText("KODE KEASLIAN",pad+6,y);x.textAlign="right";x.fillText(seal,W-pad-6,y);x.fillStyle="#000";y+=lh+8;return}
+    x.font=`${/^TOTAL\b|^BERSIH\b/.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,pad,y,W-pad*2);y+=lh});
+  if(qrN){const qr=qrcode(0,"M");qr.addData(sealQr(tr));qr.make();const n=qr.getModuleCount(),cell=Math.floor(qrS/(n+2)),qs=cell*(n+2),qx=Math.round((W-qs)/2),qy=Math.round(y+4);
+    for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(qr.isDark(r,cc))x.fillRect(qx+(cc+1)*cell,qy+(r+1)*cell,cell,cell);
+    x.font=`${Math.round(fs*.8)}px ${font}`;x.textAlign="center";x.fillText("Pindai di kasir untuk cek keaslian",W/2,qy+qs+2);y=qy+qs+fs*2.2}
+  guil(H-band-6,2);micro(H-10);
+  // watermark diagonal: teks digambar ke masker lalu dicetak sebagai titik jarang (tampak abu-abu muda di kertas thermal)
+  const m=document.createElement("canvas");m.width=W;m.height=H;const mx=m.getContext("2d",{willReadFrequently:true});
+  mx.translate(W/2,H/2);mx.rotate(-Math.PI/6);mx.font=`bold ${Math.round(fs*1.5)}px ${font}`;mx.textAlign="center";mx.textBaseline="middle";mx.fillStyle="#000";
+  const wm=`BATANG GARING · ASLI · `,dg=Math.hypot(W,H);for(let yy=-dg/2,k=0;yy<dg/2;yy+=fs*4.5,k++)mx.fillText(wm.repeat(5),(k%2)*fs*3,yy);
+  const md=mx.getImageData(0,0,W,H).data,d=x.getImageData(0,0,W,H).data,bw=W/8,out=new Uint8Array(bw*H);
+  for(let yy=0;yy<H;yy++)for(let i=0;i<W;i++){const k=(yy*W+i)*4,l=.299*d[k]+.587*d[k+1]+.114*d[k+2];
+    const blk=l<160||(md[k+3]>128&&yy%3===0&&(i+(yy%6?0:1))%3===0);if(blk)out[yy*bw+(i>>3)]|=0x80>>(i&7)}
+  const im=x.createImageData(W,H);for(let yy=0;yy<H;yy++)for(let i=0;i<W;i++){const v=out[yy*bw+(i>>3)]&(0x80>>(i&7))?0:255,k=(yy*W+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}
+  x.putImageData(im,0,0);return {bw,h:H,data:out,url:c.toDataURL("image/png")}}
 function escposImage(r){const b=[0x1b,0x40,0x1b,0x61,1];for(let y=0;y<r.h;y+=96){const h=Math.min(96,r.h-y);b.push(0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,h&255,h>>8);
     const seg=r.data.subarray(y*r.bw,(y+h)*r.bw);for(let i=0;i<seg.length;i++)b.push(seg[i])}
   b.push(0x1b,0x61,0,0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);return new Uint8Array(b)}
@@ -2760,7 +2782,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-90";
+const BUILD="2026-12-13-91";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
