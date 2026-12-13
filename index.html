@@ -1093,7 +1093,12 @@ let logoRaster=null;
   x.fillStyle="#fff";x.fillRect(0,0,W,W);x.drawImage(img,0,0,W,W);const px=x.getImageData(0,0,W,W).data,bw=W/8,out=new Uint8Array(bw*W);
   for(let y=0;y<W;y++)for(let i=0;i<W;i++){const k=(y*W+i)*4,lum=.299*px[k]+.587*px[k+1]+.114*px[k+2];if(lum<175)out[y*bw+(i>>3)]|=0x80>>(i&7)}
   logoRaster={bw,h:W,data:out}}catch(e){}};img.onerror=()=>{if(img.src.indexOf("data:")!==0)img.src=LOGO};img.src="logo-kartu.svg"})();
-function escpos(lines,withLogo){
+// QR keaslian untuk struk teks: dicetak sebagai gambar GS v 0 (semua printer thermal bisa), ±45% lebar kertas
+function qrRaster(text){if(typeof qrcode!=="function"||!text)return null;const q=qrcode(0,"M");q.addData(text);q.make();const n=q.getModuleCount(),W=+cfg.paper===48?576:384,
+  cell=Math.max(3,Math.floor(W*.45/(n+2))),sz=cell*(n+2),bw=Math.ceil(sz/8),out=new Uint8Array(bw*sz);
+  for(let y=0;y<sz;y++)for(let x=0;x<sz;x++){const r=Math.floor(y/cell)-1,c=Math.floor(x/cell)-1;if(r>=0&&c>=0&&r<n&&c<n&&q.isDark(r,c))out[y*bw+(x>>3)]|=0x80>>(x&7)}
+  return {bw,h:sz,data:out,n,cell}}
+function escpos(lines,withLogo,qr){
   const enc=s=>Array.from(s.normalize("NFD").replace(/[̀-ͯ]/g,""),c=>{const k=c.charCodeAt(0);return k<128?k:63});
   const b=[0x1b,0x40];
   if(withLogo&&logoRaster){const r=logoRaster;b.push(0x1b,0x61,1,0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,r.h&255,r.h>>8,...r.data,0x0a,0x1b,0x61,0)}
@@ -1102,14 +1107,16 @@ function escpos(lines,withLogo){
     b.push(...enc(l.trim()&&i===0?l.trim():l),0x0a);
     if(i===0)b.push(0x1d,0x21,0x00,0x1b,0x45,0,0x1b,0x61,0);
   });
+  if(qr){const r=qrRaster(qr);if(r){b.push(0x0a,0x1b,0x61,1,0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,r.h&255,r.h>>8);for(let i=0;i<r.data.length;i++)b.push(r.data[i]);
+    b.push(0x0a,...enc("Pindai di kasir untuk cek keaslian"),0x0a,0x1b,0x61,0)}}
   b.push(0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00); // potong kertas (kalau printer punya cutter)
   return new Uint8Array(b);
 }
 const useLogo=()=>+(cfg.receiptLogo??1)===1;
 const rlogo=()=>useLogo()?`<img class="rlogo" src="logo-kartu.svg" alt="">`:"";
 const printImg=()=>cfg.printMode==="img"; // bawaan: teks biasa (huruf printer besar); gambar hanya bila dipilih
-async function printReceipt(tr,copy){if(!printImg()||tr.sample)return printLines(receiptText(tr,copy),useLogo());
-  let r;try{r=await receiptRaster(tr,copy)}catch(e){console.warn(e);return printLines(receiptText(tr,copy),useLogo())}
+async function printReceipt(tr,copy){const qr=!tr.sample&&sealOf(tr)?sealQr(tr):"";if(!printImg()||tr.sample)return printLines(receiptText(tr,copy),useLogo(),qr);
+  let r;try{r=await receiptRaster(tr,copy)}catch(e){console.warn(e);return printLines(receiptText(tr,copy),useLogo(),qr)}
   if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
   if(!printer&&APP&&appBtSaved())await appBtAttach(appBtSaved(),true).catch(()=>{});
   if(printer){try{await printer.write(escposImage(r));toast("Struk dicetak");return}catch(e){
@@ -1117,14 +1124,16 @@ async function printReceipt(tr,copy){if(!printImg()||tr.sample)return printLines
     toast("Printer terputus, cetak lewat browser");printer=null;setPrinterUi()}}
   $("#printArea").innerHTML=`<img src="${r.url}" alt="" style="width:100%;max-width:80mm;image-rendering:pixelated">`;
   if(APP)return APP.print();try{window.print()}catch(e){}setTimeout(()=>{$("#printArea").innerHTML=""},1500)}
-async function printLines(lines,withLogo){
+async function printLines(lines,withLogo,qr){
   if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
   if(!printer&&APP&&appBtSaved())await appBtAttach(appBtSaved(),true).catch(()=>{});
-  if(printer){try{await printer.write(escpos(lines,withLogo));toast("Struk dicetak");return}catch(e){
+  if(printer){try{await printer.write(escpos(lines,withLogo,qr));toast("Struk dicetak");return}catch(e){
     // koneksi Bluetooth sering putus saat printer/tablet hemat daya: sambung ulang sekali lalu coba lagi
-    if(btDev)try{await btAttach(btDev,true);await printer.write(escpos(lines,withLogo));toast("Struk dicetak");return}catch(e2){}
+    if(btDev)try{await btAttach(btDev,true);await printer.write(escpos(lines,withLogo,qr));toast("Struk dicetak");return}catch(e2){}
     toast("Printer terputus, cetak lewat browser");printer=null;setPrinterUi()}}
-  $("#printArea").innerHTML=(withLogo?`<img src="logo-kartu.svg" alt="">`:"")+esc(lines.join("\n"));
+  let qi="";if(qr){const q=qrRaster(qr);if(q){const c=document.createElement("canvas");c.width=c.height=q.h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,q.h,q.h);x.fillStyle="#000";
+    for(let y=0;y<q.h;y++)for(let i=0;i<q.h;i++)if(q.data[y*q.bw+(i>>3)]&(0x80>>(i&7)))x.fillRect(i,y,1,1);qi=`<div style="text-align:center;margin-top:6px"><img src="${c.toDataURL()}" alt="" style="width:45%;image-rendering:pixelated"><br>Pindai di kasir untuk cek keaslian</div>`}}
+  $("#printArea").innerHTML=(withLogo?`<img src="logo-kartu.svg" alt="">`:"")+esc(lines.join("\n"))+qi;
   if(APP)return APP.print(); // dialog cetak Android membaca halaman belakangan, jadi isi struk tidak dihapus
   try{window.print()}catch(e){}
   setTimeout(()=>{$("#printArea").innerHTML=""},1500);
@@ -3022,7 +3031,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-98";
+const BUILD="2026-12-13-99";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
