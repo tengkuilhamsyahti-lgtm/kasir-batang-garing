@@ -534,7 +534,8 @@ td.r,th.r{text-align:right}
         <div class="rulecard gen" style="margin-top:12px"><div class="rc-h"><b style="font-size:14px">Berlaku untuk semua member</b></div>
           <div class="form-grid" style="align-items:end">
             <div class="field"><label for="mBday">Diskon ulang tahun (%)</label><input id="mBday" inputmode="numeric" maxlength="3" title="Tambahan diskon sekali di bulan ulang tahun member. 0 = tidak ada promo."></div>
-            <div class="field"><label for="mSaldoPin">Verifikasi bayar pakai saldo</label><select id="mSaldoPin"><option value="1">Selalu tanya 4 angka terakhir no WA</option><option value="2">Hanya belanja di atas Rp100.000</option><option value="0">Tidak perlu</option></select></div></div>
+            <div class="field"><label for="mSaldoPin">Verifikasi bayar pakai saldo</label><select id="mSaldoPin"><option value="1">Selalu tanya 4 angka terakhir no WA</option><option value="2">Hanya belanja di atas Rp100.000</option><option value="0">Tidak perlu</option></select></div>
+            <div class="field"><label for="mSaldoDirect">Member bersaldo menekan Bayar</label><select id="mSaldoDirect"><option value="1">Langsung potong saldo (tanpa pilih metode bayar)</option><option value="0">Tetap tampilkan pilihan metode bayar</option></select></div></div>
           <label class="hint" style="display:flex;gap:10px;align-items:center;margin:0"><input type="checkbox" id="mDepTier" style="width:auto"> Level Gold/Platinum ditentukan dari deposit awal saat daftar (isi ulang berikutnya tidak mengubah level; pemilik tetap bisa mengubah level lewat Ubah)</label></div>
         <div class="row" style="margin-top:12px;align-items:center"><p class="hint" style="flex:1;min-width:220px">Diskon dihitung dari harga menu sebelum pajak.</p><button class="btn primary" id="mDiscSave">Simpan aturan member</button></div></div>
       <div class="row" style="align-items:center"><label class="search" style="flex:1;min-width:220px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mQ" type="search" placeholder="Cari nama, no HP, atau kode kartu…" autocomplete="off"></label>
@@ -964,7 +965,8 @@ $("#payBtn").onclick=()=>{
   const round=[t.total,Math.ceil(t.total/5000)*5000,Math.ceil(t.total/10000)*10000,Math.ceil(t.total/50000)*50000,Math.ceil(t.total/100000)*100000,Math.ceil(t.total/100000)*100000+50000].filter((v,i,a)=>v>=t.total&&a.indexOf(v)===i).slice(0,5);
   let kp="";
   modal(`<h3>Pembayaran · ${esc(tableLabel(cur.table))}${cur.name?" · "+esc(cur.name):""}</h3>${t.m?`<div class="memline"><span class="tier ${tierCls(t.m.tier)}">${t.m.tier}</span> <b>${esc(t.m.name)}</b> · ${isIst(t.m)?(t.kl?`${esc(t.kl.name)} jadi ${rp(kodePrice())}`:"harga normal"):`diskon ${t.pct}%`}${t.bd?` <b>(termasuk promo ulang tahun ${t.bd}%)</b>`:""} (−${rp(t.disc)})</div>`:""}<div><div class="hint">Total tagihan</div><div class="big-total num">${rp(t.total)}</div></div>
-    <div class="methods">${["Tunai","QRIS","Transfer",...(t.m?[SALDO]:[])].map(m=>`<button data-m="${m}" aria-pressed="${m==="Tunai"}">${m===SALDO?`Saldo<small style="display:block;font-size:11px;font-weight:600">${rp(saldoOf(t.m.id))}</small>`:m}</button>`).join("")}</div>
+    <div id="directBox" hidden class="change"><span>Dibayar pakai saldo member · sisa saldo</span><b class="num">${t.m?rp(saldoOf(t.m.id)-t.total):""}</b></div>
+    <div class="methods" id="methodsBox">${["Tunai","QRIS","Transfer",...(t.m?[SALDO]:[])].map(m=>`<button data-m="${m}" aria-pressed="${m==="Tunai"}">${m===SALDO?`Saldo<small style="display:block;font-size:11px;font-weight:600">${rp(saldoOf(t.m.id))}</small>`:m}</button>`).join("")}</div>
     <div class="field" id="pinBox" hidden><label for="sPin">4 angka terakhir no WhatsApp member (tanyakan ke pelanggan)</label><input id="sPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="mis. 7890"></div>
     <div id="restBox" hidden style="display:grid;gap:8px"><div class="hint">Saldo ${rp(t.m?Math.min(saldoOf(t.m.id),t.total):0)} dipakai semua. <b>Sisa ${rp(t.m?Math.max(0,t.total-saldoOf(t.m.id)):0)}</b> dibayar dengan:</div><div class="methods" id="restM">${["Tunai","QRIS","Transfer"].map(m=>`<button data-r="${m}" aria-pressed="${m==="Tunai"}">${m}</button>`).join("")}</div></div>
     <div id="cashBox" style="display:grid;gap:10px"><div class="field"><label for="paid">Uang diterima</label><input id="paid" class="money" inputmode="none" readonly value="${t.total.toLocaleString("id-ID")}" autocomplete="off"></div>
@@ -993,6 +995,12 @@ $("#payBtn").onclick=()=>{
   document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{method=b.dataset.m;document.querySelectorAll("[data-m]").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#cashBox").hidden=method!=="Tunai";roundBtns(due())});
   document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{rest=b.dataset.r;document.querySelectorAll("[data-r]").forEach(x=>x.setAttribute("aria-pressed",x===b));roundBtns(due())});
   upd();
+  // member bersaldo cukup: langsung bayar pakai saldo (tanpa pilih metode). Kalau perlu verifikasi 4 angka WA, hanya kolom itu yang tampil.
+  const direct=!!t.m&&+(cfg.saldoDirect??1)===1&&saldoOf(t.m.id)>=t.total&&t.total>0;
+  if(direct){$(`[data-m="${SALDO}"]`).click();$("#methodsBox").hidden=true;$("#chg").hidden=true;$("#directBox").hidden=false;
+    $("#confirmPay").insertAdjacentHTML("beforebegin",`<button class="btn ghost" id="otherPay">Bayar cara lain</button>`);
+    $("#otherPay").onclick=()=>{$("#methodsBox").hidden=false;$("#chg").hidden=false;$("#directBox").hidden=true;$("#otherPay").remove()};
+    $("#confirmPay").textContent="Bayar pakai saldo";if(needPin())setTimeout(()=>$("#sPin").focus(),50)}
   $("#confirmPay").onclick=()=>{
     const sh=openShift();
     if(!sh||!me){closeModal();return toast("Buka shift dulu sebelum menerima pembayaran")}
@@ -1012,6 +1020,7 @@ $("#payBtn").onclick=()=>{
     syncPending();
     showReceipt(tr,true);
   };
+  if(direct&&!needPin())$("#confirmPay").click();
 };
 
 function modal(html){$("#modal").innerHTML=`<div class="scrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
@@ -2541,7 +2550,7 @@ function renderMembers(){
   $("#kMemSales").textContent=rp(mt.reduce((a,t)=>a+t.total,0));$("#kMemDisc").textContent=rp(mt.reduce((a,t)=>a+(t.disc||0),0));
   $("#mRules").hidden=!owner;$("#addManual").hidden=!owner;
   if(owner&&!$("#mRules").contains(document.activeElement)){$("#mGold").value=cfg.memberGold;$("#mBday").value=cfg.bdayPct??10;$("#mPlat").value=cfg.memberPlat;
-    $("#mDepGold").value=(+cfg.depGold||0).toLocaleString("id-ID");$("#mDepPlat").value=(+cfg.depPlat||0).toLocaleString("id-ID");$("#mDepTier").checked=!!+cfg.depTier;$("#mSaldoPin").value=String(cfg.saldoPin??1);
+    $("#mDepGold").value=(+cfg.depGold||0).toLocaleString("id-ID");$("#mDepPlat").value=(+cfg.depPlat||0).toLocaleString("id-ID");$("#mDepTier").checked=!!+cfg.depTier;$("#mSaldoPin").value=String(cfg.saldoPin??1);$("#mSaldoDirect").value=String(cfg.saldoDirect??1);
     $("#mIstMax").value=kodeMax().toLocaleString("id-ID");$("#mIstTo").value=kodePrice().toLocaleString("id-ID");$("#mIstDep").value=istDep().toLocaleString("id-ID");$("#mIstDay").value=istDaily();
     $("#mTopGold").value=topMin({tier:"Gold"}).toLocaleString("id-ID");$("#mTopPlat").value=topMin({tier:"Platinum"}).toLocaleString("id-ID");$("#mIstTop").value=topMin({tier:IST}).toLocaleString("id-ID")}
   const q=$("#mQ").value.trim(),tf=$("#mTier").value;
@@ -2576,7 +2585,7 @@ $("#mDiscSave").onclick=()=>{if(!isOwner())return;
   Object.assign(cfg,{kodeMax:im,kodePrice:it,istDep:idp,istDaily:idy,topGold:tg,topPlat:tp,istTop:ti});const g=numOf($("#mGold").value),p=numOf($("#mPlat").value),dg=numOf($("#mDepGold").value),dp=numOf($("#mDepPlat").value);
   if(g>100||p>100)return toast("Diskon maksimal 100%");if($("#mDepTier").checked&&(!dg||dp<dg))return toast("Deposit Platinum harus lebih besar dari deposit Gold");
   const bp=numOf($("#mBday").value);if(bp>100)return toast("Diskon ulang tahun maksimal 100%");
-  Object.assign(cfg,{bdayPct:bp,memberGold:g,memberPlat:p,depGold:dg,depPlat:dp,depTier:$("#mDepTier").checked?1:0,saldoPin:+$("#mSaldoPin").value});saveCfg();renderMembers();toast("Aturan member disimpan")};
+  Object.assign(cfg,{bdayPct:bp,memberGold:g,memberPlat:p,depGold:dg,depPlat:dp,depTier:$("#mDepTier").checked?1:0,saldoPin:+$("#mSaldoPin").value,saldoDirect:+$("#mSaldoDirect").value});saveCfg();renderMembers();toast("Aturan member disimpan")};
 // level hanya ditentukan dari deposit awal saat daftar; isi ulang berikutnya tidak mengubah level
 const tierFor=v=>v>=(+cfg.depPlat||Infinity)?"Platinum":v>=(+cfg.depGold||0)?"Gold":null;
 const methodBtns=(id,list,sel)=>`<div class="methods" id="${id}">${list.map(m=>`<button type="button" data-pm="${m}" aria-pressed="${m===sel}">${m}</button>`).join("")}</div>`;
