@@ -546,6 +546,13 @@ td.r,th.r{text-align:right}
         </div>
         <div class="row"><button class="btn primary" id="addUser">+ Tambah kasir</button></div>
       </div>
+      <div class="panel" style="display:grid;gap:12px" id="shMsgPanel">
+        <h3 style="margin:0;font-size:16px">Pesan untuk pegawai saat buka & tutup shift</h3>
+        <p class="hint">Muncul untuk kasir (bukan pemilik). Saat buka shift tampil sebagai pemberitahuan yang harus ditutup dengan "Saya mengerti"; saat tutup shift kasir wajib mencentang pernyataan tanggung jawab. Kosongkan untuk mematikan.</p>
+        <div class="field"><label for="sMsgOpen">Saat buka shift</label><textarea id="sMsgOpen" rows="3" style="border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;width:100%;font:inherit;resize:vertical"></textarea></div>
+        <div class="field"><label for="sMsgClose">Saat tutup shift</label><textarea id="sMsgClose" rows="3" style="border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;width:100%;font:inherit;resize:vertical"></textarea></div>
+        <div class="row"><button class="btn primary" id="saveShMsg">Simpan</button><button class="btn ghost" id="resetShMsg">Pakai pesan bawaan</button></div>
+      </div>
       <div class="panel" style="display:grid;gap:12px" id="rcWaPanel">
         <h3 style="margin:0;font-size:16px">Struk digital WhatsApp</h3>
         <p class="hint">Berlaku untuk semua pelanggan, member maupun bukan. Struk dikirim sebagai gambar JPEG ke WhatsApp pelanggan, dengan pesan di bawah ini sebagai keterangannya.</p>
@@ -634,6 +641,10 @@ const saveBahan=()=>store.set("bahan",bahan),saveMoves=()=>store.set("moves",mov
 let trx=store.get("trx",[]);
 let refunds=store.get("refunds",[]);const saveRefunds=()=>store.set("refunds",refunds);
 // pesan penutup di bawah struk WhatsApp (bisa diubah di halaman Member)
+// pesan pengingat untuk pegawai (kasir) saat buka & tutup shift; bisa diubah pemilik di Atur
+const SHIFT_OPEN_MSG="Semua transaksi yang terjadi selama shift ini adalah tanggung jawab Anda sepenuhnya. Periksa setiap pesanan dan uang yang diterima, hindari kecerobohan, dan jangan berikan PIN Anda kepada siapa pun. Selamat bekerja!";
+const SHIFT_CLOSE_MSG="Pastikan semua uang tunai di laci sudah dihitung dengan teliti dan jujur, semua pesanan sudah dibayar, dan semua pengeluaran sudah dicatat. Selisih kas menjadi tanggung jawab pegawai yang bertugas. Terima kasih atas kerja keras Anda hari ini!";
+const shiftMsg=k=>String(cfg[k]??(k==="shiftOpenMsg"?SHIFT_OPEN_MSG:SHIFT_CLOSE_MSG)).trim();
 const WA_NOTE="Terima kasih sudah mampir dan jajan di Batang Garing Coffee! ☕✨\nSemoga kopinya bisa nemenin harimu jadi lebih semangat. Ditunggu kedatangannya kembali ya!";
 let cfg=Object.assign({name:"Batang Garing Coffee",addr:"",tax:0,footer:"Terima kasih sudah ngopi di Batang Garing!",paper:32,autoPrint:1,sheet:"",key:"",wa:"",memberGold:5,memberPlat:10,depTier:1,depGold:200000,depPlat:500000,waNote:WA_NOTE,saldoPin:1,saldoPinMin:100000,bdayPct:10},store.get("cfg",{}));
 let cart=[];let cat="Semua";let q="";
@@ -1148,7 +1159,7 @@ function renderReport(){
 }
 
 // ---------- pengaturan ----------
-function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
+function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
 $("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
 $("#sDev").onchange=()=>{const v=$("#sDev").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2);if(v){store.set("devcode",v);toast("Kode perangkat: "+v)}$("#sDev").value=devCode();renderPos()};
 $("#testSheet").onclick=async()=>{const url=$("#sSheet").value.trim(),key=$("#sKey").value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(url))return shUi("URL Web App harus seperti https://script.google.com/macros/s/…/exec");
@@ -1165,6 +1176,8 @@ $("#exportMenu").onclick=()=>{const s=JSON.stringify({menu,bahan},null,1);copyTe
 $("#importMenu").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{let d=JSON.parse(t);if(!Array.isArray(d)){if(!d||!Array.isArray(d.menu))throw 0;if(Array.isArray(d.bahan)){bahan=d.bahan;saveBahan()}d=d.menu}
     menu=d.filter(x=>x&&String(x.name||"").trim()&&+x.price>0).map(x=>({...x,id:x.id||uid(),name:String(x.name).trim(),cat:x.cat||"Lainnya",price:Math.round(+x.price),on:x.on!==false,recipe:Array.isArray(x.recipe)?x.recipe:[]}));saveMenu();toast(`${menu.length} menu dimuat`);renderPos()}).catch(()=>toast("File tidak dikenali"))};
 $("#backupAll").onclick=backupAll;$("#restoreAll").onchange=e=>{restoreAll(e.target.files[0]);e.target.value=""};
+$("#saveShMsg").onclick=()=>{cfg.shiftOpenMsg=$("#sMsgOpen").value.trim();cfg.shiftCloseMsg=$("#sMsgClose").value.trim();saveCfg();toast("Pesan untuk pegawai disimpan")};
+$("#resetShMsg").onclick=()=>{$("#sMsgOpen").value=SHIFT_OPEN_MSG;$("#sMsgClose").value=SHIFT_CLOSE_MSG;toast("Pesan bawaan dipasang. Ketuk Simpan untuk memakainya.")};
 $("#saveWaNote").onclick=()=>{cfg.waNote=$("#sWaNote").value.trim();cfg.waAuto=$("#sWaAuto").checked?1:0;saveCfg();toast("Pengaturan struk WhatsApp disimpan")};
 $("#resetWaNote").onclick=()=>{$("#sWaNote").value=WA_NOTE;toast("Pesan bawaan dipasang. Ketuk Simpan untuk memakainya.")};
 $("#saveWa").onclick=()=>{const v=$("#sWa").value.trim();if(v&&!waNum(v))return toast("Nomor WhatsApp tidak valid");cfg.wa=v;saveCfg();fillSettings();toast(v?"Nomor WhatsApp disimpan":"Laporan WhatsApp dimatikan")};
@@ -1351,7 +1364,11 @@ function openShiftScreen(){
     ${me.role==="owner"?`<button class="linkbtn" id="sSkip">Masuk tanpa membuka shift (hanya mengelola)</button>`:""}<button class="linkbtn" id="sBack">Bukan saya, kembali</button>`);
   $("#sOpen").focus();
   $("#sGo").onclick=()=>{const v=+String($("#sOpen").value).replace(/\D/g,"")||0;
-    shifts.push({id:uid(),userId:me.id,name:me.name,start:new Date().toISOString(),openCash:v,end:null});saveShifts();unlock();toast(`Shift dibuka. Selamat bertugas, ${me.name}!`)};
+    const sh={id:uid(),userId:me.id,name:me.name,start:new Date().toISOString(),openCash:v,end:null};shifts.push(sh);saveShifts();unlock();
+    const msg=shiftMsg("shiftOpenMsg");if(me.role==="owner"||!msg)return toast(`Shift dibuka. Selamat bertugas, ${me.name}!`);
+    modal(`<h3>👋 Selamat bekerja, ${esc(me.name)}</h3><div class="banner" style="font-size:16px;padding:16px">${esc(msg)}</div>
+      <p class="hint">Modal awal di laci: <b class="num">${rp(v)}</b></p><div class="row"><button class="btn primary" id="ackOpen">Saya mengerti, mulai bekerja</button></div>`);
+    $("#ackOpen").onclick=()=>{sh.ackOpen=new Date().toISOString();saveShifts();closeModal()}};
   $("#sOpen").onkeydown=e=>{if(e.key==="Enter")$("#sGo").click()};
   if($("#sSkip"))$("#sSkip").onclick=unlock;
   $("#sBack").onclick=()=>{me=null;lockScreen()};
@@ -1380,13 +1397,15 @@ $("#meBtn").onclick=()=>{
   if($("#mOpen"))$("#mOpen").onclick=()=>{closeModal();openShiftScreen()};
 };
 function closeShiftForm(){
-  const s=openShift();if(!s)return;
+  const s=openShift();if(!s)return;const ackClose=me&&me.role!=="owner"?shiftMsg("shiftCloseMsg"):"";
   modal(`<h3>Tutup shift ${esc(s.name)}</h3><p class="hint">Hitung semua uang tunai di laci, lalu masukkan jumlahnya. Angka dari sistem baru ditampilkan setelah shift ditutup.</p>
     ${orders.length?`<p class="err">Masih ada ${orders.length} pesanan belum dibayar (${rp(orders.reduce((a,o)=>a+orderTotal(o),0))}). Pesanan itu tetap tersimpan untuk shift berikutnya.</p>`:""}
     <div class="field"><label for="cCount">Uang tunai di laci (Rp)</label><input id="cCount" class="money" inputmode="numeric" placeholder="0"></div>
+    ${ackClose?`<div class="banner" style="font-size:15px;padding:14px">${esc(ackClose)}</div><label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="cAck" style="width:auto"> Saya sudah menghitung dengan teliti dan bertanggung jawab atas shift ini</label>`:""}
     <p class="err" id="cErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="cGo">Tutup shift</button></div>`);
   $("#cCount").focus();
   $("#cGo").onclick=()=>{const raw=String($("#cCount").value).replace(/\D/g,"");if(raw==="")return $("#cErr").textContent="Masukkan jumlah uang di laci (boleh 0)";
+    if($("#cAck")&&!$("#cAck").checked)return $("#cErr").textContent="Centang pernyataan tanggung jawab dulu";if($("#cAck"))s.ackClose=new Date().toISOString();
     const list=trx.filter(t=>t.shift===s.id),cash=list.reduce((a,t)=>a+cashOf(t),0);
     const byMethod={};list.forEach(t=>payParts(t).forEach(p=>byMethod[p.m]=(byMethod[p.m]||0)+p.a));
     const ex=exps.filter(x=>x.shift===s.id),exCash=ex.filter(x=>x.src==="Laci").reduce((a,x)=>a+x.amount,0);
@@ -2382,7 +2401,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-65";
+const BUILD="2026-12-13-66";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
