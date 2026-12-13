@@ -19,7 +19,7 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 2. **Printer thermal**: sambung USB atau Bluetooth (ESC/POS, 58 mm/80 mm) dari tab Atur. Tanpa printer tersambung, struk dicetak lewat dialog cetak browser.
 3. **Edit menu**: tab Menu, tambah/ubah/hapus, tandai habis dengan satu ketukan.
 4. **Tampilan modern**: mode terang/gelap otomatis, cocok di tablet dan HP.
-5. **Pantau jarak jauh**: pemilik membuka link dashboard dari HP (omzet hari ini, menu terlaris, transaksi terakhir; diperbarui tiap menit).
+5. **Pantau jarak jauh**: pemilik membuka aplikasi Monitor di HP (omzet hari ini, menu terlaris, transaksi terakhir), diperbarui **real time** dalam hitungan detik.
 6. **Spreadsheet**: setiap transaksi masuk ke sheet `Transaksi` dan `Detail Item`, dengan rekap `Rekap Harian` dan `Rekap Menu`.
 
 ## Login kasir & shift
@@ -161,6 +161,7 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 
 Aplikasi terpisah untuk HP pemilik: hanya melihat, tidak bisa mengubah data kasir. Isinya penjualan (hari ini, kemarin, 7 hari, bulan ini, bulan lalu), grafik per jam/per hari, cara bayar, menu terlaris, pengeluaran per kategori, shift yang sedang berjalan beserta uang yang seharusnya di laci, riwayat shift dengan selisih laci, refund, pesanan belum dibayar, dan stok menipis. Data diperbarui otomatis tiap 1 menit.
 
+- **Real time:** setiap kali tablet kasir selesai mengirim data ke cloud (sekitar 2 detik setelah transaksi), kasir mengirim sinyal lewat Supabase Realtime (broadcast, channel `bg-<id akun>`, tanpa isi penjualan). Monitor mendengarkan lewat WebSocket, langsung menarik data baru, menampilkan tanda **● Live**, dan memunculkan pemberitahuan *🧾 Transaksi baru Rp… · kasir · no struk* (HP bergetar). Kalau sambungan real time putus, monitor otomatis menarik data tiap 15 detik. Tidak perlu mengubah database; di Supabase pastikan Realtime aktif dan *public channels* diizinkan (bawaan).
 - Syarat: tablet kasir sudah tersambung ke cloud (Atur → Simpan data di cloud). Monitor masuk dengan email dan kata sandi akun cloud yang sama.
 - Halaman web: `monitor/` (https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/monitor/).
 - APK: folder `android-monitor/`, dibangun oleh `.github/workflows/apk-monitor.yml`, diterbitkan di rilis tetap `monitor-apk`: https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/download/monitor-apk/BatangGaringMonitor.apk

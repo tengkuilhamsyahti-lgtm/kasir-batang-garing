@@ -2483,14 +2483,20 @@ async function cloudSync(manual){
     for(let i=0;i<up.length;i+=300){const part=up.slice(i,i+300);
       await clFetch("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(part.map(({_h,...r})=>r))});
       part.forEach(r=>{const hs=cloud.hash[r.coll]=cloud.hash[r.coll]||{};if(r.deleted)delete hs[r.id];else hs[r.id]=r._h})}
-    clSave();
+    clSave();if(up.length)clPing(up.length);
     if(changed&&!document.querySelector("#modal .scrim")&&me){const v=["pos","menu","stock","report"].find(k=>!$("#v-"+k).hidden);if(v)show(v)}
     clUi(`Tersambung sebagai ${cloud.email}. Sinkron terakhir ${jam(new Date())}${up.length?`, ${up.length} perubahan dikirim`:""}.`,true);
     if(manual)toast("Data cloud sudah sinkron");
   }catch(e){clUi("Gagal sinkron: "+e.message);if(manual)toast("Gagal sinkron: "+e.message)}
   finally{clBusy=false}}
 function clUi(t,ok){const st=$("#clStatus");if(st)st.textContent=t;$("#clDot")?.classList.toggle("on",!!ok&&!!cloud.session)}
-function clSoon(){clearTimeout(clTimer);clTimer=setTimeout(()=>cloudSync(false),3000)}
+function clSoon(){clearTimeout(clTimer);clTimer=setTimeout(()=>cloudSync(false),2000)}
+// sinyal real time untuk aplikasi Monitor pemilik: "ada data baru" lewat Supabase Realtime broadcast (channel bg-<id akun>).
+// Hanya sinyal, tanpa isi penjualan; monitor lalu menarik datanya sendiri lewat REST (RLS). Gagal kirim tidak masalah: monitor tetap menarik berkala.
+const clSub=()=>{const s=cloud.session;if(!s)return"";if(s.user)return s.user;try{return JSON.parse(atob(s.access_token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).sub||""}catch(e){return""}};
+function clPing(n){const u=clSub();if(!u)return;
+  fetch(cloud.url.replace(/\/+$/,"")+"/realtime/v1/api/broadcast",{method:"POST",headers:{apikey:cloud.key,"Content-Type":"application/json",Authorization:"Bearer "+cloud.session.access_token},
+    body:JSON.stringify({messages:[{topic:"bg-"+u,event:"sync",payload:{n,t:Date.now()}}]})}).catch(()=>{})}
 // setiap penyimpanan data memicu sinkron beberapa detik kemudian
 const _set=store.set;store.set=(k,v)=>{_set(k,v);if(cloud.session&&(CLOUD_COLLS.includes(k)||k==="cfg"))clSoon()};
 function fillCloud(){$("#clUrl").value=cloud.url;$("#clKey").value=cloud.key;$("#clEmail").value=cloud.email;$("#clPw").value="";
@@ -2520,7 +2526,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-70";
+const BUILD="2026-12-13-81";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
