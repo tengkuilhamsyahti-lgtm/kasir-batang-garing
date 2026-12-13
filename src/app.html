@@ -321,7 +321,12 @@ td.r,th.r{text-align:right}
 .cardprev img{width:100%;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .scanbox{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
 .scanbox video{width:100%;height:100%;object-fit:cover}
-.scanbox::after{content:"";position:absolute;inset:18% 26%;border:3px solid var(--gold);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.scanbox::after{content:"";position:absolute;inset:14% 22%;border:3px solid var(--gold);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35);transition:border-color .15s}
+.scanbox.hit::after{border-color:#22c55e;box-shadow:0 0 0 999px rgba(34,197,94,.35)}.scanbox.bad::after{border-color:#ef4444}
+.scanbox .scanline{position:absolute;left:24%;right:24%;top:16%;height:2px;background:linear-gradient(90deg,transparent,#ffd34d,transparent);animation:scanmv 1.8s ease-in-out infinite alternate;z-index:1}
+@keyframes scanmv{to{top:84%}}
+.scanbox .scanmsg{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:8px 10px;text-align:center;font-size:13px;font-weight:700;color:#fff;background:rgba(0,0,0,.55)}
+.scanbox.hit .scanmsg{background:#16a34a}.scanbox.bad .scanmsg{background:#dc2626}
 #printArea{display:none}
 @page cards{size:A4;margin:10mm}
 @media print{
@@ -562,6 +567,7 @@ td.r,th.r{text-align:right}
         <div class="form-grid">
           <div class="field"><label for="sPaper">Lebar kertas</label><select id="sPaper"><option value="32">58 mm (32 karakter)</option><option value="48">80 mm (48 karakter)</option></select></div>
           <div class="field"><label for="sAutoPrint">Cetak otomatis setelah bayar</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
+          <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="1">Sama dengan struk digital (logo, watermark, QR keaslian)</option><option value="0">Teks biasa (lebih cepat)</option></select></div>
           <div class="field"><label for="sLogo">Logo di atas struk</label><select id="sLogo"><option value="1">Tampilkan</option><option value="0">Tidak</option></select></div>
           <div class="field"><label for="sAutoShift">Cetak otomatis struk total saat tutup shift</label><select id="sAutoShift"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
         </div>
@@ -986,7 +992,16 @@ function escpos(lines,withLogo){
 }
 const useLogo=()=>+(cfg.receiptLogo??1)===1;
 const rlogo=()=>useLogo()?`<img class="rlogo" src="logo-kartu.svg" alt="">`:"";
-const printReceipt=(tr,copy)=>printLines(receiptText(tr,copy),useLogo());
+const printImg=()=>+(cfg.printImg??1)===1;
+async function printReceipt(tr,copy){if(!printImg()||tr.sample)return printLines(receiptText(tr,copy),useLogo());
+  let r;try{r=await receiptRaster(tr,copy)}catch(e){console.warn(e);return printLines(receiptText(tr,copy),useLogo())}
+  if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
+  if(!printer&&APP&&appBtSaved())await appBtAttach(appBtSaved(),true).catch(()=>{});
+  if(printer){try{await printer.write(escposImage(r));toast("Struk dicetak");return}catch(e){
+    if(btDev)try{await btAttach(btDev,true);await printer.write(escposImage(r));toast("Struk dicetak");return}catch(e2){}
+    toast("Printer terputus, cetak lewat browser");printer=null;setPrinterUi()}}
+  $("#printArea").innerHTML=`<img src="${r.url}" alt="" style="width:100%;max-width:80mm;image-rendering:pixelated">`;
+  if(APP)return APP.print();try{window.print()}catch(e){}setTimeout(()=>{$("#printArea").innerHTML=""},1500)}
 async function printLines(lines,withLogo){
   if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
   if(!printer&&APP&&appBtSaved())await appBtAttach(appBtSaved(),true).catch(()=>{});
@@ -1224,8 +1239,8 @@ function renderReport(){
 }
 
 // ---------- pengaturan ----------
-function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
-$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
+function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=String(cfg.printImg??1);$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
+$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printImg:+$("#sPrintImg").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
 $("#sDev").onchange=()=>{const v=$("#sDev").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2);if(v){store.set("devcode",v);toast("Kode perangkat: "+v)}$("#sDev").value=devCode();renderPos()};
 $("#testSheet").onclick=async()=>{const url=$("#sSheet").value.trim(),key=$("#sKey").value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(url))return shUi("URL Web App harus seperti https://script.google.com/macros/s/…/exec");
   shUi("Mengetes…");$("#shDot").classList.remove("bad");
@@ -2036,7 +2051,7 @@ function sealVerify(raw){raw=String(raw||"").trim();let no,code,total=null;const
   return{ok:true,tr,msg:"Struk ASLI dari kasir Batang Garing."}}
 function sealModal(opt={}){modal(`<h3>🔍 Cek keaslian struk</h3>
   <div class="field"><label for="svIn">Nomor struk + kode keaslian</label><input id="svIn" placeholder="mis. 261213-AB-001 K7P2-9QXM" autocomplete="off"></div>
-  ${CAN_CAM?`<div class="row"><button class="btn ghost" id="svScan">Pindai QR struk</button></div><div id="svCam" hidden><video id="svVid" playsinline muted style="width:100%;border-radius:12px"></video></div>`:""}
+  ${CAN_CAM?`<div class="row"><button class="btn ghost" id="svScan">Pindai QR struk</button></div><div class="scanbox" id="svCam" hidden><video id="svVid" playsinline muted></video></div>`:""}
   <div id="svRes"></div><div class="row"><button class="btn ghost" data-close>Tutup</button><button class="btn primary" id="svGo">Cek</button></div>`);
   const show=r=>{const t=r.tr;$("#svRes").innerHTML=`<div class="ownerreq${r.ok?" done":""}" style="${r.ok===null?"border-color:#e6a817;background:#fffaf0":""}"><b>${r.ok?"✅ ASLI":r.ok===null?"⚠️ Perlu kode":"❌ TIDAK VALID"}</b><p class="hint" style="margin:4px 0 0;color:var(--ink)">${esc(r.msg)}</p>
     ${t?`<p class="hint" style="margin:8px 0 0">No <b>${esc(t.no)}</b> · ${new Date(t.time).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})} · kasir ${esc(t.cashier||"-")} · total <b>${rp(t.total)}</b> · ${t.items.map(i=>i.qty+"× "+esc(i.name)).join(", ")}</p>`:""}</div>`};
@@ -2055,12 +2070,12 @@ async function logoBw(){if(LOGO_BW)return LOGO_BW;
   return LOGO_BW||loadImg("logo-kartu.svg")}
 // Gambar struk untuk WhatsApp: kertas struk putih di tengah latar abu muda, rasio gambar dibuat mendekati 4:5
 // supaya di chat WhatsApp tampil utuh dan kecil (tidak memanjang memenuhi layar); resolusi tinggi sehingga tajam saat diketuk/diperbesar.
-async function receiptImage(tr,copy){
+async function receiptCanvas(tr,copy){
   const lines=receiptText(tr,copy),W=+cfg.paper||32,S=3,fs=13*S,lh=Math.round(fs*1.42),pad=20*S;
   const font="'DejaVu Sans Mono','Roboto Mono','Courier New',ui-monospace,monospace";
   const c=document.createElement("canvas"),x=c.getContext("2d");x.font=`${fs}px ${font}`;const cw=x.measureText("0").width;
   const logo=useLogo()?await logoBw():null,lg=logo?84*S:0;
-  const qrN=!!sealOf(tr)&&typeof qrcode==="function",qrS=96*S,qrH=qrN?qrS+8*S+fs*1.4:0;
+  const qrN=!!sealOf(tr)&&typeof qrcode==="function",qrS=120*S,qrH=qrN?qrS+8*S+fs*1.4:0;
   const pw=Math.ceil(W*cw+pad*2),ph=Math.ceil(pad*2+(lg?lg+12*S:0)+lines.length*lh+qrH+10*S);
   const m=28*S,cwid=Math.max(pw+m*2,Math.ceil((ph+m*2)/1.25)),chei=ph+m*2;c.width=cwid;c.height=chei;
   x.fillStyle="#eceef1";x.fillRect(0,0,cwid,chei);
@@ -2086,8 +2101,22 @@ async function receiptImage(tr,copy){
   if(qrN){const qr=qrcode(0,"M");qr.addData(sealQr(tr));qr.make();const n=qr.getModuleCount(),cell=Math.floor(qrS/(n+2)),qs=cell*(n+2),qx=px+(pw-qs)/2,qy=y+8*S;
     x.fillStyle="#fff";x.fillRect(qx,qy,qs,qs);x.fillStyle="#111";for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(qr.isDark(r,cc))x.fillRect(qx+(cc+1)*cell,qy+(r+1)*cell,cell,cell);
     x.font=`${fs*.78}px ${font}`;x.textAlign="center";x.fillStyle="#333";x.fillText("Pindai di kasir untuk cek keaslian struk",px+pw/2,qy+qs+6*S)}
-  return c.toDataURL("image/jpeg",.92);
+  return {c,px,py,pw,ph};
 }
+async function receiptImage(tr,copy){return (await receiptCanvas(tr,copy)).c.toDataURL("image/jpeg",.92)}
+// struk CETAK dengan desain yang sama: kertas struk digital dipotong, diperkecil ke lebar printer (58 mm = 384 titik, 80 mm = 576 titik),
+// lalu dijadikan hitam-putih (teks tegas, watermark/garis samar jadi titik halus) dan dikirim sebagai gambar GS v 0 per potongan.
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+async function receiptRaster(tr,copy){const {c,px,py,pw,ph}=await receiptCanvas(tr,copy),W=+cfg.paper===48?576:384,H=Math.round(ph*W/pw);
+  const o=document.createElement("canvas");o.width=W;o.height=H;const x=o.getContext("2d",{willReadFrequently:true});x.fillStyle="#fff";x.fillRect(0,0,W,H);x.imageSmoothingQuality="high";
+  x.drawImage(c,px,py,pw,ph,0,0,W,H);const d=x.getImageData(0,0,W,H).data,bw=W/8,out=new Uint8Array(bw*H);
+  for(let y=0;y<H;y++)for(let i=0;i<W;i++){const k=(y*W+i)*4,l=.299*d[k]+.587*d[k+1]+.114*d[k+2];
+    const blk=l<150||(l<252&&(l-150)/102*16<BAYER[(y&3)*4+(i&3)]);if(blk)out[y*bw+(i>>3)]|=0x80>>(i&7)}
+  const im=x.createImageData(W,H);for(let y=0;y<H;y++)for(let i=0;i<W;i++){const v=out[y*bw+(i>>3)]&(0x80>>(i&7))?0:255,k=(y*W+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}
+  x.putImageData(im,0,0);return {bw,h:H,data:out,url:o.toDataURL("image/png")}}
+function escposImage(r){const b=[0x1b,0x40,0x1b,0x61,1];for(let y=0;y<r.h;y+=96){const h=Math.min(96,r.h-y);b.push(0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,h&255,h>>8);
+    const seg=r.data.subarray(y*r.bw,(y+h)*r.bw);for(let i=0;i<seg.length;i++)b.push(seg[i])}
+  b.push(0x1b,0x61,0,0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);return new Uint8Array(b)}
 const strukName=tr=>`struk-${String(tr.no||"bg").replace(/[^\w-]/g,"-")}.jpg`;
 // kirim gambar struk: di aplikasi Android langsung ke chat pelanggan di WhatsApp (kasir tinggal tekan Kirim);
 // di browser lewat menu Bagikan (pilih WhatsApp lalu kontak). Kalau tidak bisa, kirim struk teks seperti biasa.
@@ -2521,18 +2550,28 @@ async function cardModal(id,fresh){
 // pilih member di layar kasir
 let camStream=null,camTimer=null;
 function stopCam(){clearInterval(camTimer);camTimer=null;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}}
-const CAN_CAM=!!(window.BarcodeDetector&&navigator.mediaDevices?.getUserMedia);
+const CAN_CAM=!!navigator.mediaDevices?.getUserMedia; // pembaca QR: BarcodeDetector bila ada, selain itu jsQR (aplikasi Android/WebView tidak punya BarcodeDetector)
 // kamera belakang membaca QR kartu; onHit(member) dipanggil sekali saat kartu terdaftar ditemukan
+let scanAudio=null;
+function scanBeep(ok){try{navigator.vibrate&&navigator.vibrate(ok?80:[40,60,40])}catch(e){}
+  try{scanAudio=scanAudio||new (window.AudioContext||window.webkitAudioContext)();const o=scanAudio.createOscillator(),g=scanAudio.createGain();o.frequency.value=ok?1320:330;g.gain.value=.08;o.connect(g);g.connect(scanAudio.destination);o.start();o.stop(scanAudio.currentTime+(ok?.12:.25))}catch(e){}}
 async function camScan(btnSel,boxSel,vidSel,onHit,find=findCode,badMsg="QR ini bukan kartu member terdaftar"){
   const btn=$(btnSel),lbl=btn.textContent;
   if(camStream){stopCam();$(boxSel).hidden=true;btn.textContent=btn.dataset.lbl||lbl;return}
   btn.dataset.lbl=lbl;
-  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false})}catch(e){camStream=null;return toast("Kamera tidak bisa dibuka. Izinkan kamera untuk aplikasi kasir, atau ketik kodenya.")}
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false})}catch(e){camStream=null;return toast("Kamera tidak bisa dibuka. Izinkan kamera untuk aplikasi kasir, atau ketik kodenya.")}
   if(!$(vidSel)){stopCam();return}
-  $(boxSel).hidden=false;btn.textContent="Matikan kamera";const v=$(vidSel);v.srcObject=camStream;await v.play().catch(()=>{});
-  const det=new BarcodeDetector({formats:["qr_code"]});let busy=false,lastBad="";
-  camTimer=setInterval(async()=>{if(busy||!camStream)return;busy=true;try{const r=await det.detect(v);if(r.length){const raw=r[0].rawValue,m=find(raw);
-    if(m){stopCam();onHit(m)}else if(raw!==lastBad){lastBad=raw;toast(badMsg)}}}catch(e){}busy=false},250);
+  const box=$(boxSel);box.hidden=false;box.classList.remove("hit","bad");btn.textContent="Matikan kamera";const v=$(vidSel);v.srcObject=camStream;await v.play().catch(()=>{});
+  if(!box.querySelector(".scanmsg"))box.insertAdjacentHTML("beforeend",`<div class="scanline"></div><div class="scanmsg"></div>`);
+  const msg=t=>{const e=box.querySelector(".scanmsg");if(e)e.textContent=t};msg("Arahkan QR ke dalam kotak…");
+  let det=null;try{if(window.BarcodeDetector)det=new BarcodeDetector({formats:["qr_code"]})}catch(e){det=null}
+  const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});let busy=false,lastBad="",badT=0;
+  const read=async()=>{if(det){try{const r=await det.detect(v);if(r.length)return r[0].rawValue;return null}catch(e){det=null}}
+    if(typeof jsQR!=="function"||!v.videoWidth)return null;const sc=Math.min(1,800/Math.max(v.videoWidth,v.videoHeight));cv.width=Math.round(v.videoWidth*sc);cv.height=Math.round(v.videoHeight*sc);
+    cx.drawImage(v,0,0,cv.width,cv.height);const im=cx.getImageData(0,0,cv.width,cv.height);const q=jsQR(im.data,im.width,im.height,{inversionAttempts:"attemptBoth"});return q&&q.data?q.data:null};
+  camTimer=setInterval(async()=>{if(busy||!camStream)return;busy=true;try{const raw=await read();if(raw){const m=find(raw);
+    if(m){scanBeep(true);box.classList.remove("bad");box.classList.add("hit");msg("✓ QR terbaca");clearInterval(camTimer);camTimer=null;setTimeout(()=>{stopCam();box.hidden=true;btn.textContent=btn.dataset.lbl||lbl;onHit(m)},350)}
+    else if(raw!==lastBad||Date.now()-badT>3000){lastBad=raw;badT=Date.now();scanBeep(false);box.classList.add("bad");msg("✗ "+badMsg);setTimeout(()=>{box.classList.remove("bad");msg("Arahkan QR ke dalam kotak…")},1800)}}}catch(e){}busy=false},180);
 }
 function useMember(m){
   if(!m)return toast("Kartu tidak terdaftar");
@@ -2702,7 +2741,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-85";
+const BUILD="2026-12-13-87";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub

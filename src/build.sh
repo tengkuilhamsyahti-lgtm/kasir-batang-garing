@@ -5,7 +5,7 @@
 # Jalankan dari folder utama repo: sh src/build.sh
 set -e
 cd "$(dirname "$0")/.."
-libs() { printf '<script>\n'; cat src/qrcode.min.js src/kartu-src.js; printf '</script>\n'; }
+libs() { printf '<script>\n'; cat src/qrcode.min.js src/jsqr.min.js src/kartu-src.js; printf '</script>\n'; }
 {
 cat <<'H'
 <!doctype html>
