@@ -590,6 +590,7 @@ td.r,th.r{text-align:right}
         <thead><tr><th>Bahan</th><th class="r">Keluar</th><th class="r">Sisa</th><th>Status</th></tr></thead>
         <tbody id="useRows"></tbody>
       </table></div>
+      <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0;font-size:16px">🔍 Cek keaslian struk</h3><p class="hint" style="margin:4px 0 0">Pindai QR di struk digital atau ketik nomor struk dan kode keaslian yang tercetak di bawah struk.</p></div><button class="btn primary" id="sealCheck">Cek struk</button></div>
       <div class="panel table-wrap"><table>
         <thead><tr><th>No. Struk</th><th>Jam</th><th>Bayar</th><th class="r">Total</th><th>Spreadsheet</th><th></th></tr></thead>
         <tbody id="trxRows"></tbody>
@@ -967,7 +968,7 @@ $("#payBtn").onclick=()=>{
     if(t.m){tr.member={id:t.m.id,code:t.m.code,name:t.m.name,tier:t.m.tier,pct:t.pct};if(t.bd)tr.member.bday=t.bd}
     if(t.kl&&t.kodeDisc)tr.kode={id:t.m.id,code:maskCode(t.m.code),name:t.m.name,item:t.kl.name,price:t.kl.price,to:kodePrice(),disc:t.kodeDisc};
     if(method===SALDO)tr.saldo=addDep(t.m,"Pakai",-sa,{trxNo:tr.no}).saldo;else if(t.m)tr.saldo=saldoOf(t.m.id);
-    applySale(tr);trx.push(tr);saveTrx();cart=[];
+    tr.seal=sealCalc(tr);applySale(tr);trx.push(tr);saveTrx();cart=[];
     if(cur.id){orders=orders.filter(o=>o.id!==cur.id);saveOrders()}cur={id:null,table:"",name:""};$("#cart").classList.remove("open");renderPos();
     syncPending();
     showReceipt(tr,true);
@@ -980,6 +981,15 @@ function modal(html){$("#modal").innerHTML=`<div class="scrim"><div class="sheet
 function closeModal(){if(typeof stopCam==="function")stopCam();$("#modal").innerHTML=""}
 
 // ---------- struk ----------
+// ---- kode keaslian struk: tanda tangan pendek dari kunci rahasia toko + no struk + total + waktu.
+// Disimpan di transaksi saat dibuat (ikut sinkron cloud), dicetak di struk dan QR struk digital; dicek lewat Laporan → Cek keaslian struk.
+function sealKey(){if(!cfg.sealKey){const r=crypto.getRandomValues(new Uint8Array(12));cfg.sealKey=[...r].map(x=>x.toString(16).padStart(2,"0")).join("");saveCfg()}return cfg.sealKey}
+function cyrb53(str,seed=0){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)}
+const SEAL_ABC="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+function sealCalc(tr){let v=cyrb53(`${sealKey()}|${tr.no}|${Math.round(tr.total)}|${tr.time}`),o="";for(let i=0;i<8;i++){o+=SEAL_ABC[v%32];v=Math.floor(v/32)}return o.slice(0,4)+"-"+o.slice(4)}
+const sealOf=tr=>tr&&tr.no&&!tr.sample?(tr.seal||sealCalc(tr)):"";
+const sealQr=tr=>`BGS1|${tr.no}|${Math.round(tr.total)}|${sealOf(tr)}`;
 function receiptText(tr,copy){
   const W=+cfg.paper;const line="-".repeat(W);
   const center=s=>{s=String(s).slice(0,W);const p=Math.floor((W-s.length)/2);return " ".repeat(p)+s};
@@ -1002,6 +1012,7 @@ function receiptText(tr,copy){
   const rfs=tr.no?refunds.filter(r=>r.trxNo===tr.no):[];
   if(rfs.length){out.push(line);rfs.forEach(r=>out.push(lr("Refund "+new Date(r.time).toLocaleDateString("id-ID",{day:"2-digit",month:"short"}),"-"+n(r.amount))));out.push(lr("BERSIH","Rp"+n(tr.total-rfs.reduce((a,r)=>a+r.amount,0))))}
   out.push(line,...wrap(cfg.footer||"",W).map(center));
+  if(sealOf(tr))out.push(line,lr("Kode keaslian",sealOf(tr)));
   return out;
 }
 function wrap(s,W){const words=String(s).split(" ");const res=[];let cur="";words.forEach(w=>{if((cur+" "+w).trim().length>W){if(cur)res.push(cur);cur=w}else cur=(cur+" "+w).trim()});if(cur)res.push(cur);return res}
@@ -2067,6 +2078,24 @@ function queueModal(){if(!waQ)return;const q=waQ;if(q.idx>=q.items.length){modal
     setTimeout(next,400)};
   $("#qSkip").onclick=next;$("#qOpt").onclick=()=>{if(!waOpt.includes(it.n)){waOpt.push(it.n);saveOpt()}toast("Nomor ini tidak akan dikirimi promo lagi");next()};
   $("#qStop").onclick=()=>{closeModal();renderMsgCards()}}
+// ---------- cek keaslian struk ----------
+function sealVerify(raw){raw=String(raw||"").trim();let no,code,total=null;const q=raw.split("|");
+  if(q[0]==="BGS1"&&q.length>=4){no=q[1];total=+q[2];code=q[3]}else{const m=raw.toUpperCase().match(/([0-9]{6}-[A-Z0-9]{1,2}-[0-9]{1,4})\s*[ ,;|]*\s*([2-9A-Z]{4}-?[2-9A-Z]{4})?/);if(!m)return{ok:false,msg:"Format tidak dikenali. Ketik nomor struk (mis. 261213-AB-001) lalu kode keaslian."};no=m[1];code=m[2]}
+  const tr=trx.find(t=>t.no===no&&!t.sample);if(!tr)return{ok:false,no,msg:`Struk ${no} tidak ada di data kasir${cloud&&cloud.session?"":" tablet ini"}. Kemungkinan palsu, atau transaksinya dari tablet lain yang belum sinkron.`};
+  const real=sealOf(tr);if(!code)return{ok:null,tr,msg:"Nomor struk ditemukan. Masukkan juga kode keaslian di bawah struk untuk memastikan."};
+  code=code.toUpperCase().replace(/^(.{4})-?(.{4})$/,"$1-$2");
+  if(code!==real)return{ok:false,tr,msg:"Kode keaslian TIDAK COCOK dengan transaksi ini. Struk kemungkinan dipalsukan atau diubah."};
+  if(total!=null&&Math.round(tr.total)!==total)return{ok:false,tr,msg:`Total di QR (${rp(total)}) berbeda dengan transaksi asli (${rp(tr.total)}). Struk diubah.`};
+  return{ok:true,tr,msg:"Struk ASLI dari kasir Batang Garing."}}
+function sealModal(){modal(`<h3>🔍 Cek keaslian struk</h3>
+  <div class="field"><label for="svIn">Nomor struk + kode keaslian</label><input id="svIn" placeholder="mis. 261213-AB-001 K7P2-9QXM" autocomplete="off"></div>
+  ${CAN_CAM?`<div class="row"><button class="btn ghost" id="svScan">Pindai QR struk</button></div><div id="svCam" hidden><video id="svVid" playsinline muted style="width:100%;border-radius:12px"></video></div>`:""}
+  <div id="svRes"></div><div class="row"><button class="btn ghost" data-close>Tutup</button><button class="btn primary" id="svGo">Cek</button></div>`);
+  const show=r=>{const t=r.tr;$("#svRes").innerHTML=`<div class="ownerreq${r.ok?" done":""}" style="${r.ok===null?"border-color:#e6a817;background:#fffaf0":""}"><b>${r.ok?"✅ ASLI":r.ok===null?"⚠️ Perlu kode":"❌ TIDAK VALID"}</b><p class="hint" style="margin:4px 0 0;color:var(--ink)">${esc(r.msg)}</p>
+    ${t?`<p class="hint" style="margin:8px 0 0">No <b>${esc(t.no)}</b> · ${new Date(t.time).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})} · kasir ${esc(t.cashier||"-")} · total <b>${rp(t.total)}</b> · ${t.items.map(i=>i.qty+"× "+esc(i.name)).join(", ")}</p>`:""}</div>`};
+  $("#svGo").onclick=()=>show(sealVerify($("#svIn").value));$("#svIn").onkeydown=e=>{if(e.key==="Enter")$("#svGo").click()};$("#svIn").focus();
+  if($("#svScan"))$("#svScan").onclick=()=>camScan("#svScan","#svCam","#svVid",r=>{$("#svCam").hidden=true;show(r)},raw=>raw.startsWith("BGS1|")?sealVerify(raw):null,"QR ini bukan QR struk Batang Garing")}
+$("#sealCheck").onclick=sealModal;
 // ---------- struk digital sebagai gambar JPEG ----------
 // Struk digambar ulang di kanvas dari teks struk yang sama dengan struk cetak (logo di atas), lalu disimpan sebagai JPEG.
 const loadImg=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{if(src!==LOGO){i.onerror=()=>res(null);i.src=LOGO}else res(null)};i.src=src});
@@ -2083,17 +2112,32 @@ async function receiptImage(tr,copy){
   const font="'DejaVu Sans Mono','Roboto Mono','Courier New',ui-monospace,monospace";
   const c=document.createElement("canvas"),x=c.getContext("2d");x.font=`${fs}px ${font}`;const cw=x.measureText("0").width;
   const logo=useLogo()?await logoBw():null,lg=logo?84*S:0;
-  const pw=Math.ceil(W*cw+pad*2),ph=Math.ceil(pad*2+(lg?lg+12*S:0)+lines.length*lh);
+  const qrN=!!sealOf(tr)&&typeof qrcode==="function",qrS=96*S,qrH=qrN?qrS+8*S+fs*1.4:0;
+  const pw=Math.ceil(W*cw+pad*2),ph=Math.ceil(pad*2+(lg?lg+12*S:0)+lines.length*lh+qrH+10*S);
   const m=28*S,cwid=Math.max(pw+m*2,Math.ceil((ph+m*2)/1.25)),chei=ph+m*2;c.width=cwid;c.height=chei;
   x.fillStyle="#eceef1";x.fillRect(0,0,cwid,chei);
   const px=Math.round((cwid-pw)/2),py=m;
   x.save();x.shadowColor="rgba(0,0,0,.16)";x.shadowBlur=18*S;x.shadowOffsetY=4*S;x.fillStyle="#fff";x.fillRect(px,py,pw,ph);x.restore();
   // tepi bawah bergerigi seperti kertas struk
   x.save();x.beginPath();x.rect(px,py,pw,ph+2);x.clip();x.fillStyle="#eceef1";const z=pw/Math.round(pw/(16*S))/2;for(let i=px;i<px+pw-1;i+=z*2){x.beginPath();x.moveTo(i,py+ph+1);x.lineTo(i+z,py+ph-z*.8);x.lineTo(i+z*2,py+ph+1);x.fill()}x.restore();
+  // ---- pengaman: pola guilloche, watermark diagonal, logo samar, mikroteks tepi
+  x.save();x.beginPath();x.rect(px,py,pw,ph);x.clip();
+  x.strokeStyle="rgba(0,0,0,.07)";x.lineWidth=1.2*S/2;
+  for(let k=0;k<7;k++){x.beginPath();for(let gx=0;gx<=pw;gx+=4){const yy=py+16*S+k*3*S+Math.sin(gx/(22*S)+k*.9)*7*S+Math.sin(gx/(9*S)+k)*2*S;gx?x.lineTo(px+gx,yy):x.moveTo(px,yy)}x.stroke()}
+  for(let k=0;k<7;k++){x.beginPath();for(let gx=0;gx<=pw;gx+=4){const yy=py+ph-60*S+k*3*S+Math.sin(gx/(22*S)+k*.9+2)*7*S+Math.sin(gx/(9*S)+k)*2*S;gx?x.lineTo(px+gx,yy):x.moveTo(px,yy)}x.stroke()}
+  if(logo){x.globalAlpha=.05;const bl=pw*.78;x.drawImage(logo,px+(pw-bl)/2,py+(ph-bl)/2,bl,bl);x.globalAlpha=1}
+  x.translate(px+pw/2,py+ph/2);x.rotate(-Math.PI/6);x.fillStyle="rgba(0,0,0,.055)";x.font=`bold ${11*S}px ${font}`;x.textAlign="center";x.textBaseline="middle";
+  const wm=`BATANG GARING · ${tr.no||""} · ASLI · `,diag=Math.hypot(pw,ph);for(let yy=-diag/2;yy<diag/2;yy+=34*S)x.fillText(wm.repeat(6),((yy/(34*S))%2)*40*S,yy);
+  x.restore();
+  x.save();x.fillStyle="rgba(0,0,0,.28)";x.font=`${4.2*S}px ${font}`;x.textBaseline="top";x.textAlign="left";const mt=("BATANGGARINGCOFFEE"+(tr.no||"")+(sealOf(tr)||"")).repeat(40);
+  x.fillText(mt,px+6*S,py+5*S,pw-12*S);x.fillText(mt,px+6*S,py+ph-18*S,pw-12*S);x.restore();
   let y=py+pad;if(logo){x.imageSmoothingQuality="high";x.drawImage(logo,px+(pw-lg)/2,y,lg,lg);y+=lg+12*S}
   x.fillStyle="#111";x.textBaseline="top";
   lines.forEach((l,i)=>{if(i===0){x.font=`bold ${fs*1.15}px ${font}`;x.textAlign="center";x.fillText(l.trim(),px+pw/2,y)}
-    else{x.font=`${/^TOTAL\b|^BERSIH\b/.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,px+pad,y)}y+=lh});
+    else{x.font=`${/^TOTAL\b|^BERSIH\b|^Kode keaslian/.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,px+pad,y)}y+=lh});
+  if(qrN){const qr=qrcode(0,"M");qr.addData(sealQr(tr));qr.make();const n=qr.getModuleCount(),cell=Math.floor(qrS/(n+2)),qs=cell*(n+2),qx=px+(pw-qs)/2,qy=y+8*S;
+    x.fillStyle="#fff";x.fillRect(qx,qy,qs,qs);x.fillStyle="#111";for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(qr.isDark(r,cc))x.fillRect(qx+(cc+1)*cell,qy+(r+1)*cell,cell,cell);
+    x.font=`${fs*.78}px ${font}`;x.textAlign="center";x.fillStyle="#333";x.fillText("Pindai di kasir untuk cek keaslian struk",px+pw/2,qy+qs+6*S)}
   return c.toDataURL("image/jpeg",.92);
 }
 const strukName=tr=>`struk-${String(tr.no||"bg").replace(/[^\w-]/g,"-")}.jpg`;
@@ -2686,7 +2730,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-77";
+const BUILD="2026-12-13-78";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
