@@ -2047,7 +2047,7 @@ function renderMembers(){renderContacts();
   const idleN=act.filter(m=>visitInfo(m,st).lamp==="r").length,idleSal=act.filter(m=>visitInfo(m,st).lamp==="r"&&saldoOf(m.id)>0).length;
   $("#idleNote").hidden=!idleN;$("#idleNote").innerHTML=`<span class="lamp r"></span><b>${idleN} member</b> sudah lebih dari ${IDLE_DAYS} hari tidak datang${idleSal?`, <b>${idleSal}</b> di antaranya masih punya saldo deposit`:""}. <button class="btn ghost sm" id="idleShow">Lihat &amp; ajak datang</button>`;
   if($("#idleShow"))$("#idleShow").onclick=()=>{$("#mTier").value="idle";renderMembers()};
-  $("#memberRows").innerHTML=list.map(m=>{const s=st[m.id]||{n:0,total:0};return `<tr><td><b>${esc(m.name)}</b>${m.ownerPending?` <button class="pill wait" data-on="${m.id}" style="border:0;cursor:pointer" title="Kirim info member baru ke WhatsApp owner">📣 Belum dikabari ke owner</button>`:""}${bdayPctOf(m)?` <span class="pill gold">Ultah bulan ini</span>`:""}${m.phone?`<div class="hint">${esc(m.phone)}</div>`:""}</td>
+  $("#memberRows").innerHTML=list.map(m=>{const s=st[m.id]||{n:0,total:0};return `<tr><td><b>${esc(m.name)}</b>${m.ownerPending?` <button class="pill wait" data-on="${m.id}" style="border:0;cursor:pointer" title="Kirim info member baru ke WhatsApp owner">📣 Belum dikabari ke owner</button>`:""}${bdayPctOf(m)?` <span class="pill gold">Ultah bulan ini</span>`:""}${m.phone?`<div class="hint">${esc(m.phone)}</div>`:""}${m.email?`<div class="hint">${esc(m.email)}</div>`:""}</td>
     <td>${m.active===false?`<span class="pill wait">Nonaktif</span>`:tierPill(m.tier)}</td><td class="r num"><b>${rp(saldoOf(m.id))}</b></td><td class="num">${esc(m.code)}</td><td>${(()=>{const v=visitInfo(m,st);const lbl=!v.ever?(v.days?`Daftar ${v.days} hari lalu, belum belanja`:"Baru daftar"):v.days===0?"Hari ini":v.days===1?"Kemarin":v.days+" hari lalu";
       const rem=m.remindAt?Math.floor((Date.now()-new Date(m.remindAt))/864e5):null;
       return `<span class="lamp ${v.lamp}" title="${v.lamp==="r"?"Lebih dari "+IDLE_DAYS+" hari tidak datang":v.lamp==="y"?"14 sampai 30 hari tidak datang":"Aktif datang"}"></span>${lbl}${v.lamp==="r"?`<div class="visit r">Lama tidak datang</div>`:""}${rem!=null?`<div class="visit">Diingatkan ${rem?rem+" hari lalu":"hari ini"}</div>`:""}`})()}</td><td class="r num">${s.n}</td><td class="r num">${rp(s.total)}</td>
@@ -2085,6 +2085,7 @@ function memberForm(id,manual){
   modal(`<h3>${id?"Ubah member":manual?"Tambah member manual":"Member baru"}</h3>${manual?`<p class="hint" style="margin-top:-4px">Khusus pemilik: level dipilih bebas dan deposit awal boleh kosong (aturan deposit minimal tidak berlaku).</p>`:""}
     <div class="field"><label for="mfName">Nama pelanggan</label><input id="mfName" value="${esc(m.name)}" placeholder="mis. Rina Wulandari" autocomplete="off"></div>
     <div class="form-grid"><div class="field"><label for="mfPhone">No WhatsApp (wajib)</label><input id="mfPhone" inputmode="tel" value="${esc(m.phone||"")}" placeholder="08xx" autocomplete="off"></div>
+    <div class="field"><label for="mfEmail">Email (opsional)</label><input id="mfEmail" type="email" inputmode="email" value="${esc(m.email||"")}" placeholder="mis. rina@gmail.com" autocomplete="off"></div>
     ${byDep?"":`<div class="field"><label for="mfTier">Level</label><select id="mfTier" ${id&&!owner?"disabled":""}>${["Gold","Platinum",...(id||manual?[IST]:[])].map(t=>`<option value="${t}" ${t===m.tier?"selected":""}>${t===IST?`Istimewa (1 item jadi ${rp(kodePrice())})`:`${t} (diskon ${pctOfTier(t)}%)`}</option>`).join("")}</select></div>`}</div>
     ${id||manual?"":`<label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mfIst" style="width:auto"> <span><span class="tier ist">Istimewa</span> Daftarkan sebagai Member Istimewa (kartu merah): ${istRule()} Deposit min. ${rp(istDep())}. <b>Perlu izin owner.</b></span></label>
       <div id="mfPinBox" hidden>${owner?`<p class="hint" style="margin:0">Anda masuk sebagai pemilik: izin diberikan otomatis.</p>`:pinField("mfPin","PIN pemilik untuk mengizinkan Member Istimewa")}</div>`}
@@ -2118,6 +2119,7 @@ function memberForm(id,manual){
     m.code=memberCode();m.updated=new Date().toISOString();saveMembers();closeModal();renderMembers();toast("Kode kartu baru dibuat. Cetak dan kirim ulang kartunya.");cardModal(m.id)};
   $("#mfSave").onclick=once(async()=>{const name=$("#mfName").value.trim().replace(/\s+/g," "),phone=$("#mfPhone").value.trim(),err=t=>$("#mfErr").textContent=t;
     if(!name)return err("Isi nama pelanggan");
+    const email=($("#mfEmail").value||"").trim().toLowerCase();if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return err("Format email belum benar (mis. nama@gmail.com). Kosongkan saja kalau tidak ada.");
     if(!waNum(phone))return err("No WhatsApp wajib diisi dengan benar (mis. 0812…): kartu digital dan struk dikirim ke nomor ini");
     const pd=phone.replace(/\D/g,"");if(pd&&members.some(x=>x.id!==m.id&&x.active!==false&&String(x.phone||"").replace(/\D/g,"")===pd))return err("No WhatsApp ini sudah dipakai member lain");
     let dep=id?0:numOf($("#mfDep").value);let tier=$("#mfTier")?([ "Platinum",IST].includes($("#mfTier").value)?$("#mfTier").value:"Gold"):m.tier;
@@ -2130,7 +2132,7 @@ function memberForm(id,manual){
     if(!id&&dep&&!openShift())return err("Buka shift dulu untuk menerima deposit");
     if(id&&!$("#mfAct").checked&&m.active!==false&&saldoOf(m.id)>0)return err(`Saldo masih ${rp(saldoOf(m.id))}. Kalau kartu hilang, pakai "Ganti kartu" (saldo tetap aman). Kalau berhenti jadi member, tarik saldonya dulu lewat Deposit.`);
     if(tier===IST&&m.tier!==IST)Object.assign(m,{istBy:(istBy||me)?.name||"",istAt:new Date().toISOString()});
-    Object.assign(m,{name,phone,tier,bday:/^\d{4}-\d{2}-\d{2}$/.test($("#mfBday").value)?$("#mfBday").value:"",note:$("#mfNote").value.trim(),updated:new Date().toISOString()});
+    Object.assign(m,{name,phone,email,tier,bday:/^\d{4}-\d{2}-\d{2}$/.test($("#mfBday").value)?$("#mfBday").value:"",note:$("#mfNote").value.trim(),updated:new Date().toISOString()});
     if(id)m.active=$("#mfAct").checked;else{Object.assign(m,{id:uid(),code:memberCode(),since:new Date().toISOString(),by:me?.name||""});if(!owner)m.ownerPending=true;members.push(m)}
     saveMembers();let d=null;if(dep)d=addDep(m,"Isi",dep,{method:pm()});const pf=d?proof():null;if(pf)await proofSave(m,d,pf);
     closeModal();renderMembers();renderPosSoft();toast(id?"Member disimpan":`Member ${m.tier} ${m.name} terdaftar${dep?" · saldo "+rp(dep):""}`);
@@ -2167,7 +2169,7 @@ function shrinkImg(file,max,q){return new Promise((res,rej)=>{const u=URL.create
   i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("gambar"))};i.src=u})}
 function ownerNote(m,d,isNew){const t=new Date(d?d.time:m.since||Date.now());
   return [isNew?`*MEMBER BARU · ${cfg.name}*`:`*ISI DEPOSIT MEMBER · ${cfg.name}*`,"",
-    `Nama: ${m.name}`,`No WA: ${m.phone||"-"}`,`Level: ${m.tier}`,`Kode kartu: ${maskCode(m.code)}`,
+    `Nama: ${m.name}`,`No WA: ${m.phone||"-"}`,...(m.email?[`Email: ${m.email}`]:[]),`Level: ${m.tier}`,`Kode kartu: ${maskCode(m.code)}`,
     ...(d?[`${isNew?"Deposit awal":"Isi deposit"}: ${rp(d.amount)} via ${d.method||"-"}`,`Saldo sekarang: ${rp(d.saldo)}`]:["Tanpa deposit awal"]),
     `Kasir: ${(d&&d.by)||m.by||me?.name||"-"}`,`Waktu: ${t.toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}`,
     ...(d&&(d.proof||d.method==="Transfer"||d.method==="QRIS")?["",d.proof?"Foto bukti deposit terlampir (tersimpan di tablet kasir).":"⚠️ Bukti transfer belum dilampirkan, mohon dicek di mutasi."]:[])].join("\n")}
@@ -2473,7 +2475,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-73";
+const BUILD="2026-12-13-75";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
