@@ -616,7 +616,7 @@ td.r,th.r{text-align:right}
         <div class="form-grid">
           <div class="field"><label for="sIdle">Kunci layar otomatis</label><select id="sIdle"><option value="2">Setelah 2 menit tidak dipakai</option><option value="5">Setelah 5 menit</option><option value="10">Setelah 10 menit</option><option value="30">Setelah 30 menit</option></select></div>
         </div>
-        <div class="row"><button class="btn primary" id="addUser">+ Tambah kasir</button></div>
+        <div class="row"><button class="btn primary" id="addUser">+ Tambah kasir</button><button class="btn ghost" id="newRecovery">🔑 Buat kode pemulihan baru</button></div>
       </div>
       <div class="panel" style="display:grid;gap:12px" id="shMsgPanel">
         <h3 style="margin:0;font-size:16px">Pesan untuk pegawai saat buka & tutup shift</h3>
@@ -1296,6 +1296,18 @@ function renderUsers(){
     u.active=!u.active;saveUsers();renderUsers();toast(u.active?`${u.name} diaktifkan`:`${u.name} dinonaktifkan`)});
 }
 $("#addUser").onclick=()=>userForm(null);
+// kode pemulihan baru (kode lama langsung tidak berlaku): untuk pemilik yang lupa mencatat kode saat akun dibuat
+$("#newRecovery").onclick=()=>{if(!isOwner())return toast("Hanya pemilik");
+  modal(`<h3>🔑 Buat kode pemulihan baru</h3><p class="hint">Kode lama langsung tidak berlaku. Kode baru hanya ditampilkan sekali, jadi catat atau kirim ke WhatsApp pemilik.</p>
+    ${me.phash?pwField("nrPw","Kata sandi pemilik Anda","Untuk konfirmasi"):pinField("nrPin","PIN Anda (konfirmasi)")}<p class="err" id="nrErr"></p>
+    <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="nrGo">Buat kode baru</button></div>`);
+  eyeBind();onlyDigits();
+  $("#nrGo").onclick=once(async()=>{const ok=me.phash?await checkOwnerPw(me,$("#nrPw").value):await checkPw(me,$("#nrPin").value);if(!ok)return $("#nrErr").textContent=me.phash?"Kata sandi salah":"PIN salah";
+    const code=recoveryCode(),rs=uid()+uid();store.set("recovery",{salt:rs,hash:await hashPw(code.replace("-",""),rs),at:new Date().toISOString(),by:me.name});
+    modal(`<h3>Kode pemulihan baru</h3><p class="hint">Catat di kertas dan simpan di tempat aman. Kode ini satu-satunya cara masuk bila PIN/kata sandi pemilik lupa (selain akun cloud).</p><div class="code">${code}</div>
+      ${waBox("nrWa",cfg.wa||"")}<p class="hint" style="margin:0">Kirim ke nomor WhatsApp pribadi pemilik sebagai cadangan catatan.</p>
+      <div class="row"><button class="btn primary" data-close>Sudah saya catat</button></div>`);
+    waBoxBind("nrWa",()=>`Kode pemulihan kasir ${cfg.name}: ${code}\nSimpan pesan ini. Jangan bagikan ke siapa pun.`)})};
 function ownerPwForm(u){if(!isOwner())return;
   modal(`<h3>🔐 ${u.phash?"Ganti":"Buat"} kata sandi pemilik · ${esc(u.name)}</h3><p class="hint">Dipakai bersama PIN setiap kali pemilik masuk. Minimal 8 karakter, berisi huruf dan angka.</p>
     ${u.phash&&me&&me.id===u.id?pwField("cpOld","Kata sandi lama","Kata sandi sekarang"):""}${pwField("cpNew","Kata sandi baru")}${pwField("cpNew2","Ulangi kata sandi baru"," ")}
@@ -1484,8 +1496,9 @@ function forgotScreen(){
   lockShell(`<div><b style="font-size:17px">Atur ulang PIN &amp; kata sandi pemilik</b><p class="hint" style="margin-top:4px">Masukkan kode pemulihan yang dicatat saat akun pemilik dibuat. Kata sandi pemilik ikut dihapus, lalu dibuat baru saat masuk.</p></div>
     <div class="field"><label for="fCode">Kode pemulihan</label><input id="fCode" autocomplete="off" placeholder="XXXX-XXXX" style="text-transform:uppercase"></div>
     ${pinField("fPw","PIN baru pemilik (6 angka)")}
-    <p class="err" id="fErr"></p><div class="row"><button class="btn ghost" id="fBack">Kembali</button><button class="btn primary" id="fGo">Atur ulang</button></div>`);
-  onlyDigits();$("#fBack").onclick=lockScreen;
+    <p class="err" id="fErr"></p><div class="row"><button class="btn ghost" id="fBack">Kembali</button><button class="btn primary" id="fGo">Atur ulang</button></div>
+    <div class="banner" style="margin-top:6px"><b>Kode pemulihan tidak dicatat?</b><br>${cloud.email?`• Pakai akun cloud toko (${esc(cloud.email.replace(/^(.).*(@.*)$/,"$1***$2"))}) sebagai pengganti kode. <button class="linkbtn" id="fCloud" style="display:inline;padding:0">Pakai akun cloud</button><br>`:""}• Ada pemilik lain? Minta dia masuk lalu buka <b>Atur → Pengguna &amp; keamanan → Ganti PIN / Ganti kata sandi</b> untuk akun Anda.<br>• Setelah bisa masuk, buat kode baru di <b>Atur → Pengguna &amp; keamanan → Buat kode pemulihan baru</b>.</div>`);
+  onlyDigits();$("#fBack").onclick=lockScreen;if($("#fCloud"))$("#fCloud").onclick=forgotCloudScreen;
   $("#fGo").onclick=once(async()=>{const err=t=>$("#fErr").textContent=t,rec=store.get("recovery",null),f=store.get("fails",{n:0,until:0});
     if(f.until>Date.now())return err("Terlalu banyak percobaan salah. Tunggu sebentar.");
     if(!rec||(await hashPw($("#fCode").value.replace(/[^a-z0-9]/gi,"").toUpperCase(),rec.salt))!==rec.hash){failed(f);return err("Kode pemulihan salah")}
@@ -1493,6 +1506,23 @@ function forgotScreen(){
     const o=users.find(u=>u.role==="owner"&&u.active)||users.find(u=>u.role==="owner");o.active=true;o.salt=uid()+uid();o.hash=await hashPw($("#fPw").value,o.salt);o.pin=true;delete o.psalt;delete o.phash;saveUsers();store.set("fails",{n:0,until:0});
     toast(`PIN ${o.name} sudah diganti`);lockScreen()});
 }
+// pulihkan akses pemilik dengan akun cloud toko yang tersimpan di tablet ini (email harus sama persis, kata sandi dicek ke Supabase)
+function forgotCloudScreen(){
+  lockShell(`<div><b style="font-size:17px">Pulihkan dengan akun cloud</b><p class="hint" style="margin-top:4px">Masuk dengan akun cloud yang tersambung di tablet ini. Kalau benar, PIN pemilik bisa diatur ulang dan kata sandi pemilik dibuat baru saat masuk.</p></div>
+    <div class="field"><label for="fcEmail">Email akun cloud</label><input id="fcEmail" type="email" autocomplete="username"></div>
+    <div class="field"><label for="fcPw">Kata sandi akun cloud</label><input id="fcPw" type="password" autocomplete="current-password"></div>
+    ${pinField("fcPin","PIN baru pemilik (6 angka)")}
+    <p class="err" id="fcErr"></p><div class="row"><button class="btn ghost" id="fcBack">Kembali</button><button class="btn primary" id="fcGo">Atur ulang</button></div>`);
+  onlyDigits();$("#fcBack").onclick=forgotScreen;
+  $("#fcGo").onclick=once(async()=>{const err=t=>$("#fcErr").textContent=t,f=store.get("fails",{n:0,until:0}),em=$("#fcEmail").value.trim().toLowerCase();
+    if(f.until>Date.now())return err("Terlalu banyak percobaan salah. Tunggu sebentar.");
+    if(!navigator.onLine)return err("Perlu internet untuk memeriksa akun cloud.");
+    if(!cloud.email||em!==String(cloud.email).toLowerCase()){failed(f);return err("Email bukan akun cloud yang tersambung di tablet ini")}
+    if(!isPin($("#fcPin").value))return err(PIN_ERR);
+    try{const base=cloud.url.replace(/\/+$/,""),res=await fetch(base+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:cloud.key,"Content-Type":"application/json"},body:JSON.stringify({email:em,password:$("#fcPw").value})});
+      if(!res.ok){failed(f);return err("Kata sandi akun cloud salah")}}catch(e){return err("Tidak bisa menghubungi cloud: "+e.message)}
+    const o=users.find(u=>u.role==="owner"&&u.active)||users.find(u=>u.role==="owner");o.active=true;o.salt=uid()+uid();o.hash=await hashPw($("#fcPin").value,o.salt);o.pin=true;delete o.psalt;delete o.phash;saveUsers();store.set("fails",{n:0,until:0});
+    toast(`PIN ${o.name} diatur ulang. Buat kata sandi pemilik dan kode pemulihan baru setelah masuk.`,7000);lockScreen()})}
 // Akun lama (password sebelum aturan PIN): wajib ganti ke PIN 6 angka setelah masuk.
 function newPinScreen(next){
   lockShell(`<div><b style="font-size:17px">Buat PIN 6 angka</b><p class="hint" style="margin-top:4px">Mulai sekarang masuk kasir memakai PIN 6 angka. Buat PIN baru untuk ${esc(me.name)}.</p></div>
@@ -2895,7 +2925,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-97";
+const BUILD="2026-12-13-98";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
