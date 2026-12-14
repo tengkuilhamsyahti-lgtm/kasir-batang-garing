@@ -313,6 +313,16 @@ function liveShift(){const s=openShift();if(!s)return `<div class="panel"><div c
   return `<div class="panel"><div class="live-box"><span class="dot"></span><div style="flex:1;min-width:0"><b>Shift ${esc(s.name)} sedang berjalan</b><div class="chart-note" style="margin:0">Mulai ${tglJam(s.start)} · ${t.length} transaksi · ${rp(sum)}</div></div></div>
     <div class="rows" style="margin-top:8px"><div class="r"><div class="m"><span>Modal awal laci</span></div><div class="v num">${rp(s.openCash)}</div></div>
     <div class="r"><div class="m"><span>Seharusnya di laci sekarang</span></div><div class="v num">${rp((+s.openCash||0)+cash-exL-rfC+dpC)}</div></div></div></div>`}
+function shiftIncome(c){
+  const byId={};all("shifts").forEach(s=>byId[s.id]=s);
+  const g={};
+  c.trx.forEach(t=>{const k=t.shift||"-";(g[k]=g[k]||{gross:0,n:0,rf:0}).gross+=+t.total||0;g[k].n++});
+  c.rfs.forEach(r=>{const k=r.shift||"-";(g[k]=g[k]||{gross:0,n:0,rf:0}).rf+=+r.amount||0});
+  const rows=Object.entries(g).map(([id,v])=>{const s=byId[id];return{s,net:v.gross-v.rf,n:v.n,start:s?s.start:"",end:s?s.end:null,name:s?s.name:(id==="-"?"Tanpa shift":"Shift lama")}});
+  if(!rows.length)return"";
+  rows.sort((a,b)=>String(b.start||"").localeCompare(String(a.start||"")));
+  const tot=rows.reduce((a,r)=>a+r.net,0);
+  return `<section class="panel"><h3>Pendapatan per shift <small>${plabel()} · ${rows.length} shift</small></h3><div class="rows">${rows.map(r=>`<div class="r"><div class="m"><b>${esc(r.name)}${r.s&&!r.end?' <span class="pill live">berjalan</span>':""}</b><span>${r.start?tglJam(r.start):"-"}${r.end?" – "+jam(r.end):(r.s?" – sekarang":"")} · ${r.n} transaksi</span></div><div class="v num">${rp(r.net)}</div></div>`).join("")}${rows.length>1?`<div class="r" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><div class="m"><b>Total semua shift</b></div><div class="v num">${rp(tot)}</div></div>`:""}</div></section>`}
 function home(){const c=calc(),low=all("bahan").filter(b=>(+b.min||0)>0&&+b.stock<=+b.min),ord=all("orders");
   const methods=Object.entries(c.method).filter(([,v])=>v).sort((a,b)=>b[1]-a[1]),mmax=Math.max(1,...methods.map(m=>m[1]));
   const avg=c.trx.length?c.omzet/c.trx.length:0;
@@ -325,6 +335,7 @@ function home(){const c=calc(),low=all("bahan").filter(b=>(+b.min||0)>0&&+b.stoc
       <div class="kpi"><div class="lbl">Konsumsi staf</div><div class="v num">${rp(c.konsVal)}</div><div class="h">nilai jual, tidak masuk omzet</div></div>
     </div>
     ${period==="today"?liveShift():""}
+    ${shiftIncome(c)}
     ${ord.length?`<div class="note">Ada ${ord.length} pesanan belum dibayar (${rp(ord.reduce((a,o)=>a+(o.items||[]).reduce((s,l)=>s+(+l.price||0)*(+l.qty||0),0),0))}).</div>`:""}
     <section class="panel"><h3>Grafik penjualan <small>${period==="today"||period==="yday"?"per jam":"per hari"}</small></h3>${chart(c)}</section>
     <div class="grid2">
@@ -347,6 +358,7 @@ function memberPanel(c){const mem=all("members").filter(m=>m.active!==false);if(
     ${top.map(x=>`<div class="r"><div class="m"><b>${esc(x.name)}</b><span>${esc(x.tier||"")} · ${x.n} transaksi</span></div><div class="v num">${rp(x.v)}</div></div>`).join("")}</div></section>`}
 function trxView(){const c=calc(),rfMap={};c.rfs.forEach(r=>rfMap[r.trxNo]=(rfMap[r.trxNo]||0)+(+r.amount||0));
   shell(`<div class="kpis"><div class="kpi"><div class="lbl">Penjualan bersih</div><div class="v num">${rp(c.omzet)}</div></div><div class="kpi"><div class="lbl">Transaksi</div><div class="v num">${c.trx.length}</div></div></div>
+    ${shiftIncome(c)}
     <section class="panel"><h3>Semua menu terjual <small>${plabel()}</small></h3><div class="rows">${c.top.map(x=>`<div class="r"><div class="m"><b>${esc(x.name)}</b><span>${fq(x.qty)} terjual</span></div><div class="v num">${rp(x.value)}</div></div>`).join("")||`<p class="empty">Belum ada menu terjual.</p>`}</div></section>
     <section class="panel"><h3>Daftar transaksi <small>terbaru di atas</small></h3><div class="rows">${c.trx.slice(0,300).map(t=>{const n=(t.items||[]).reduce((a,l)=>a+(+l.qty||0),0);
       return `<div class="r"><div class="m"><b>#${esc(t.no)}${t.table?" · "+esc(t.table==="TA"?"Bawa pulang":"Meja "+t.table):""}${t.member?" · "+esc(t.member.name):""}</b><span>${period==="today"?jam(t.time):tglJam(t.time)} · ${esc(t.method)} · ${esc(t.cashier||"")} · ${n} item</span></div>
