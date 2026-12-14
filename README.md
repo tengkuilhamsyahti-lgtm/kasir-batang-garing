@@ -251,3 +251,9 @@ Data kasir (menu, transaksi, stok, shift, pengeluaran, refund, akun kasir, penga
 4. Perangkat baru (tablet kedua, HP, laptop): di layar **Buat akun pemilik**, ketuk **Data kasir sudah ada di cloud? Ambil dari Supabase**, lalu masuk dengan akun cloud yang sama. Akun kasir dan PIN ikut terunduh.
 
 Kalau dua perangkat mengubah catatan yang sama, perubahan terakhir yang menang.
+
+## Pantau kamera (CCTV tersembunyi via Supabase)
+- Selama aplikasi kasir terbuka dan tablet tidak terkunci, kamera tablet memotret ±1 gambar/detik dan menyiarkannya lewat Supabase Realtime (channel `cam-<id akun cloud>`). Gambar tidak disimpan di database, hanya terlihat saat ditonton.
+- Pemilik menontonnya di **aplikasi Monitor** di HP, buka tab **Kamera**. Monitor bergabung ke channel hanya saat tab Kamera dibuka (hemat data). Karena Monitor memuat halaman dari GitHub Pages, tab Kamera langsung muncul tanpa pasang ulang APK Monitor.
+- Pengaturan tersembunyi di tablet: **Atur → Data**, ketuk baris info penyimpanan **7 kali**, lalu masukkan kata sandi pemilik. Di panel itu kamera bisa diaktif/matikan, pilih kamera depan/belakang, dan atur jeda.
+- Syarat: akun cloud Supabase tersambung (sama antara tablet dan Monitor). Hanya aktif saat aplikasi kasir di depan dan layar tidak terkunci (hemat baterai saat tidak dipakai), dan tidak bentrok dengan pindai QR. Beri tahu karyawan bahwa area kasir dipantau kamera.

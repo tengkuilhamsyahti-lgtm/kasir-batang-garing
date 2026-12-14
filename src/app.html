@@ -1410,7 +1410,7 @@ const recoveryCode=()=>{const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=crypto.getR
 
 function lockShell(inner,split){$("#lock").innerHTML=`<div class="lock-card${split?" split":""}" role="dialog" aria-modal="true"><div class="lock-brand"><div class="logo" role="img" aria-label="Logo Batang Garing Coffee" style="margin:0;width:64px;height:64px"></div><div><h2>${esc(cfg.name)}</h2><div class="hint">${new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long"})}</div></div></div>${inner}</div>`;$("#lock").hidden=false}
 
-function lock(){me=null;closeModal();$("#cart").classList.remove("open");clearTimeout(idleT);applyRole();lockScreen()}
+function lock(){me=null;closeModal();$("#cart").classList.remove("open");clearTimeout(idleT);applyRole();lockScreen();camSync()}
 function lockScreen(){
   if(!users.length)return setupScreen();
   const os=openShift(),active=users.filter(u=>u.active);let pick=os?active.find(u=>u.id===os.userId):active.length===1?active[0]:null;
@@ -1507,7 +1507,7 @@ function autoBackup(force){
   const {txt,name}=backupData();
   nat("autoBackup",name,txt).then(()=>{try{localStorage.setItem("bgcafe.autoBackup",String(Date.now()))}catch(e){}autoBackupInfo()},e=>console.warn(e));
 }
-function storeInfo(){const el=$("#storeInfo");if(!el)return;let b=0;DB.c.forEach((v,k)=>b+=(k.length+String(v).length)*2);
+function storeInfo(){const el=$("#storeInfo");if(!el)return;if(!el.dataset.cam){el.dataset.cam="1";el.style.cursor="default";let n=0,tmr=0;el.addEventListener("click",()=>{clearTimeout(tmr);n++;tmr=setTimeout(()=>n=0,1200);if(n>=7){n=0;if(me&&me.role==="owner")camGate()}})}let b=0;DB.c.forEach((v,k)=>b+=(k.length+String(v).length)*2);
   el.textContent=`Penyimpanan data: ${(b/1048576).toLocaleString("id-ID",{maximumFractionDigits:1})} MB, ${trx.length.toLocaleString("id-ID")} transaksi (${DB.db?"IndexedDB, kapasitas besar":"localStorage, maks. ±5 MB"}).`;
   if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(x=>{if(x&&x.quota&&DB.db)el.textContent+=` Ruang tersedia untuk kasir: ±${Math.round((x.quota-x.usage)/1048576).toLocaleString("id-ID")} MB.`}).catch(()=>{})}
 function autoBackupInfo(){const el=$("#autoBkInfo");if(!el)return;el.hidden=false;const t=+localStorage.getItem("bgcafe.autoBackup")||0,l=bkLast(),f=d=>new Date(d).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"});
@@ -1571,7 +1571,7 @@ function openShiftScreen(){
   if($("#sSkip"))$("#sSkip").onclick=unlock;
   $("#sBack").onclick=()=>{me=null;lockScreen()};
 }
-function unlock(){$("#lock").hidden=true;$("#lock").innerHTML="";applyRole();show("pos");resetIdle();setTimeout(bkCheck,1500)}
+function unlock(){$("#lock").hidden=true;$("#lock").innerHTML="";applyRole();show("pos");resetIdle();setTimeout(bkCheck,1500);camSync()}
 function applyRole(){
   const owner=me&&me.role==="owner";
   OWNER_VIEWS.forEach(v=>document.querySelector(`.nav[data-view="${v}"]`).hidden=!owner);
@@ -2754,7 +2754,7 @@ async function cardModal(id,fresh){
 }
 // pilih member di layar kasir
 let camStream=null,camTimer=null;
-function stopCam(){clearInterval(camTimer);camTimer=null;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}}
+function stopCam(){clearInterval(camTimer);camTimer=null;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}if(typeof camSync==="function")setTimeout(camSync,300)}
 const CAN_CAM=!!navigator.mediaDevices?.getUserMedia; // pembaca QR: BarcodeDetector bila ada, selain itu jsQR (aplikasi Android/WebView tidak punya BarcodeDetector)
 // kamera belakang membaca QR kartu; onHit(member) dipanggil sekali saat kartu terdaftar ditemukan
 let scanAudio=null;
@@ -2919,6 +2919,74 @@ function clPing(n){const u=clSub();if(!u)return;
     body:JSON.stringify({messages:[{topic:"bg-"+u,event:"sync",payload:{n,t:Date.now()}}]})}).catch(()=>{})}
 // setiap penyimpanan data memicu sinkron beberapa detik kemudian
 const _set=store.set;store.set=(k,v)=>{_set(k,v);if(cloud.session&&(CLOUD_COLLS.includes(k)||k==="cfg"))clSoon()};
+// ---------- Pantau kamera (CCTV) lewat Supabase Realtime ----------
+// Aktif hanya saat cfg.cam=1, aplikasi di depan, layar tidak terkunci, dan akun cloud tersambung.
+// Tablet memotret ~1 frame/detik lalu MENYIARKAN-nya (broadcast realtime, tidak disimpan di database) ke channel cam-<id akun>.
+// Pemilik menonton lewat halaman link (login akun cloud yang sama). Frame tidak disimpan: hanya terlihat saat ada yang menonton.
+let camW={on:false,stream:null,video:null,timer:null,busy:false,canvas:null,fails:0,sent:0,lastAt:0};
+const camOn=()=>!!+cfg.cam;
+function camShould(){return camOn()&&!!cloud.session&&!!me&&$("#lock").hidden&&!document.hidden}
+async function camStart(){
+  if(camW.on||camW.starting||!camShould())return;
+  if(camStream)return; // kamera sedang dipakai pindai QR
+  camW.starting=true;
+  try{camW.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:cfg.camFace==="back"?"environment":"user"},width:{ideal:640},height:{ideal:480}},audio:false})}
+  catch(e){camW.stream=null;camW.starting=false;return}
+  if(!camShould()){camW.stream.getTracks().forEach(t=>t.stop());camW.stream=null;camW.starting=false;return}
+  const v=document.createElement("video");v.playsInline=true;v.muted=true;v.srcObject=camW.stream;try{await v.play()}catch(e){}
+  camW.video=v;camW.canvas=camW.canvas||document.createElement("canvas");camW.on=true;camW.fails=0;camW.starting=false;if(typeof camPanelRefresh==="function")camPanelRefresh();
+  clearInterval(camW.timer);camW.timer=setInterval(camTick,Math.max(600,+cfg.camMs||1200));
+}
+function camStop(){camW.on=false;clearInterval(camW.timer);camW.timer=null;
+  if(camW.stream){camW.stream.getTracks().forEach(t=>t.stop());camW.stream=null}camW.video=null;if(typeof camPanelRefresh==="function")camPanelRefresh()}
+function camSync(){if(camShould())camStart();else camStop();if(typeof camPanelRefresh==="function")camPanelRefresh()}
+async function camTick(){
+  if(camW.busy||!camW.on)return;
+  if(!camShould()||camStream){camStop();return}
+  const v=camW.video;if(!v||!v.videoWidth)return;
+  camW.busy=true;
+  try{
+    const W=480,sc=Math.min(1,W/v.videoWidth),c=camW.canvas;c.width=Math.round(v.videoWidth*sc);c.height=Math.round(v.videoHeight*sc);
+    c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+    const d=c.toDataURL("image/jpeg",0.4),u=clSub();
+    if(u){const r=await fetch(cloud.url.replace(/\/+$/,"")+"/realtime/v1/api/broadcast",{method:"POST",
+        headers:{apikey:cloud.key,"Content-Type":"application/json",Authorization:"Bearer "+cloud.session.access_token},
+        body:JSON.stringify({messages:[{topic:"cam-"+u,event:"f",payload:{d,t:Date.now(),who:me?.name||"",dev:devCode()}}]})});
+      if(r.ok){camW.fails=0;camW.sent++;camW.lastAt=Date.now()}else{camW.fails++;if(camW.fails>=6)camStop()}}
+  }catch(e){camW.fails++;if(camW.fails>=8)camStop()}
+  camW.busy=false;
+}
+document.addEventListener("visibilitychange",camSync);
+// Panel rahasia pemilik: buka dari Atur (ketuk info penyimpanan 7x), lalu minta kata sandi pemilik.
+let camPanelRefresh=null;
+function camGate(){
+  if(!(me&&me.role==="owner"))return toast("Hanya pemilik");
+  modal(`<h3>Buka pengaturan terkunci</h3><p class="hint">Masukkan kata sandi pemilik untuk membuka Pantau Kamera.</p>
+    ${pwField("cgPw","Kata sandi pemilik"," ")}<p class="err" id="cgErr"></p>
+    <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="cgGo">Buka</button></div>`);
+  eyeBind();$("#cgPw").focus();
+  const go=once(async()=>{const pw=$("#cgPw").value,err=t=>$("#cgErr").textContent=t;
+    let ok=false;for(const u of users.filter(x=>x.role==="owner"&&x.active))if(await checkOwnerPw(u,pw)){ok=true;break}
+    if(!ok)return err("Kata sandi salah");camPanel()});
+  $("#cgGo").onclick=go;$("#cgPw").onkeydown=e=>{if(e.key==="Enter")go.call($("#cgGo"))};
+}
+function camPanel(){
+  modal(`<h3>Pantau Kamera (tersembunyi)</h3>
+    <p class="hint">Selama aplikasi kasir terbuka dan tablet tidak terkunci, kamera menyiarkan gambar (~1/detik) lewat Supabase Realtime. Pemilik menontonnya di <b>aplikasi Monitor</b> di HP (tab <b>Kamera</b>), masuk dengan akun cloud toko yang sama. Gambar tidak disimpan, hanya terlihat saat sedang ditonton.</p>
+    <div class="field"><label for="cpOn">Penyiaran kamera</label><select id="cpOn"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
+    <div class="field"><label for="cpFace">Kamera</label><select id="cpFace"><option value="front">Depan (menghadap kasir)</option><option value="back">Belakang</option></select></div>
+    <div class="field"><label for="cpMs">Jeda antar gambar</label><select id="cpMs"><option value="800">Cepat (~1,2/detik, boros)</option><option value="1200">Sedang (~1/detik)</option><option value="2500">Hemat (~1/2,5 detik)</option><option value="5000">Sangat hemat (1/5 detik)</option></select></div>
+    <div class="banner" id="cpStat" style="font-size:13px"></div>
+    <p class="hint" style="border-left:4px solid #d93a3a;padding-left:10px">Perhatikan: menyalakan kamera terus-menerus memboroskan baterai dan kuota. Beri tahu karyawan bahwa area kasir dipantau kamera (sesuai aturan perlindungan data pribadi).</p>
+    <div class="row"><button class="btn ghost" data-close>Tutup</button><button class="btn primary" id="cpSave">Simpan</button></div>`);
+  $("#cpOn").value=camOn()?"1":"0";$("#cpFace").value=cfg.camFace==="back"?"back":"front";$("#cpMs").value=String(+cfg.camMs||1200);
+  const stat=()=>{const el=$("#cpStat");if(!el)return;
+    el.textContent=!cloud.session?"⚠️ Akun cloud belum tersambung. Aktifkan di Atur → Simpan data di cloud dulu.":
+      camW.on?`🟢 Sedang menyiarkan. Terkirim ${camW.sent} gambar${camW.lastAt?`, terakhir ${new Date(camW.lastAt).toLocaleTimeString("id-ID")}`:""}.`:
+      camOn()?"⚪ Aktif, tapi menunggu syarat (aplikasi di depan & layar tidak terkunci).":"⚫ Penyiaran nonaktif."};
+  stat();camPanelRefresh=()=>{if($("#cpStat"))stat()};
+  $("#cpSave").onclick=()=>{cfg.cam=+$("#cpOn").value?1:0;cfg.camFace=$("#cpFace").value;cfg.camMs=+$("#cpMs").value;saveCfg();camSync();toast(cfg.cam?"Pantau kamera aktif":"Pantau kamera dimatikan");stat()};
+}
 function fillCloud(){$("#clUrl").value=cloud.url;$("#clKey").value=cloud.key;$("#clEmail").value=cloud.email;$("#clPw").value="";
   clUi(cloud.session?`Tersambung sebagai ${cloud.email}.`:"Belum tersambung.",!!cloud.session)}
 async function clLogin(signup,p="cl"){
@@ -2928,7 +2996,7 @@ async function clLogin(signup,p="cl"){
   cloud.session=null;cloud.last=null;cloud.hash={};clSave();clUi(signup?"Membuat akun…":"Masuk…");
   try{const ok=signup?await clAuth({email:cloud.email,password:pw}):await clAuth({email:cloud.email,password:pw},"password");
     if(!ok){clUi("Akun dibuat. Buka email Anda dan klik link konfirmasi dari Supabase, lalu ketuk Masuk & sinkron.");return}
-    $("#"+p+"Pw").value="";toast("Tersambung ke cloud");await cloudSync(true)}
+    $("#"+p+"Pw").value="";toast("Tersambung ke cloud");await cloudSync(true);camSync()}
   catch(e){clUi((signup?"Gagal membuat akun: ":"Gagal masuk: ")+e.message)}}
 // perangkat baru: ambil semua data (termasuk akun pemilik & kasir) dari cloud sebelum membuat akun
 function cloudRestoreScreen(){
@@ -2942,11 +3010,11 @@ function cloudRestoreScreen(){
     else $("#rcStatus").textContent=cloud.session?"Tersambung, tapi akun cloud ini belum berisi data kasir.":($("#clStatus").textContent||"Gagal masuk")}}
 $("#clLogin").onclick=()=>clLogin(false);$("#clSignup").onclick=()=>clLogin(true);
 $("#clNow").onclick=()=>cloud.session?cloudSync(true):toast("Masuk ke akun cloud dulu");
-$("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar dari cloud. Data di tablet tetap ada.")};
+$("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar dari cloud. Data di tablet tetap ada.");camSync()};
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-13-100";
+const BUILD="2026-12-14-101";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
@@ -2962,6 +3030,6 @@ setTimeout(()=>{autoBackup(false);autoBackupInfo()},5000);
 // aplikasi Android menyajikan file kasir dari dalam APK, jadi service worker lama dilepas
 if(APP)navigator.serviceWorker?.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
 else if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!location.hostname.endsWith("claude.ai")){navigator.serviceWorker.register("sw.js").catch(()=>{})}
-renderPos();applyRole();lockScreen();
+renderPos();applyRole();lockScreen();setInterval(()=>{try{camSync()}catch(e){}},8000);
 })();
 </script>
