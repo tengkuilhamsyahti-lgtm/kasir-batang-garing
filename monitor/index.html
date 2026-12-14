@@ -113,6 +113,14 @@ main{max-width:960px;margin:0 auto;padding:14px 16px;display:grid;gap:14px}
 .foot{display:grid;gap:10px;justify-items:center;color:var(--muted);font-size:12px;padding:6px 0 10px}
 .foot .btn{font-size:13px;padding:10px 14px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:calc(100% - 32px)}
+.camwrap{display:grid;gap:4px}
+.camstage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+.camstage img{width:100%;height:100%;object-fit:contain;display:block}
+.camover{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:#000a;color:#cbd2e2;text-align:center;padding:20px;font-size:13px}
+.camover .spin{width:34px;height:34px;border:3px solid #333b4f;border-top-color:var(--brand,#c33);border-radius:50%;animation:sp 1s linear infinite}
+.cambar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--muted)}
+.cambar .dot{width:9px;height:9px;box-shadow:none;background:#9aa3b7}
+.cambar .dot.live{background:#2fbf71;box-shadow:0 0 8px #2fbf71}
 </style>
 </head>
 <body>
@@ -138,7 +146,8 @@ const IC={
   rec:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>',
   out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M16 15h2"/></svg>',
   user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>',
-  ref:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>'
+  ref:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>'
 };
 
 // ---------- data cloud (hanya baca) ----------
@@ -174,6 +183,42 @@ function rtStart(){if(!sess||rt.ws||!("WebSocket" in window))return;const sub=jw
   ws.onerror=()=>{}}
 function rtLater(){clearTimeout(rt.timer);rt.timer=setTimeout(rtStart,Math.min(60000,2000*2**Math.min(rt.retry++,5)))}
 function rtStop(){clearTimeout(rt.timer);clearInterval(rt.hb);const w=rt.ws;rt.ws=null;rt.ok=false;if(w){w.onclose=null;try{w.close()}catch(e){}}}
+// ---------- Pantau kamera kasir (live) ----------
+// Tablet kasir menyiarkan frame kamera (~1/detik) ke channel cam-<id akun> lewat Supabase Realtime broadcast.
+// Monitor bergabung ke channel itu HANYA saat tab Kamera dibuka (hemat data), lalu menampilkan frame yang masuk.
+const camRt={ws:null,ok:false,ref:0,hb:null,retry:0,timer:null};
+let camLast=0,camWho="",camDev="",camFrames=[];
+function camRtStart(){if(!sess||camRt.ws||!("WebSocket" in window))return;const sub=jwtSub(sess.access_token);if(!sub)return;clearTimeout(camRt.timer);
+  let ws;try{ws=new WebSocket(CLOUD.url.replace(/^http/,"ws")+"/realtime/v1/websocket?apikey="+encodeURIComponent(CLOUD.key)+"&vsn=1.0.0")}catch(e){return camRtLater()}
+  camRt.ws=ws;const topic="realtime:cam-"+sub;
+  const send=(t,event,payload)=>{if(ws.readyState===1)ws.send(JSON.stringify({topic:t,event,payload,ref:String(++camRt.ref),join_ref:t==="phoenix"?null:"2"}))};
+  let joinRef="";ws.onopen=()=>{joinRef=String(camRt.ref+1);send(topic,"phx_join",{config:{broadcast:{self:false,ack:false},presence:{key:""},postgres_changes:[],private:false},access_token:sess.access_token});
+    clearInterval(camRt.hb);camRt.hb=setInterval(()=>send("phoenix","heartbeat",{}),25000)};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.topic!==topic)return;
+    if(m.event==="phx_reply"&&m.ref===joinRef){if(m.payload?.status==="ok"){camRt.ok=true;camRt.retry=0;camStatus()}else ws.close()}
+    else if(m.event==="broadcast"&&m.payload?.event==="f")camFrame(m.payload.payload);
+    else if(m.event==="phx_error"||m.event==="phx_close"||(m.event==="system"&&m.payload?.status==="error"))ws.close()};
+  ws.onclose=()=>{clearInterval(camRt.hb);if(camRt.ws===ws)camRt.ws=null;camRt.ok=false;camStatus();if(sess&&tab==="cam")camRtLater()};
+  ws.onerror=()=>{}}
+function camRtLater(){clearTimeout(camRt.timer);camRt.timer=setTimeout(camRtStart,Math.min(30000,2000*2**Math.min(camRt.retry++,4)))}
+function camRtStop(){clearTimeout(camRt.timer);clearInterval(camRt.hb);const w=camRt.ws;camRt.ws=null;camRt.ok=false;if(w){w.onclose=null;try{w.close()}catch(e){}}}
+function camFrame(p){if(!p||!p.d)return;const img=$("#camImg");if(img)img.src=p.d;camLast=Date.now();camFrames.push(camLast);camWho=p.who||"";camDev=p.dev||"";
+  const ov=$("#camOver");if(ov)ov.hidden=true;camStatus()}
+function camStatus(){const now=Date.now();camFrames=camFrames.filter(t=>now-t<3000);
+  const st=$("#camState");if(st)st.textContent=camRt.ok?"Terhubung":"Menyambung…";
+  const d=$("#camDot");if(d)d.className="dot"+(camLast&&now-camLast<4000?" live":"");
+  const f=$("#camFps");if(f)f.textContent=(camFrames.length/3).toFixed(1)+" /detik";
+  const w=$("#camWho");if(w)w.textContent=(camWho?"Kasir: "+camWho:"")+(camDev?"  ·  "+camDev:"");
+  const a=$("#camAgo");if(a)a.textContent=camLast?(now-camLast<2000?"langsung":Math.round((now-camLast)/1000)+" dtk lalu"):"";
+  const ov=$("#camOver");if(ov){const stale=!camLast||now-camLast>4000;ov.hidden=!stale;const txt=$("#camOverTxt");if(txt&&stale)txt.textContent=camLast?"Kamera berhenti. Pastikan aplikasi kasir terbuka & tablet tidak terkunci.":"Menunggu kamera kasir…"}}
+function camView(){camRtStart();
+  shell(`<div class="camwrap">
+    <div class="camstage"><img id="camImg" alt=""><div class="camover" id="camOver"><div class="spin"></div><div id="camOverTxt">Menunggu kamera kasir…</div></div></div>
+    <div class="cambar"><span><span class="dot" id="camDot"></span> <b id="camState">Menyambung…</b></span><span class="pill" id="camWho"></span><span class="pill" id="camFps">0 /detik</span><span class="pill" id="camAgo"></span></div>
+    <p class="note" style="margin-top:12px">Gambar beruntun ±1/detik dari kamera tablet kasir, lewat Supabase Realtime. Tidak direkam. Hanya tampil saat aplikasi kasir terbuka dan tablet tidak terkunci, serta fitur pantau kamera diaktifkan di tablet (Atur → Data, ketuk info penyimpanan 7x).</p>
+  </div>`);
+  clearInterval(camView.t);camView.t=setInterval(camStatus,500);camStatus()}
+
 // kabar transaksi baru (bukan saat pertama kali memuat)
 function newTrxNote(list){if(!list.length)return;const t=list[list.length-1];
   toast(list.length===1?`🧾 Transaksi baru ${rp(t.total)}${t.cashier?" · "+t.cashier:""}${t.no?" · "+t.no:""}`:`🧾 ${list.length} transaksi baru · ${rp(list.reduce((a,x)=>a+(+x.total||0),0))}`);
@@ -251,9 +296,9 @@ function shell(inner){
   $("#app").innerHTML=`<header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>${esc(name)}</b><small>${rt.ok?`<span class="live">Live</span> · `:""}${lastOk?"Diperbarui "+tglJam(lastOk):"Memuat data…"}</small></div>
     <button class="icobtn" id="rf" aria-label="Muat ulang data">${IC.ref}</button></header>
     <main>${netErr?`<div class="banner">${esc(netErr)}</div>`:""}
-    ${tab==="shift"?"":`<div class="chips" role="group" aria-label="Periode">${PERIODS.map(([k,l])=>`<button class="chip" data-p="${k}" aria-pressed="${k===period}">${l}</button>`).join("")}</div>`}
+    ${(tab==="shift"||tab==="cam")?"":`<div class="chips" role="group" aria-label="Periode">${PERIODS.map(([k,l])=>`<button class="chip" data-p="${k}" aria-pressed="${k===period}">${l}</button>`).join("")}</div>`}
     ${inner}</main>
-    <nav class="tabs">${[["home","Ringkasan",IC.home],["trx","Penjualan",IC.rec],["exp","Pengeluaran",IC.out],["shift","Shift",IC.user]].map(([k,l,i])=>`<button class="tab" data-t="${k}" ${k===tab?'aria-current="page"':""}>${i}${l}</button>`).join("")}</nav>`;
+    <nav class="tabs">${[["home","Ringkasan",IC.home],["trx","Penjualan",IC.rec],["exp","Pengeluaran",IC.out],["shift","Shift",IC.user],["cam","Kamera",IC.cam]].map(([k,l,i])=>`<button class="tab" data-t="${k}" ${k===tab?'aria-current="page"':""}>${i}${l}</button>`).join("")}</nav>`;
   $("#rf").onclick=()=>pull(true);
   document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{period=b.dataset.p;store.set("period",period);render()});
   document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;store.set("tab",tab);render();scrollTo(0,0)});
@@ -323,10 +368,12 @@ function shiftView(){const list=all("shifts").sort(byTime).slice(0,60);
     ${foot()}`)}
 function foot(){const n=Object.keys(data.trx).length;
   return `<div class="foot"><span>Masuk sebagai ${esc(email)} · ${n} transaksi tersimpan</span><span>${rt.ok?"Tersambung real time: transaksi baru muncul dalam hitungan detik.":"Data otomatis diperbarui tiap 15 detik."} Aplikasi ini hanya melihat, tidak bisa mengubah data kasir.</span><button class="btn" id="logout">Keluar</button></div>`}
-function render(){if(!sess)return loginScreen();({home,trx:trxView,exp:expView,shift:shiftView}[tab]||home)();
+function render(){if(!sess)return loginScreen();if(tab!=="cam"){clearInterval(camView.t);camRtStop()}
+  if(tab==="cam")return camView();
+  ({home,trx:trxView,exp:expView,shift:shiftView}[tab]||home)();
   if(!Object.keys(data.trx).length&&!Object.keys(data.shifts).length&&lastOk){$("main").insertAdjacentHTML("afterbegin",`<div class="note"><b>Belum ada data dari mesin kasir.</b><br>Di tablet kasir, masuk sebagai pemilik → Atur → <b>Simpan data di cloud</b>, lalu masuk dengan email dan kata sandi yang sama seperti di sini. Setelah itu penjualan dan pengeluaran muncul di sini.</div>`)}
   $("#logout")&&($("#logout").onclick=()=>{const b=$("#logout");if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Ketuk lagi untuk keluar";return}
-    rtStop();sess=null;last=null;lastOk=null;data={};COLLS.forEach(k=>data[k]={});["session","last","lastOk","data"].forEach(k=>store.set(k,null));loginScreen()})}
+    rtStop();camRtStop();sess=null;last=null;lastOk=null;data={};COLLS.forEach(k=>data[k]={});["session","last","lastOk","data"].forEach(k=>store.set(k,null));loginScreen()})}
 function loginScreen(msg){
   $("#app").innerHTML=`<div class="login"><img class="logo" src="../logo-192.png" alt=""><h1>Monitor Batang Garing</h1>
     <p>Lihat penjualan, pengeluaran, dan shift kasir dari HP. Masuk dengan akun cloud yang sama dengan tablet kasir (Atur → Simpan data di cloud).</p>

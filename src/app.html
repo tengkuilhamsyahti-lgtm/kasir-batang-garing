@@ -2852,7 +2852,6 @@ document.addEventListener("keydown",e=>{
 const CLOUD_COLLS=["menu","bahan","moves","trx","refunds","orders","kons","users","shifts","exps","members","deps","contacts"];
 // Project Supabase Batang Garing (kunci publishable memang boleh ada di aplikasi; data dilindungi login + RLS)
 const CLOUD_DEF={url:"https://fxcqmrkrmoyxpblhpnqz.supabase.co",key:"sb_publishable_C5VWXNx6cMD1oddjhOrWMg_Wo4or50q"};
-const CAM_VIEW="https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/pantau/"; // halaman link pantau kamera (GitHub Pages)
 let cloud=Object.assign({url:CLOUD_DEF.url,key:CLOUD_DEF.key,email:"",session:null,last:null,hash:{}},store.get("cloud",{}));
 const clSave=()=>store.set("cloud",cloud);
 const collGet=k=>({menu,bahan,moves,trx,refunds,orders,kons,users,shifts,exps,members,deps,contacts})[k];
@@ -2971,16 +2970,13 @@ function camGate(){
     if(!ok)return err("Kata sandi salah");camPanel()});
   $("#cgGo").onclick=go;$("#cgPw").onkeydown=e=>{if(e.key==="Enter")go.call($("#cgGo"))};
 }
-function camLink(){return (cfg.camView||CAM_VIEW)||""}
 function camPanel(){
-  const link=camLink();
   modal(`<h3>Pantau Kamera (tersembunyi)</h3>
-    <p class="hint">Selama aplikasi kasir terbuka dan tablet tidak terkunci, kamera menyiarkan gambar (~1/detik) ke link di bawah. Buka link itu di HP lalu masuk dengan akun cloud toko. Gambar tidak disimpan, hanya terlihat saat sedang ditonton.</p>
+    <p class="hint">Selama aplikasi kasir terbuka dan tablet tidak terkunci, kamera menyiarkan gambar (~1/detik) lewat Supabase Realtime. Pemilik menontonnya di <b>aplikasi Monitor</b> di HP (tab <b>Kamera</b>), masuk dengan akun cloud toko yang sama. Gambar tidak disimpan, hanya terlihat saat sedang ditonton.</p>
     <div class="field"><label for="cpOn">Penyiaran kamera</label><select id="cpOn"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
     <div class="field"><label for="cpFace">Kamera</label><select id="cpFace"><option value="front">Depan (menghadap kasir)</option><option value="back">Belakang</option></select></div>
     <div class="field"><label for="cpMs">Jeda antar gambar</label><select id="cpMs"><option value="800">Cepat (~1,2/detik, boros)</option><option value="1200">Sedang (~1/detik)</option><option value="2500">Hemat (~1/2,5 detik)</option><option value="5000">Sangat hemat (1/5 detik)</option></select></div>
     <div class="banner" id="cpStat" style="font-size:13px"></div>
-    ${link?`<div class="field"><label for="cpLink">Link pantau</label><input id="cpLink" readonly value="${esc(link)}" onclick="this.select()"></div><div class="row"><button class="btn ghost" id="cpCopy">Salin link</button><button class="btn ghost" id="cpOpen">Buka di tab baru</button></div>`:`<p class="err">Link penonton belum diatur. Hubungi admin aplikasi untuk mengisi alamat halaman pantau.</p>`}
     <p class="hint" style="border-left:4px solid #d93a3a;padding-left:10px">Perhatikan: menyalakan kamera terus-menerus memboroskan baterai dan kuota. Beri tahu karyawan bahwa area kasir dipantau kamera (sesuai aturan perlindungan data pribadi).</p>
     <div class="row"><button class="btn ghost" data-close>Tutup</button><button class="btn primary" id="cpSave">Simpan</button></div>`);
   $("#cpOn").value=camOn()?"1":"0";$("#cpFace").value=cfg.camFace==="back"?"back":"front";$("#cpMs").value=String(+cfg.camMs||1200);
@@ -2989,8 +2985,6 @@ function camPanel(){
       camW.on?`🟢 Sedang menyiarkan. Terkirim ${camW.sent} gambar${camW.lastAt?`, terakhir ${new Date(camW.lastAt).toLocaleTimeString("id-ID")}`:""}.`:
       camOn()?"⚪ Aktif, tapi menunggu syarat (aplikasi di depan & layar tidak terkunci).":"⚫ Penyiaran nonaktif."};
   stat();camPanelRefresh=()=>{if($("#cpStat"))stat()};
-  if(link){$("#cpCopy").onclick=()=>{navigator.clipboard?.writeText(link).then(()=>toast("Link disalin"),()=>toast("Gagal menyalin"));};
-    $("#cpOpen").onclick=()=>window.open(link,"_blank")}
   $("#cpSave").onclick=()=>{cfg.cam=+$("#cpOn").value?1:0;cfg.camFace=$("#cpFace").value;cfg.camMs=+$("#cpMs").value;saveCfg();camSync();toast(cfg.cam?"Pantau kamera aktif":"Pantau kamera dimatikan");stat()};
 }
 function fillCloud(){$("#clUrl").value=cloud.url;$("#clKey").value=cloud.key;$("#clEmail").value=cloud.email;$("#clPw").value="";
