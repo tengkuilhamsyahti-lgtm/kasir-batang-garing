@@ -712,7 +712,7 @@ td.r,th.r{text-align:right}
           <div class="field"><label for="sRcptQr">QR di struk cetak</label><select id="sRcptQr"><option value="review">Ajakan ulasan Google</option><option value="seal">Cek keaslian struk</option></select><span class="hint">Kode keaslian tetap tercetak sebagai teks; struk WhatsApp tetap memakai QR keaslian.</span></div>
           <div class="field"><label for="sReviewUrl">Link ulasan Google</label><input id="sReviewUrl" autocomplete="off" inputmode="url"></div>
           <div class="field"><label for="sReviewMsg">Kalimat ajakan ulasan</label><input id="sReviewMsg" autocomplete="off"></div>
-          <div class="field"><label for="sBarista">Struk barista (daftar menu yang harus dibuat, tanpa harga)</label><select id="sBarista"><option value="auto">Cetak otomatis saat Simpan / Bayar</option><option value="off">Tidak (cetak manual dari layar struk)</option></select></div>
+          <div class="field"><label for="sBarista">Struk barista &amp; dapur (minuman dan makanan dicetak terpisah, tanpa harga)</label><select id="sBarista"><option value="auto">Cetak otomatis saat Simpan / Bayar</option><option value="off">Tidak (cetak manual dari layar struk)</option></select></div>
           <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="text">Teks biasa (huruf besar, logo, kode keaslian)</option><option value="img">Gambar modern (watermark &amp; QR, huruf lebih kecil)</option></select></div>
           <div class="field"><label for="sLogo">Logo di atas struk</label><select id="sLogo"><option value="1">Tampilkan</option><option value="0">Tidak</option></select></div>
           <div class="field"><label for="sAutoShift">Cetak otomatis struk total saat tutup shift</label><select id="sAutoShift"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
@@ -1001,7 +1001,7 @@ function renderCart(){
 // catatan per menu untuk barista (mis. kurang gula), tercetak di struk barista
 const NOTE_CHIPS=["Kurang manis","Tanpa gula","Es sedikit","Tanpa es","Panas","Extra shot"];
 function noteForm(l){if(!l)return;
-  modal(`<h3>Catatan untuk barista</h3><p class="hint" style="margin:0">${esc(l.name)} · ${l.qty}×. Catatan tercetak di struk barista.</p>
+  modal(`<h3>Catatan untuk ${stOf(l)==="dapur"?"dapur":"barista"}</h3><p class="hint" style="margin:0">${esc(l.name)} · ${l.qty}×. Catatan tercetak di struk ${stOf(l)==="dapur"?"dapur":"barista"}.</p>
     <div class="notechips">${NOTE_CHIPS.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>
     <div class="field"><label for="nfNote">Catatan</label><input id="nfNote" value="${esc(l.note||"")}" maxlength="60" placeholder="mis. kurang gula, es sedikit" autocomplete="off" enterkeyhint="done"></div>
     <div class="row">${l.note?`<button class="btn ghost" id="nfDel">Hapus catatan</button>`:""}<button class="btn ghost" data-close>Batal</button><button class="btn primary" id="nfOk">Simpan</button></div>`);
@@ -1161,12 +1161,21 @@ function receiptShort(tr,copy){
 // ---------- struk barista: hanya yang harus dibuat (tanpa harga), menu dicetak huruf tinggi supaya cepat terbaca ----------
 // Baris yang diawali BIG dicetak tebal & tinggi 2x di printer thermal.
 const BIG="\u0001",unBig=l=>l.replace(BIG,"");
-function baristaLines(o){
+// Tiap menu punya tujuan cetak: "bar" (minuman → struk barista) atau "dapur" (makanan → struk koki).
+// Diatur di form menu; kalau belum diatur ditebak dari kategori/nama (Makanan, Snack, Roti, Nasi, Mie… = dapur).
+const DRINK_RE=/kopi|coffee|minum|drink|teh\b|tea\b|jus|juice|susu|latte|espresso|smoothie|milkshake|soda|squash|mocktail|ice cream|es krim/i;
+const FOOD_RE=/makan|food|nasi|\bmie?\b|noodle|roti|toast|snack|camilan|cemilan|kudapan|kentang|fries|goreng|bakar|burger|sandwich|kue|cake|pastry|croissant|dimsum|ayam|pisang|cireng|tahu|tempe|sosis|nugget|dessert|waffle|pancake|martabak|indomie|bakso/i;
+const guessSt=m=>!m?"bar":DRINK_RE.test(m.cat||"")?"bar":FOOD_RE.test(m.cat||"")||FOOD_RE.test(m.name||"")?"dapur":"bar";
+const menuSt=m=>m&&(m.st==="dapur"||m.st==="bar")?m.st:guessSt(m);
+const stOf=l=>menuSt(menu.find(m=>m.id===l.id)||{name:l.name});
+const ST_NAME={bar:"BARISTA - MINUMAN",dapur:"DAPUR - MAKANAN"};
+function baristaLines(o,st){
+  if(st)o={...o,items:o.items.filter(i=>stOf(i)===st)};
   const W=+cfg.paper,line="-".repeat(W),d=new Date(o.time||Date.now());
   const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
   const where=o.table?(o.table==="TA"?"BAWA PULANG":"MEJA "+o.table):"";
   const its=o.items.filter(i=>i.qty>0),multi=DIVS.filter(v=>its.some(i=>divOf(i)===v)).length>1;
-  const out=[`BARISTA${o.add?" - TAMBAHAN":o.re?" - ULANG":""}`,line,
+  const out=[`${st?ST_NAME[st]:"PESANAN"}${o.add?" - TAMBAHAN":o.re?" - ULANG":""}`,line,
     ...(where||o.customer?[BIG+[where,o.customer].filter(Boolean).join(" - ").slice(0,W)]:[]),
     lr(o.no||"Belum bayar",jam(d)+(o.cashier?" "+o.cashier.split(" ")[0]:"")),line];
   const put=list=>list.forEach(i=>{wrap(i.qty+"x "+i.name,W).forEach((t,k)=>out.push(BIG+(k?"   ":"")+t));
@@ -1178,7 +1187,9 @@ function baristaLines(o){
 // menu yang belum dikirim ke barista (pesanan disimpan lalu ditambah): l.tk = jumlah yang sudah dicetak di struk barista
 function baristaNew(lines){const out=[];lines.forEach(l=>{const q=l.qty-(l.tk||0);if(q>0)out.push({...l,qty:q});l.tk=l.qty});return out}
 const baristaAuto=()=>(cfg.barista||"auto")==="auto";
-function autoBarista(o){if(!baristaAuto())return;if(!printer&&!btDev&&!(APP&&appBtSaved()))return toast("Struk barista belum dicetak: printer belum tersambung");printLines(baristaLines(o))}
+// struk pesanan dipisah: minuman ke barista, makanan ke dapur (hanya yang ada isinya). Antrean printer menjaga urutannya.
+function printPrep(o){["bar","dapur"].forEach(st=>{if(o.items.some(i=>i.qty>0&&stOf(i)===st))printLines(baristaLines(o,st))})}
+function autoBarista(o){if(!baristaAuto())return;if(!printer&&!btDev&&!(APP&&appBtSaved()))return toast("Struk barista & dapur belum dicetak: printer belum tersambung");printPrep(o)}
 function wrap(s,W){const words=String(s).split(" ");const res=[];let cur="";words.forEach(w=>{if((cur+" "+w).trim().length>W){if(cur)res.push(cur);cur=w}else cur=(cur+" "+w).trim()});if(cur)res.push(cur);return res}
 
 // struk yang dibuka lagi dari laporan dicetak dengan tanda SALINAN (bukan struk asli), supaya tidak dipakai dua kali
@@ -1192,11 +1203,11 @@ function showReceipt(tr,fresh){
     ${fresh&&cashOf(tr)?`<div class="change"><span>Kembalian</span><b class="num">${rp(tr.change)}</b></div>`:""}
     ${tr.sample?"":`<div class="rdig"><div class="rdig-h"><b>💬 Kirim struk digital</b>${fresh?`<span class="pill ok">Disarankan</span>`:""}</div>
       <p class="hint" style="margin:0">Struk gambar ke WhatsApp pelanggan, hemat kertas &amp; tidak hilang.</p>${waBox("rWa",trxPhone(tr),1)}</div>`}
-    <div class="ralt">${tr.sample?"":`<button class="btn ghost" id="rPrint">🖨️ ${pick?"Cetak struk fisik":"Cetak struk"}</button><button class="btn ghost" id="rBar">☕ Struk barista</button>`}${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}</div>
+    <div class="ralt">${tr.sample?"":`<button class="btn ghost" id="rPrint">🖨️ ${pick?"Cetak struk fisik":"Cetak struk"}</button><button class="btn ghost" id="rBar">☕ Struk barista &amp; dapur</button>`}${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}</div>
     <details class="rprev"${fresh?"":" open"}><summary>Lihat struk</summary><div class="receipt">${rlogo()}${esc(txt)}</div></details>
     <button class="btn primary rnext" data-close>${fresh?"Pesanan baru":"Tutup"}</button>`);
   if($("#rPrint"))$("#rPrint").onclick=()=>{printReceipt(tr,!fresh);if(pick)$("#rPrint").textContent="🖨️ Dicetak · cetak lagi"};
-  if($("#rBar"))$("#rBar").onclick=()=>printLines(baristaLines({...tr,re:true}));if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
+  if($("#rBar"))$("#rBar").onclick=()=>printPrep({...tr,re:true});if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
   waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr)},(n,text)=>sendReceiptImg(tr,!fresh,n,text));
   if(pick&&!waNum(trxPhone(tr))&&$("#rWaN"))setTimeout(()=>$("#rWaN").focus(),80);
   if(fresh&&ap==="print"&&printer)printReceipt(tr);
@@ -1422,7 +1433,7 @@ addEventListener("online",()=>syncPending(false));
 // ---------- editor menu ----------
 function renderMenu(){
   renderDivTabs();$("#menuDivT").textContent=div;$("#addItem").textContent="+ Tambah menu "+div;
-  $("#menuRows").innerHTML=menu.filter(m=>mDiv(m)===div).map(m=>`<tr data-id="${m.id}"><td><b>${esc(m.name)}</b>${m.item&&bahan.some(b=>b.id===m.item)?`<div class="hint">Stok: ${fq(bahan.find(b=>b.id===m.item).stock)} pcs</div>`:""}</td><td>${esc(m.cat)}</td><td class="r num">${rp(m.price)}</td>
+  $("#menuRows").innerHTML=menu.filter(m=>mDiv(m)===div).map(m=>`<tr data-id="${m.id}"><td><b>${esc(m.name)}</b>${m.item&&bahan.some(b=>b.id===m.item)?`<div class="hint">Stok: ${fq(bahan.find(b=>b.id===m.item).stock)} pcs</div>`:""}</td><td>${esc(m.cat)}<div class="hint">${menuSt(m)==="dapur"?"🍳 Dapur":"☕ Barista"}</div></td><td class="r num">${rp(m.price)}</td>
    <td class="r num">${m.recipe?.length?rp(hppOf(m)):"-"}</td><td class="r num">${m.recipe?.length?marginTxt(m.price,hppOf(m)):"-"}</td>
    <td><input type="checkbox" class="toggle" aria-label="Tersedia" ${m.on?"checked":""} data-t="${m.id}"></td><td class="r"><button class="btn ghost sm" data-e="${m.id}">Ubah</button></td></tr>`).join("")||`<tr><td colspan="7" class="hint" style="padding:24px 8px">Belum ada menu ${esc(div)}. Ketuk <b>+ Tambah menu ${esc(div)}</b> untuk mulai.</td></tr>`;
   $("#menuRows").querySelectorAll("[data-t]").forEach(c=>c.onchange=()=>{menu.find(m=>m.id===c.dataset.t).on=c.checked;saveMenu()});
@@ -1437,7 +1448,8 @@ function editItem(id){
    <div class="field"><label for="eName">Nama menu</label><input id="eName" value="${esc(m.name)}" placeholder="mis. Es Kopi Susu"></div>
    <div class="form-grid"><div class="field"><label for="eCat">Kategori</label><input id="eCat" list="catList" value="${esc(m.cat)}"><datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
    <div class="field"><label for="ePrice">Harga (Rp)</label><input id="ePrice" class="money" inputmode="numeric" value="${m.price}" placeholder="15000"></div></div>
-   <div class="field"><label for="eDiv">Bagian</label><select id="eDiv">${DIVS.map(d=>`<option ${d===mDiv(m)?"selected":""}>${d}</option>`).join("")}</select></div>
+   <div class="form-grid"><div class="field"><label for="eDiv">Bagian</label><select id="eDiv">${DIVS.map(d=>`<option ${d===mDiv(m)?"selected":""}>${d}</option>`).join("")}</select></div>
+   <div class="field"><label for="eSt">Dicetak di struk</label><select id="eSt"><option value="bar" ${menuSt(m)==="bar"?"selected":""}>☕ Barista (minuman)</option><option value="dapur" ${menuSt(m)==="dapur"?"selected":""}>🍳 Dapur / koki (makanan)</option></select></div></div>
    <label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="eDirect" style="width:auto" ${direct?"checked":""}> Stok dihitung per barang (mis. es krim cup, stik, cone, minuman botol)</label>
    <div id="directF" class="form-grid">${lb?`<div class="field"><label>Stok tersedia</label><p class="hint" style="margin:6px 0 0"><b>${fq(lb.stock)} pcs</b>. Tambah lewat Stok masuk, koreksi lewat Hitung di halaman Stok.</p></div>`:`<div class="field"><label for="eStock">Stok tersedia (pcs)</label><input id="eStock" inputmode="decimal" placeholder="mis. 24"></div>`}
      <div class="field"><label for="eCost">Harga modal per pcs (Rp)</label><input id="eCost" class="money" inputmode="numeric" value="${lb?Math.round(lb.cost):""}" placeholder="mis. 6000"></div>
@@ -1446,6 +1458,7 @@ function editItem(id){
    <div class="recap" id="hppBox"></div>
    <div class="row">${id?`<button class="btn danger" id="eDel">Hapus</button>`:""}<button class="btn ghost" data-close>Batal</button>${id?"":`<button class="btn ghost" id="eSaveMore">Simpan &amp; tambah lagi</button>`}<button class="btn primary" id="eSave">Simpan</button></div>`);
   $("#eName").focus();
+  {let touched=!!m.st;$("#eSt").onchange=()=>touched=true;const g=()=>{if(!touched)$("#eSt").value=guessSt({cat:$("#eCat").value,name:$("#eName").value})};$("#eCat").addEventListener("input",g);$("#eName").addEventListener("input",g)}
   const rcpRow=(r={})=>{const d=document.createElement("div");d.className="rcp-row";
     d.innerHTML=`<select aria-label="Bahan">${bahan.map(b=>`<option value="${b.id}" ${b.id===r.b?"selected":""}>${esc(b.name)}</option>`).join("")}</select><input aria-label="Jumlah per porsi" inputmode="decimal" placeholder="mis. 18" value="${r.q??""}"><span class="u"></span><button class="btn ghost sm" type="button" aria-label="Hapus bahan">✕</button>`;
     const u=()=>{d.querySelector(".u").textContent=bahan.find(b=>b.id===d.querySelector("select").value)?.unit||"";hppLive()};
@@ -1466,7 +1479,7 @@ function editItem(id){
       if(b)Object.assign(b,{name,min,cost,packPrice:cost,pack:1,div:dv});
       else{b={id:uid(),name,unit:"pcs",stock:0,min,cost,pack:1,packPrice:cost,div:dv,menu:true};bahan.push(b);const st=r3(num($("#eStock")?$("#eStock").value:0));if(st){b.stock=st;addMove(b,st,"Stok awal","",cost)}}
       saveBahan();recipe=[{b:b.id,q:1}];item=b.id}
-    if(id){Object.assign(m,{name,cat:c,price,recipe,div:dv});if(item)m.item=item;else delete m.item}else{const nm={id:uid(),name,cat:c,price,on:true,recipe,div:dv};if(item)nm.item=item;menu.push(nm)}
+    const st=$("#eSt").value;if(id){Object.assign(m,{name,cat:c,price,recipe,div:dv,st});if(item)m.item=item;else delete m.item}else{const nm={id:uid(),name,cat:c,price,on:true,recipe,div:dv,st};if(item)nm.item=item;menu.push(nm)}
     saveMenu();renderMenu();toast(`${name} disimpan`);
     if(more){$("#eName").value="";$("#ePrice").value="";if($("#eStock"))$("#eStock").value="";if($("#rcp")){$("#rcp").innerHTML="";hppLive()}$("#eName").focus()}else closeModal()};
   dirUpd();
@@ -1992,12 +2005,12 @@ function ordersList(){
       <div class="top"><b style="font-size:17px">${esc(tableLabel(o.table))}${o.name?" · "+esc(o.name):""}</b><span class="pill unpaid">BELUM BAYAR</span></div>
       <div class="its">${o.items.map(i=>`${i.qty}× ${esc(i.name)}`).join(", ")}</div>
       <div class="top"><span class="hint">${ago(o.updated||o.time)}${o.by?" · "+esc(o.by):""}</span><b class="num">${rp(orderTotal(o))}</b></div>
-      <div class="row"><button class="btn ghost sm" data-bar="${o.id}">Struk barista</button><button class="btn ghost sm" data-bill="${o.id}">Cetak tagihan</button><button class="btn ghost sm" data-open="${o.id}">Buka / tambah</button><button class="btn primary sm" data-pay="${o.id}">Bayar</button>${owner?`<button class="btn danger sm" data-del="${o.id}">Batalkan</button>`:""}</div>
+      <div class="row"><button class="btn ghost sm" data-bar="${o.id}">Struk barista &amp; dapur</button><button class="btn ghost sm" data-bill="${o.id}">Cetak tagihan</button><button class="btn ghost sm" data-open="${o.id}">Buka / tambah</button><button class="btn primary sm" data-pay="${o.id}">Bayar</button>${owner?`<button class="btn danger sm" data-del="${o.id}">Batalkan</button>`:""}</div>
     </div>`).join("")||`<p class="empty">Semua pesanan sudah dibayar.</p>`}</div>
     <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>loadOrder(b.dataset.open));
   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>loadOrder(b.dataset.pay,true));
-  document.querySelectorAll("[data-bar]").forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.bar);printLines(baristaLines({table:o.table,customer:o.name,time:o.time,cashier:o.by,items:o.items,re:true}))});
+  document.querySelectorAll("[data-bar]").forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.bar);printPrep({table:o.table,customer:o.name,time:o.time,cashier:o.by,items:o.items,re:true})});
   document.querySelectorAll("[data-bill]").forEach(b=>b.onclick=()=>printLines(billLines(orders.find(o=>o.id===b.dataset.bill))));
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin batalkan?";return}
     orders=orders.filter(o=>o.id!==b.dataset.del);saveOrders();if(cur.id===b.dataset.del){cart=[];cur={id:null,table:"",name:""}}renderPos();ordersList();toast("Pesanan dibatalkan")});

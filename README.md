@@ -132,6 +132,7 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 ![Contoh struk](docs/struk-barista/contoh-struk.png)
 
 - **Struk barista:** setiap pesanan mencetak struk pendek untuk barista: meja/bawa pulang + nama, no struk, jam, kasir, lalu daftar menu (huruf tebal & tinggi) dengan jumlahnya, tanpa harga. Tercetak otomatis saat **Simpan** (bayar nanti) atau **Bayar**, sebelum struk pelanggan.
+- **Minuman & makanan terpisah:** minuman dicetak di struk *BARISTA - MINUMAN*, makanan di struk *DAPUR - MAKANAN* untuk koki. Tujuan cetak tiap menu diatur di form menu (*Dicetak di struk*: Barista / Dapur); kalau belum diatur, ditebak dari kategori/nama (mis. Makanan, Snack, Roti, Nasi, Mie, Kentang = dapur; Kopi, Teh, Susu, Jus = barista). Tujuan tiap menu tampil di daftar Menu.
 - **Pesanan ditambah:** kalau meja yang belum bayar ditambah menu, struk barista berikutnya hanya berisi tambahannya (bertanda *TAMBAHAN*). Saat dibayar, menu yang sudah dicetak tidak dicetak lagi.
 - **Catatan menu:** ketuk *+ catatan* di bawah menu pada daftar pesanan (pilihan cepat: kurang manis, tanpa gula, es sedikit, tanpa es, panas, extra shot, atau ketik sendiri). Catatan tercetak di bawah menu di struk barista.
 - **Cetak ulang:** tombol **Struk barista** di layar struk dan di daftar Belum bayar.
