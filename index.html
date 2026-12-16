@@ -298,6 +298,29 @@ td.r,th.r{text-align:right}
   .page{padding:16px 16px 90px}
 }
 @media (min-width:861px){.cart .close-cart{display:none}}
+/* animasi sambutan buka shift / terima kasih tutup shift (sekitar 2 detik, ketuk untuk lewati) */
+.splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;color:#fff;text-align:center;padding:24px;
+  background:radial-gradient(120% 90% at 50% 38%,#9b2a3a 0%,#7b1e2b 45%,#3e0d15 100%);animation:spIn .3s ease-out both}
+.splash.out{animation:spOut .4s ease-in forwards}
+.splash .sp-in{display:flex;flex-direction:column;align-items:center;gap:6px}
+.splash .sp-logo{position:relative;width:min(42vw,190px);aspect-ratio:1;margin-bottom:22px}
+.splash .sp-logo img{position:relative;z-index:1;width:100%;height:100%;border-radius:50%;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.35);animation:spLogo .9s cubic-bezier(.2,1.4,.4,1) both}
+.splash .sp-ring{position:absolute;inset:0;border-radius:50%;border:3px solid #f2b705;opacity:0;animation:spRing 1.4s ease-out .35s infinite}
+.splash .sp-ring.r2{animation-delay:.85s}
+.splash .sp-hi{font-size:clamp(30px,8vw,64px);font-weight:800;letter-spacing:.02em;line-height:1.05;animation:spUp .6s ease-out .45s both}
+.splash .sp-name{font-size:clamp(24px,6vw,46px);font-weight:800;color:#f2b705;line-height:1.15;max-width:90vw;overflow-wrap:anywhere;animation:spUp .6s ease-out .7s both}
+.splash .sp-sub{margin-top:10px;font-size:clamp(14px,3.4vw,18px);opacity:.85;animation:spUp .6s ease-out .95s both}
+.splash .sp-bar{width:min(50vw,220px);height:4px;border-radius:4px;background:rgba(255,255,255,.2);margin-top:22px;overflow:hidden}
+.splash .sp-bar i{display:block;height:100%;background:#f2b705;transform-origin:left;animation:spBar var(--sp-dur,2s) linear both}
+.splash .sp-dot{position:absolute;width:8px;height:8px;border-radius:50%;background:#f2b705;opacity:0;animation:spDot 2s ease-out both}
+@keyframes spIn{from{opacity:0}to{opacity:1}}
+@keyframes spOut{to{opacity:0;transform:scale(1.04)}}
+@keyframes spLogo{0%{opacity:0;transform:scale(.3) rotate(-120deg)}100%{opacity:1;transform:none}}
+@keyframes spRing{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.7)}}
+@keyframes spUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes spBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes spDot{0%{opacity:0;transform:translate(0,0) scale(.4)}30%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1)}}
+@media (prefers-reduced-motion:reduce){.splash *{animation-duration:.01s!important;animation-iteration-count:1!important}}
 /* layar login & shift */
 .pin-in{text-align:center;font-size:26px;letter-spacing:.5em;font-family:var(--f-mono);padding:10px!important}
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -1643,6 +1666,36 @@ function newPinScreen(next){
     if(!isPin(pw))return err(PIN_ERR);if(pw!==$("#nPw2").value)return err("Kedua PIN tidak sama");
     me.salt=uid()+uid();me.hash=await hashPw(pw,me.salt);me.pin=true;saveUsers();toast("PIN baru disimpan");next()});
 }
+// efek suara animasi shift (disintesis Web Audio, tanpa file): buka = denting naik ceria, tutup = denting turun lembut
+let splashAudio=null;
+function shiftChime(kind,ac,at){
+  const open=kind==="open",t0=at??ac.currentTime+.02,out=ac.createGain();out.gain.value=.6;out.connect(ac.destination);
+  // desir pembuka (noise disaring, menyapu naik/turun)
+  const len=Math.floor(ac.sampleRate*.7),nb=ac.createBuffer(1,len,ac.sampleRate),d=nb.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const ns=ac.createBufferSource(),bp=ac.createBiquadFilter(),ng=ac.createGain();ns.buffer=nb;bp.type="bandpass";bp.Q.value=1.2;
+  bp.frequency.setValueAtTime(open?500:3000,t0);bp.frequency.exponentialRampToValueAtTime(open?3500:450,t0+.6);
+  ng.gain.setValueAtTime(0,t0);ng.gain.linearRampToValueAtTime(.22,t0+.25);ng.gain.linearRampToValueAtTime(0,t0+.7);
+  ns.connect(bp);bp.connect(ng);ng.connect(out);ns.start(t0);ns.stop(t0+.7);
+  // denting: C-E-G-C naik saat buka, C-G-E-C turun saat tutup
+  const notes=open?[523.25,659.25,783.99,1046.5]:[1046.5,783.99,659.25,523.25],step=open?.13:.17,base=t0+.35;
+  notes.forEach((f,i)=>{const t=base+i*step,last=i===notes.length-1,dec=last?1.6:.9;
+    [[f,"sine",.5],[f*2,"triangle",.12],[f*3,"sine",.05]].forEach(([fr,ty,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=fr;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dec);o.connect(g);g.connect(out);o.start(t);o.stop(t+dec+.05)})});
+  return base+notes.length*step+1.7;
+}
+function playShiftChime(kind){try{splashAudio=splashAudio||new (window.AudioContext||window.webkitAudioContext)();if(splashAudio.state==="suspended")splashAudio.resume();shiftChime(kind,splashAudio)}catch(e){}}
+// animasi layar penuh ±2 detik: logo Batang Garing + "Welcome <nama>" saat buka shift / "Thank you <nama>" saat tutup shift; ketuk untuk lewati
+function shiftSplash(kind,name,done){
+  const open=kind==="open",dur=2200,el=document.createElement("div");el.className="splash";el.setAttribute("role","status");el.style.setProperty("--sp-dur",dur+"ms");
+  const dots=Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2,r=140+Math.random()*120;return`<span class="sp-dot" style="left:50%;top:38%;--dx:${Math.round(Math.cos(a)*r)}px;--dy:${Math.round(Math.sin(a)*r)}px;animation-delay:${(.3+Math.random()*.4).toFixed(2)}s"></span>`}).join("");
+  el.innerHTML=`${dots}<div class="sp-in"><div class="sp-logo"><span class="sp-ring"></span><span class="sp-ring r2"></span><img src="logo-kartu.svg" alt="Batang Garing Coffee"></div>
+    <div class="sp-hi">${open?"Welcome":"Thank you"}</div><div class="sp-name">${esc(name)}</div>
+    <div class="sp-sub">${open?"Selamat bertugas, semoga ramai hari ini!":"Terima kasih atas kerja kerasnya. Hati-hati di jalan!"}</div><div class="sp-bar"><i></i></div></div>`;
+  const img=el.querySelector("img");img.onerror=()=>{img.onerror=null;img.src=LOGO};
+  document.body.append(el);playShiftChime(kind);let ended=false;
+  const end=()=>{if(ended)return;ended=true;el.classList.add("out");setTimeout(()=>{el.remove();if(done)done()},380)};
+  const t=setTimeout(end,dur);el.onclick=()=>{clearTimeout(t);end()};
+}
 function openShiftScreen(){
   const last=shifts.filter(s=>s.end).slice(-1)[0];
   lockShell(`<div><b style="font-size:17px">Halo, ${esc(me.name)}. Buka shift</b><p class="hint" style="margin-top:4px">Hitung uang tunai di laci sebagai modal awal.</p></div>
@@ -1651,11 +1704,11 @@ function openShiftScreen(){
     ${me.role==="owner"?`<button class="linkbtn" id="sSkip">Masuk tanpa membuka shift (hanya mengelola)</button>`:""}<button class="linkbtn" id="sBack">Bukan saya, kembali</button>`);
   $("#sOpen").focus();
   $("#sGo").onclick=()=>{const v=+String($("#sOpen").value).replace(/\D/g,"")||0;
-    const sh={id:uid(),userId:me.id,name:me.name,start:new Date().toISOString(),openCash:v,end:null};shifts.push(sh);saveShifts();unlock();
+    const sh={id:uid(),userId:me.id,name:me.name,start:new Date().toISOString(),openCash:v,end:null};shifts.push(sh);saveShifts();unlock();shiftSplash("open",me.name,()=>{
     const msg=shiftMsg("shiftOpenMsg");if(me.role==="owner"||!msg)return toast(`Shift dibuka. Selamat bertugas, ${me.name}!`);
     modal(`<h3>👋 Selamat bekerja, ${esc(me.name)}</h3><div class="banner" style="font-size:16px;padding:16px">${esc(msg)}</div>
       <p class="hint">Modal awal di laci: <b class="num">${rp(v)}</b></p><div class="row"><button class="btn primary" id="ackOpen">Saya mengerti, mulai bekerja</button></div>`);
-    $("#ackOpen").onclick=()=>{sh.ackOpen=new Date().toISOString();saveShifts();closeModal()}};
+    $("#ackOpen").onclick=()=>{sh.ackOpen=new Date().toISOString();saveShifts();closeModal()}})};
   $("#sOpen").onkeydown=e=>{if(e.key==="Enter")$("#sGo").click()};
   if($("#sSkip"))$("#sSkip").onclick=unlock;
   $("#sBack").onclick=()=>{me=null;lockScreen()};
@@ -1705,9 +1758,12 @@ function closeShiftForm(){
     Object.assign(s,{end:new Date().toISOString(),counted:+raw,cashSales:cash,nonCash:list.reduce((a,t)=>a+t.total,0)-cash,byMethod,trxCount:list.length,
       expTotal:ex.reduce((a,x)=>a+x.amount,0),expCash:exCash,expected:s.openCash+cash-exCash-rfCash+dpCash,closedBy:me.name,
       kons:konsSummary(kons.filter(k=>k.shift===s.id)),kode:kodeSummary(list),unpaid:{n:orders.length,total:orders.reduce((a,o)=>a+orderTotal(o),0)},netSales:list.reduce((a,t)=>a+t.sub,0)-s.refund.sub,hpp:list.reduce((a,t)=>a+(t.hpp||0),0)-s.refund.hppBack,usage:shiftUsage(s.id),low:bahan.filter(isLow).map(b=>`${b.name} (${fq(b.stock)} ${b.unit})`)});
-    s.diff=s.counted-s.expected;saveShifts();syncPending(false);showShiftRecap(s);autoBackup(true);
-    if(+(cfg.autoShift??1)){if(printer)printLines(shiftLines(s));else setTimeout(()=>toast("Printer belum tersambung. Ketuk Cetak struk total setelah printer disambung."),1200)}
-    if(waNum(cfg.wa))window.open(waLink(waNum(cfg.wa),waText(s)),"_blank","noopener")};
+    s.diff=s.counted-s.expected;saveShifts();syncPending(false);closeModal();
+    // di browser biasa WhatsApp dibuka langsung (supaya tidak diblokir sebagai popup); di aplikasi Android dibuka setelah animasi selesai
+    const wa=waNum(cfg.wa),waNow=wa&&!APP;if(waNow)window.open(waLink(wa,waText(s)),"_blank","noopener");
+    shiftSplash("close",s.name,()=>{showShiftRecap(s);autoBackup(true);
+      if(+(cfg.autoShift??1)){if(printer)printLines(shiftLines(s));else setTimeout(()=>toast("Printer belum tersambung. Ketuk Cetak struk total setelah printer disambung."),1200)}
+      if(wa&&!waNow)window.open(waLink(wa,waText(s)),"_blank","noopener")})};
 }
 // rekap menu terjual per shift (dikurangi refund), urut terbanyak
 function shiftItems(list,rf){const o={};
