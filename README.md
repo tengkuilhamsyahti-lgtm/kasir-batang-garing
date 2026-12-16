@@ -100,7 +100,8 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 
 ## Konsumsi owner & pegawai
 
-- **Mencatat:** masukkan menu ke pesanan seperti biasa, lalu ketuk **Konsumsi staf** (di atas daftar pesanan). Pilih untuk siapa (nama pemilik/kasir yang terdaftar, atau *Lainnya* untuk nama lain), isi keterangan bila perlu, lalu **Catat konsumsi**.
+- **Halaman Konsumsi staf:** ketuk **Konsumsi staf** (di atas daftar pesanan). Halaman ini menampilkan menu yang **boleh untuk staf**; ketuk menu untuk menambah, pilih untuk siapa (nama terdaftar atau *Lainnya*), isi keterangan bila perlu, lalu **Catat konsumsi**. Menu yang sudah ada di pesanan ikut terbawa. Di bawahnya tampil konsumsi orang itu hari ini.
+- **Menu boleh / tidak boleh untuk staf:** pemilik mengatur lewat **⚙️ Atur menu staf** di halaman itu (sakelar per menu, atau *Semua boleh / Semua tidak boleh*). Menu baru otomatis *boleh*. Kasir tidak bisa memilih menu yang *tidak untuk staf*; pemilik masih bisa (ditandai).
 - **Struk:** saat dicatat, minuman dan makanannya otomatis tercetak di struk barista dan struk dapur (bertanda *KONSUMSI STAF* + nama). Ada juga **bukti konsumsi staf** (menu, nilai harga jual, *TIDAK DIBAYAR*, kolom tanda tangan) yang bisa dimatikan lewat centang di jendela Konsumsi staf, dan bisa dicetak ulang dari Laporan → Rincian.
 - Konsumsi **tidak masuk omzet** dan tidak mengubah uang laci, tetapi stok bahan tetap berkurang dan HPP-nya dihitung.
 - **Rekap per orang:** tab Laporan → *Konsumsi owner & pegawai*, bisa dilihat hari ini, 7 hari terakhir, bulan ini, atau bulan lalu. Tombol **Rincian** menampilkan setiap konsumsi orang itu.

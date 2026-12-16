@@ -346,6 +346,18 @@ td.r,th.r{text-align:right}
 .ralt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.ralt:empty{display:none}.ralt .btn{padding:12px}
 .rprev summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:14px;text-align:center;list-style:none;padding:4px}.rprev summary::-webkit-details-marker{display:none}.rprev summary::after{content:" ▾"}.rprev[open] summary::after{content:" ▴"}.rprev .receipt{margin-top:8px}
 .rnext{width:100%;padding:15px;font-size:17px}
+.sheet.wide{width:min(1180px,100%);height:min(94%,900px)}
+.kpage{display:flex;flex-direction:column;gap:14px;min-height:0;height:100%}.kp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.kp-body{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;min-height:0;flex:1}.kp-menu{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.kp-menu>input{border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 12px}.kp-sec{display:flex;justify-content:space-between;align-items:center}
+.kp-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));overflow:visible;flex:none;padding-bottom:4px}.kp-item{min-height:104px}.kp-no{opacity:.55;border-style:dashed}
+.kp-nodet summary{cursor:pointer;font-weight:700;color:var(--muted);padding:6px 0}.kp-nodet .grid{margin-top:8px}
+.kp-cart{display:flex;flex-direction:column;gap:12px;background:var(--surface-2);border-radius:16px;padding:14px;overflow:auto;min-height:0}
+.kp-lines{display:grid;gap:6px}.kp-line{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;background:var(--surface);border-radius:10px;padding:8px 10px}
+.kp-st{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}.kp-st.ok{background:#e3f6ea;color:var(--ok)}.kp-st.no{background:var(--chili-soft);color:var(--chili)}
+.kp-atur{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0}.kp-cat{background:var(--surface-2);border-radius:14px;padding:10px 14px}
+.kp-cat-h{display:flex;justify-content:space-between;padding:4px 0 8px}.kp-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 0;border-top:1px dashed var(--line);cursor:pointer}
+@media (max-width:760px){.kp-body{grid-template-columns:1fr;overflow:auto}.kp-menu,.kp-cart{overflow:visible}.sheet.wide{height:auto;max-height:94%}}
 .pickstruk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pickstruk .btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 12px;font-size:16px;border:2px solid var(--line);background:var(--surface-2);color:var(--fg)}.pickstruk .btn span{font-size:30px;line-height:1}.pickstruk .btn small{font-weight:500;font-size:12px;opacity:.75}.pickstruk .btn[aria-pressed="true"]{border-color:var(--ok)}#rPickD{background:#25d366;color:#05310f;border-color:#25d366}
 .imgpick{margin:4px 0 10px}.imgpick img{display:block;max-width:100%;max-height:200px;border-radius:12px;margin:0 0 8px;border:1px solid var(--line)}
 .pwwrap{position:relative}.pwwrap input{width:100%;padding-right:48px}.pweye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px;cursor:pointer}
@@ -903,7 +915,7 @@ function renderCart(){
   if(cur.member&&!t.m)cur.member=null; // member dihapus/nonaktif
   $("#memberBtn").innerHTML=t.m?`<span class="tier ${tierCls(t.m.tier)}">${t.m.tier}</span> ${esc(t.m.name.split(" ")[0].slice(0,12))}`:"+ Member";$("#memberBtn").classList.toggle("set",!!t.m);$("#total").textContent=rp(t.total);
   $("#taxRow").hidden=!(+cfg.tax);$("#taxLabel").textContent=`Pajak ${cfg.tax}%`;
-  $("#payBtn").disabled=!cart.length;$("#holdBtn").disabled=!cart.length;$("#konsBtn").disabled=!cart.length;
+  $("#payBtn").disabled=!cart.length;$("#holdBtn").disabled=!cart.length;$("#konsBtn").disabled=false;
   $("#tableBtn").innerHTML=cur.table?esc(tableLabel(cur.table)+(cur.name?" · "+cur.name:"")):"Pilih meja &amp; nama";$("#tableBtn").classList.toggle("set",!!cur.table);
   $("#unpaidTag").hidden=!cur.id;$("#holdBtn").textContent=cur.id?"Simpan ubahan":"Simpan";
   updateNet();$("#ordersCount").hidden=!orders.length;$("#ordersBtn").classList.toggle("danger",!!orders.length);$("#ordersBtn").classList.toggle("ghost",!orders.length);$("#ordersCount").textContent=orders.length;
@@ -1956,27 +1968,71 @@ function konsSummary(list){
   const people=Object.values(by).sort((a,b)=>b.value-a.value).map(p=>({...p,items:Object.entries(p.its).map(([n,q])=>`${q}× ${n}`).join(", ")}));
   return{qty:people.reduce((a,p)=>a+p.qty,0),value:people.reduce((a,p)=>a+p.value,0),hpp:people.reduce((a,p)=>a+p.hpp,0),people};
 }
-$("#konsBtn").onclick=()=>{
-  if(!cart.length)return;if(!openShift()||!me)return toast("Buka shift dulu");
-  const names=[...new Set(users.filter(u=>u.active!==false).map(u=>u.name))];
-  const value=cart.reduce((a,l)=>a+l.price*l.qty,0);
-  modal(`<h3>Konsumsi owner / pegawai</h3><p class="hint">Menu ini tidak dibayar dan tidak masuk omzet. Stok bahan tetap berkurang dan tercatat atas nama orang yang mengonsumsi.</p>
-    <div class="recap">${cart.map(l=>`<div><span>${l.qty}× ${esc(l.name)}</span><span>${rp(l.price*l.qty)}</span></div>`).join("")}<div><b>Nilai harga jual</b><b>${rp(value)}</b></div></div>
-    <div class="field"><label>Untuk siapa</label><div class="methods" id="kWho" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">${names.map(n=>`<button data-w="${esc(n)}" aria-pressed="${n===me.name}">${esc(n)}</button>`).join("")}<button data-w="" aria-pressed="false">Lainnya…</button></div></div>
-    <div class="field" id="kOtherBox" hidden><label for="kOther">Nama</label><input id="kOther" placeholder="mis. Budi (pegawai harian)"></div>
-    <div class="field"><label for="kNote">Keterangan (opsional)</label><input id="kNote" placeholder="mis. makan siang, tes resep"></div>
-    <label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="kPrint" style="width:auto" ${+(cfg.konsPrint??1)?"checked":""}> Cetak bukti konsumsi staf (struk barista &amp; dapur tetap tercetak otomatis)</label>
-    <p class="err" id="kErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="kSave">Catat konsumsi</button></div>`);
-  let who=me.name;
-  document.querySelectorAll("#kWho [data-w]").forEach(b=>b.onclick=()=>{document.querySelectorAll("#kWho [data-w]").forEach(x=>x.setAttribute("aria-pressed",x===b));who=b.dataset.w;$("#kOtherBox").hidden=!!who;if(!who)$("#kOther").focus()});
-  $("#kSave").onclick=()=>{const w=who||$("#kOther").value.trim();if(!w)return $("#kErr").textContent="Isi nama yang mengonsumsi";
-    const k={id:uid(),time:new Date().toISOString(),shift:openShift().id,who:w,note:$("#kNote").value.trim(),by:me.name,cashier:me.name,items:cart.map(l=>({...l})),value,synced:false};
+// ---------- halaman Konsumsi staf ----------
+// Menu yang boleh dikonsumsi staf: m.staff!==false (bawaan boleh). Pemilik mengatur lewat "Atur menu staf".
+// Kasir hanya bisa memilih menu yang boleh; pemilik tetap bisa memilih menu "tidak untuk staf" (ditandai).
+const staffOk=m=>!!m&&m.staff!==false;
+let kc=[],kWho="",kQ="",kAtur=false;
+function konsPage(){
+  if(!openShift()||!me)return toast("Buka shift dulu");
+  const owner=me.role==="owner";
+  if(cart.length){cart.forEach(l=>{const m=menu.find(x=>x.id===l.id);if(!owner&&!staffOk(m))return;const x=kc.find(y=>y.id===l.id);if(x)x.qty+=l.qty;else kc.push({...l})});
+    const skip=cart.filter(l=>!owner&&!staffOk(menu.find(x=>x.id===l.id)));if(cur.id){orders=orders.filter(o=>o.id!==cur.id);saveOrders()}cart=[];cur={id:null,table:"",name:""};renderPos();
+    if(skip.length)setTimeout(()=>toast("Tidak untuk staf, dilewati: "+skip.map(l=>l.name).join(", "),4000),300)}
+  kWho=kWho||me.name;kAtur=false;kQ="";
+  modal(`<div class="kpage"><div class="kp-head"><div><h3>Konsumsi staf</h3><p class="hint" style="margin:2px 0 0">Tidak dibayar &amp; tidak masuk omzet. Stok tetap berkurang, tercatat atas nama yang mengonsumsi.</p></div>
+    <div class="row" style="flex:none">${owner?`<button class="btn ghost" id="kAtur">⚙️ Atur menu staf</button>`:""}<button class="btn ghost" data-close>Tutup</button></div></div>
+    <div class="kp-body" id="kBody"></div></div>`);
+  $("#modal .sheet").classList.add("wide");
+  if($("#kAtur"))$("#kAtur").onclick=()=>{kAtur=!kAtur;$("#kAtur").textContent=kAtur?"← Kembali ke konsumsi":"⚙️ Atur menu staf";konsRender()};
+  konsRender();
+}
+function konsRender(){
+  const owner=me&&me.role==="owner",body=$("#kBody");if(!body)return;
+  if(kAtur){ // pengaturan pemilik: menu mana yang boleh untuk staf
+    const cats=[...new Set(menu.map(m=>mDiv(m)+" · "+m.cat))];
+    body.innerHTML=`<div class="kp-atur"><p class="hint" style="margin:0">Nyalakan menu yang <b>boleh</b> dikonsumsi staf. Menu yang dimatikan tidak muncul untuk kasir di halaman Konsumsi staf.</p>
+      <div class="row"><button class="btn ghost sm" id="kAll1">Semua boleh</button><button class="btn ghost sm" id="kAll0">Semua tidak boleh</button></div>
+      ${cats.map(c=>{const list=menu.filter(m=>mDiv(m)+" · "+m.cat===c);return `<div class="kp-cat"><div class="kp-cat-h"><b>${esc(c)}</b><span class="hint">${list.filter(staffOk).length}/${list.length} boleh</span></div>
+        ${list.map(m=>`<label class="kp-row"><span>${esc(m.name)}<small class="hint"> ${rp(m.price)}</small></span><span class="kp-st ${staffOk(m)?"ok":"no"}">${staffOk(m)?"Boleh":"Tidak boleh"}</span><input type="checkbox" class="toggle" data-ks="${m.id}" ${staffOk(m)?"checked":""}></label>`).join("")}</div>`}).join("")||`<p class="empty">Belum ada menu.</p>`}</div>`;
+    const setAll=v=>{menu.forEach(m=>{if(v)delete m.staff;else m.staff=false});saveMenu();konsRender()};
+    $("#kAll1").onclick=()=>setAll(true);$("#kAll0").onclick=()=>setAll(false);
+    body.querySelectorAll("[data-ks]").forEach(t=>t.onchange=()=>{const m=menu.find(x=>x.id===t.dataset.ks);if(t.checked)delete m.staff;else m.staff=false;saveMenu();konsRender()});
+    return}
+  const names=[...new Set(users.filter(u=>u.active!==false).map(u=>u.name))];if(kWho&&!names.includes(kWho))names.push(kWho);
+  const q=kQ.toLowerCase(),match=m=>m.name.toLowerCase().includes(q);
+  const ok=menu.filter(m=>m.on!==false&&staffOk(m)&&match(m)),no=menu.filter(m=>!staffOk(m)&&match(m));
+  const value=kc.reduce((a,l)=>a+l.price*l.qty,0),today=new Date().toDateString();
+  const todayList=kons.filter(k=>new Date(k.time).toDateString()===today&&k.who===kWho);
+  const card=(m,dis)=>{const inC=kc.find(l=>l.id===m.id);return `<button class="item kp-item${dis?" kp-no":""}" data-km="${m.id}" ${dis&&!owner?"disabled":""}>
+      <span class="nm">${esc(m.name)}</span><span class="hint" style="font-size:12px">${menuSt(m)==="dapur"?"🍳 Dapur":"☕ Barista"}${dis?" · 🚫 tidak untuk staf":""}</span><span class="pr num">${rp(m.price)}</span>${inC?`<span class="qty">${inC.qty}</span>`:""}</button>`};
+  body.innerHTML=`<div class="kp-menu"><input id="kQ" placeholder="Cari menu…" value="${esc(kQ)}" autocomplete="off">
+      <div class="kp-sec"><b>✅ Boleh untuk staf</b><span class="hint">${ok.length} menu</span></div>
+      <div class="grid kp-grid">${ok.map(m=>card(m,false)).join("")||`<p class="empty">Tidak ada menu yang boleh untuk staf${q?" dengan nama itu":""}.${owner?" Ketuk Atur menu staf.":""}</p>`}</div>
+      ${no.length?`<details class="kp-nodet"><summary>🚫 Tidak untuk staf (${no.length})${owner?" · pemilik tetap bisa memilih":""}</summary><div class="grid kp-grid">${no.map(m=>card(m,true)).join("")}</div></details>`:""}</div>
+    <div class="kp-cart"><div class="field"><label>Untuk siapa</label><div class="methods" id="kWho" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">${names.map(n=>`<button data-w="${esc(n)}" aria-pressed="${n===kWho}">${esc(n)}</button>`).join("")}<button data-w="" aria-pressed="${!kWho}">Lainnya…</button></div></div>
+      <div class="field" id="kOtherBox" ${kWho?"hidden":""}><label for="kOther">Nama</label><input id="kOther" placeholder="mis. Budi (pegawai harian)"></div>
+      <div class="kp-lines">${kc.map(l=>`<div class="kp-line"><span>${esc(l.name)}${staffOk(menu.find(x=>x.id===l.id))?"":` <span class="kp-st no">bukan menu staf</span>`}</span><div class="step"><button data-kd="-1" data-id="${l.id}" aria-label="Kurangi">−</button><span>${l.qty}</span><button data-kd="1" data-id="${l.id}" aria-label="Tambah">+</button></div><b class="num">${rp(l.price*l.qty)}</b></div>`).join("")||`<p class="empty" style="margin:8px 0">Ketuk menu di kiri untuk menambahkan.</p>`}</div>
+      <div class="recap"><div><b>Nilai harga jual</b><b>${rp(value)}</b></div></div>
+      <div class="field"><label for="kNote">Keterangan (opsional)</label><input id="kNote" placeholder="mis. makan siang, tes resep"></div>
+      <label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="kPrint" style="width:auto" ${+(cfg.konsPrint??1)?"checked":""}> Cetak bukti konsumsi staf</label>
+      <p class="err" id="kErr"></p>
+      <button class="btn primary" id="kSave" ${kc.length?"":"disabled"} style="width:100%;padding:14px">Catat konsumsi${kc.length?" · "+kc.reduce((a,l)=>a+l.qty,0)+" item":""}</button>
+      ${kWho?`<p class="hint" style="margin:0">Hari ini ${esc(kWho)}: ${todayList.length?esc(todayList.flatMap(k=>k.items.map(i=>i.qty+"× "+i.name)).join(", "))+" ("+rp(todayList.reduce((a,k)=>a+k.value,0))+")":"belum ada konsumsi"}</p>`:""}</div>`;
+  $("#kQ").oninput=e=>{kQ=e.target.value;const pos=e.target.selectionStart;konsRender();const i=$("#kQ");i.focus();i.setSelectionRange(pos,pos)};
+  body.querySelectorAll("[data-km]").forEach(b=>b.onclick=()=>{const m=menu.find(x=>x.id===b.dataset.km);if(!staffOk(m)&&!owner)return toast("Menu ini tidak untuk staf");
+    const l=kc.find(x=>x.id===m.id);if(l)l.qty++;else kc.push({id:m.id,name:m.name,price:m.price,qty:1,div:mDiv(m)});konsRender()});
+  body.querySelectorAll("[data-kd]").forEach(b=>b.onclick=()=>{const l=kc.find(x=>x.id===b.dataset.id);l.qty+=+b.dataset.kd;if(l.qty<=0)kc=kc.filter(x=>x!==l);konsRender()});
+  body.querySelectorAll("#kWho [data-w]").forEach(b=>b.onclick=()=>{kWho=b.dataset.w;konsRender();if(!kWho)$("#kOther").focus()});
+  $("#kSave").onclick=()=>{const w=kWho||$("#kOther").value.trim();if(!w)return $("#kErr").textContent="Isi nama yang mengonsumsi";if(!kc.length)return;
+    const value=kc.reduce((a,l)=>a+l.price*l.qty,0);
+    const k={id:uid(),time:new Date().toISOString(),shift:openShift().id,who:w,note:$("#kNote").value.trim(),by:me.name,cashier:me.name,items:kc.map(l=>({...l})),value,synced:false};
     applySale(k,"Konsumsi","Konsumsi "+w+(k.note?" · "+k.note:""));kons.push(k);saveKons();
     const pb=$("#kPrint").checked;if(+(cfg.konsPrint??1)!==+pb){cfg.konsPrint=pb?1:0;saveCfg()}
     autoBarista({customer:"STAF "+w,time:k.time,cashier:me.name,items:k.items,kons:w});if(pb&&printer)printLines(konsLines(k));else if(pb)toast("Bukti konsumsi belum dicetak: printer belum tersambung");
-    if(cur.id){orders=orders.filter(o=>o.id!==cur.id);saveOrders()}cart=[];cur={id:null,table:"",name:""};
-    closeModal();$("#cart").classList.remove("open");renderPos();toast(`Konsumsi ${w} dicatat (${rp(value)})`)};
-};
+    kc=[];closeModal();$("#cart").classList.remove("open");renderPos();toast(`Konsumsi ${w} dicatat (${rp(value)})`)};
+}
+$("#konsBtn").onclick=konsPage;
 function konsRange(){const v=$("#konsRange").value,d=new Date(),day=new Date(d.toDateString());
   if(v==="7")return[new Date(day-6*864e5),null];if(v==="month")return[new Date(d.getFullYear(),d.getMonth(),1),null];
   if(v==="lastmonth")return[new Date(d.getFullYear(),d.getMonth()-1,1),new Date(d.getFullYear(),d.getMonth(),1)];return[day,null]}
