@@ -360,6 +360,8 @@ td.r,th.r{text-align:right}
 @media (max-width:760px){.kp-body{grid-template-columns:1fr;overflow:auto}.kp-menu,.kp-cart{overflow:visible}.sheet.wide{height:auto;max-height:94%}}
 .svold summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600}
 .pickstruk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pickstruk .btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 12px;font-size:16px;border:2px solid var(--line);background:var(--surface-2);color:var(--fg)}.pickstruk .btn span{font-size:30px;line-height:1}.pickstruk .btn small{font-weight:500;font-size:12px;opacity:.75}.pickstruk .btn[aria-pressed="true"]{border-color:var(--ok)}#rPickD{background:#25d366;color:#05310f;border-color:#25d366}
+.qprev.wb{white-space:normal;padding:5px 5px 10px;max-height:none}.qprev.wb img{display:block;width:100%;max-height:190px;object-fit:cover;border-radius:9px;margin:0 0 8px}.qprev.wb .qcap{white-space:pre-wrap;padding:0 8px}
+.wbnote{font-size:12.5px;color:var(--muted);margin:6px 0 0}.wbnote.bad{color:var(--bad,#c0392b);font-weight:700}
 .imgpick{margin:4px 0 10px}.imgpick img{display:block;max-width:100%;max-height:200px;border-radius:12px;margin:0 0 8px;border:1px solid var(--line)}
 .pwwrap{position:relative}.pwwrap input{width:100%;padding-right:48px}.pweye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px;cursor:pointer}
 .wachat{background:#25d366;color:#05310f;padding:8px 12px}
@@ -2365,6 +2367,11 @@ function optModal(){modal(`<h3>Tidak mau dikirimi promo</h3><p class="hint">Nomo
 // gambar promo/event untuk pesan WhatsApp: dikecilkan (maks 1280 px, JPEG, pakai shrinkImg) lalu disimpan di tablet (tidak ikut sinkron cloud)
 let msgImg=store.get("msgimg",{});const saveMsgImg=()=>store.set("msgimg",msgImg);
 const imgPick=(id,cur)=>`<div class="imgpick" id="${id}"><img id="${id}Img" alt="Gambar terlampir" ${cur?`src="${cur}"`:"hidden"}><div class="row" style="gap:8px"><button type="button" class="btn ghost sm" id="${id}Btn">🖼️ ${cur?"Ganti gambar":"Pilih gambar (opsional)"}</button><button type="button" class="btn ghost sm" id="${id}Del" ${cur?"":"hidden"}>Hapus gambar</button></div><input type="file" accept="image/*" id="${id}File" hidden></div>`;
+// pratinjau seperti WhatsApp: gambar + teks dalam SATU gelembung (teks jadi keterangan gambar, satu notifikasi untuk penerima)
+const CAP_MAX=1024; // batas keterangan gambar WhatsApp; lebih panjang berisiko terpecah jadi pesan terpisah
+const waBubble=(img,text)=>`<div class="qprev${img?" wb":""}">${img?`<img src="${img}" alt="Gambar terlampir">`:""}<div class="qcap">${esc(text)}</div></div>`;
+const capNote=(img,text)=>{const n=[...String(text||"")].length;return img?(n>CAP_MAX?`<p class="wbnote bad">⚠️ Keterangan ${n} karakter, maksimal ${CAP_MAX} agar gambar dan teks tetap satu pesan. Persingkat pesannya.</p>`:`<p class="wbnote">📎 Gambar + teks terkirim sebagai <b>1 pesan</b> (teks jadi keterangan gambar) · ${n}/${CAP_MAX} karakter</p>`):`<p class="wbnote">Tanpa gambar: terkirim sebagai 1 pesan teks.</p>`};
+const capLong=(img,text)=>!!img&&[...String(text||"")].length>CAP_MAX;
 function imgPickBind(id,cur,onChange){let v=cur||"";const set=u=>{v=u||"";const im=$("#"+id+"Img");im.hidden=!v;if(v)im.src=v;$("#"+id+"Del").hidden=!v;$("#"+id+"Btn").textContent="🖼️ "+(v?"Ganti gambar":"Pilih gambar (opsional)");onChange&&onChange(v)};
   $("#"+id+"Btn").onclick=()=>$("#"+id+"File").click();$("#"+id+"Del").onclick=()=>set("");
   $("#"+id+"File").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{set(await shrinkImg(f,1280,.85))}catch(err){toast("Gambar tidak bisa dibuka")}};return ()=>v}
@@ -2375,17 +2382,18 @@ function composeMsg(g){const mem=g==="mem",F=mem?MEM_F:GEN_F,T=MSG_TPL[g];let tp
     <div class="field"><label for="mcText">Isi pesan</label><textarea id="mcText" rows="8"></textarea>
       <p class="hint" style="margin:6px 0 0">Kode yang otomatis diganti: <b>{nama}</b>, <b>{toko}</b>${mem?", <b>{saldo}</b> (sisa saldo deposit), <b>{level}</b>, <b>{diskon}</b>":""}.${mem?"":" Pesan pelanggan umum tidak memuat saldo."}</p></div>
     <label>Gambar promo / event</label>${imgPick("mcPic",msgImg["c_"+g])}
-    <label>Contoh untuk penerima pertama</label><div class="qprev" id="mcPrev"></div>
+    <label>Contoh yang diterima penerima pertama</label><div id="mcPrev"></div>
     <p class="hint" id="mcCount"></p><p class="err" id="mcErr"></p>
     <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="mcGo">Mulai kirim</button></div>`);
-  const list=()=>(mem?memRecips:genRecips)($("#mcTo").value);
+  const list=()=>(mem?memRecips:genRecips)($("#mcTo").value);let pic=()=>msgImg["c_"+g]||"";
   const upd=()=>{const l=list(),t=$("#mcText").value;$("#mcCount").textContent=`${l.length} penerima${waOpt.length?" (nomor yang tidak mau promo dilewati)":""}.`;
-    $("#mcPrev").textContent=l.length?fillMsg(t,l[0]):"Belum ada penerima untuk pilihan ini.";
+    $("#mcPrev").innerHTML=l.length?waBubble(pic(),fillMsg(t,l[0]))+capNote(pic(),fillMsg(t,l[0])):`<div class="qprev">Belum ada penerima untuk pilihan ini.</div>`;
     document.querySelectorAll("[data-tk]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tk===tpl))};
   const setT=k=>{tpl=k;$("#mcText").value=(cfg.msgTpl&&cfg.msgTpl[g]&&cfg.msgTpl[g][k])||T[k];upd()};
   document.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>setT(b.dataset.tk));$("#mcText").oninput=upd;$("#mcTo").onchange=upd;setT(tpl);
-  const pic=imgPickBind("mcPic",msgImg["c_"+g]);
+  pic=imgPickBind("mcPic",msgImg["c_"+g],upd);
   $("#mcGo").onclick=()=>{const l=list(),t=$("#mcText").value.trim();if(!t)return $("#mcErr").textContent="Isi pesannya dulu";if(!l.length)return $("#mcErr").textContent="Belum ada penerima";
+    const longest=l.reduce((a,r)=>{const x=fillMsg(t,r);return x.length>a.length?x:a},"");if(capLong(pic(),longest))return $("#mcErr").textContent=`Dengan gambar, pesan maksimal ${CAP_MAX} karakter supaya gambar dan teks terkirim dalam satu pesan`;
     if(!mem&&/\{saldo\}/.test(t))return $("#mcErr").textContent="Pesan pelanggan umum tidak boleh memuat {saldo}";
     cfg.msgTpl=cfg.msgTpl||{};cfg.msgTpl[g]=Object.assign({},cfg.msgTpl[g],{[tpl]:t});saveCfg();
     const im=pic();if(im)msgImg["c_"+g]=im;else delete msgImg["c_"+g];saveMsgImg();
@@ -2396,12 +2404,15 @@ function autoMsgForm(g){if(!isOwner())return;const mem=g==="mem",keys=mem?["mBda
     ${keys.map(k=>{const a=autoCfg(k);return `<div class="msgcard ${mem?"mem":"gen"}" style="margin-bottom:10px"><label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" id="am_${k}" style="width:auto" ${a.on?"checked":""}> ${lbl[k]}</label>
       ${a.days!=null?`<div class="field"><label for="amd_${k}">Setelah berapa hari tidak datang</label><input id="amd_${k}" inputmode="numeric" value="${a.days}"></div>`:""}
       <div class="field"><label for="amt_${k}">Isi pesan</label><textarea id="amt_${k}" rows="6">${esc(a.text)}</textarea></div>
-      <label>Gambar (opsional)</label>${imgPick("amp_"+k,msgImg["a_"+k])}</div>`}).join("")}
+      <label>Gambar (opsional)</label>${imgPick("amp_"+k,msgImg["a_"+k])}<label>Contoh yang diterima</label><div id="amv_${k}"></div></div>`}).join("")}
     <p class="hint">Kode: <b>{nama}</b>, <b>{toko}</b>, <b>{hari}</b>${mem?", <b>{saldo}</b>, <b>{level}</b>, <b>{diskon}</b>":""}.</p><p class="err" id="amErr"></p>
     <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="amSave">Simpan</button></div>`);
-  const pics={};keys.forEach(k=>pics[k]=imgPickBind("amp_"+k,msgImg["a_"+k]));
+  const pics={},smp={n:"",name:"Rina",m:mem?members.find(m=>m.active!==false)||null:null};
+  const pv=k=>{const t=fillMsg($("#amt_"+k).value,smp,{hari:autoCfg(k).days||30}),im=pics[k]?pics[k]():msgImg["a_"+k]||"";$("#amv_"+k).innerHTML=waBubble(im,t)+capNote(im,t)};
+  keys.forEach(k=>{pics[k]=imgPickBind("amp_"+k,msgImg["a_"+k],()=>pv(k));$("#amt_"+k).oninput=()=>pv(k);pv(k)});
   $("#amSave").onclick=()=>{const o=Object.assign({},cfg.msgAuto);for(const k of keys){const t=$("#amt_"+k).value.trim();if(!t)return $("#amErr").textContent="Isi pesan tidak boleh kosong";
       if(!mem&&/\{saldo\}/.test(t))return $("#amErr").textContent="Pesan pelanggan umum tidak boleh memuat {saldo}";
+      if(capLong(pics[k](),fillMsg(t,smp,{hari:999})))return $("#amErr").textContent=`Dengan gambar, pesan maksimal ${CAP_MAX} karakter supaya gambar dan teks terkirim dalam satu pesan`;
       const v={on:$("#am_"+k).checked?1:0,text:t};if($("#amd_"+k)){const d=numOf($("#amd_"+k).value);if(!(d>=7&&d<=365))return $("#amErr").textContent="Jumlah hari 7 sampai 365";v.days=d}o[k]=v}
     keys.forEach(k=>{const v=pics[k]();if(v)msgImg["a_"+k]=v;else delete msgImg["a_"+k]});saveMsgImg();
     cfg.msgAuto=o;saveCfg();closeModal();renderMsgCards();toast("Pesan otomatis disimpan")}}
@@ -2418,17 +2429,19 @@ function chatMember(id){const m=members.find(x=>x.id===id),n=m&&waNum(m.phone);i
     <div class="tplchips">${Object.keys(T).map(k=>`<button type="button" class="btn ghost sm" data-ct="${k}">${k==="Saldo"?"💰":k==="Promo"?"🏷️":"🤝"} ${k}</button>`).join("")}</div>
     <div class="field"><label for="ctText">Isi pesan (nama &amp; saldo sudah terisi, boleh diubah)</label><textarea id="ctText" rows="7"></textarea></div>
     <label>Gambar (opsional)</label>${imgPick("ctPic","")}
+    <label>Contoh yang diterima</label><div id="ctPrev"></div>
     <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="ctGo">Kirim lewat WhatsApp</button></div>`);
-  const setT=k=>{$("#ctText").value=fillMsg(T[k],r);document.querySelectorAll("[data-ct]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.ct===k))};
-  document.querySelectorAll("[data-ct]").forEach(b=>b.onclick=()=>setT(b.dataset.ct));setT("Saldo");const pic=imgPickBind("ctPic","");
-  $("#ctGo").onclick=once(async()=>{const t=$("#ctText").value.trim();if(!t)return toast("Isi pesannya dulu");if(await waSend(n,t,pic())){waLog["chat:"+n]=new Date().toISOString();saveLog();closeModal();toast("WhatsApp dibuka, tekan Kirim di sana")}})}
+  let pic=()=>"";const pv=()=>{const t=$("#ctText").value;$("#ctPrev").innerHTML=waBubble(pic(),t)+capNote(pic(),t)};
+  const setT=k=>{$("#ctText").value=fillMsg(T[k],r);document.querySelectorAll("[data-ct]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.ct===k));pv()};
+  document.querySelectorAll("[data-ct]").forEach(b=>b.onclick=()=>setT(b.dataset.ct));$("#ctText").oninput=pv;setT("Saldo");pic=imgPickBind("ctPic","",pv);
+  $("#ctGo").onclick=once(async()=>{const t=$("#ctText").value.trim();if(!t)return toast("Isi pesannya dulu");if(capLong(pic(),t))return toast(`Dengan gambar, pesan maksimal ${CAP_MAX} karakter`);if(await waSend(n,t,pic())){waLog["chat:"+n]=new Date().toISOString();saveLog();closeModal();toast("WhatsApp dibuka, tekan Kirim di sana")}})}
 function startQueue(q){if(!q.items.length)return toast("Tidak ada penerima");waQ={id:uid(),created:new Date().toISOString(),by:me?.name||"",idx:0,sent:0,...q};saveQ();queueModal()}
 function queueModal(){if(!waQ)return;const q=waQ;if(q.idx>=q.items.length){modal(`<h3>✅ Selesai</h3><p class="hint">${esc(q.title)}: <b>${q.sent}</b> pesan dibuka di WhatsApp dari ${q.items.length} penerima.</p><div class="row"><button class="btn primary" data-close>Tutup</button></div>`);waQ=null;saveQ();renderMsgCards();return}
   const it=q.items[q.idx],img=q.img||(it.img&&msgImg[it.img])||"";
   modal(`<h3>📣 ${esc(q.title)}</h3><p class="hint">Penerima <b>${q.idx+1}</b> dari ${q.items.length} · terkirim ${q.sent}</p>
     <div class="bar" style="height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:0 0 10px"><div style="height:100%;width:${Math.round(q.idx/q.items.length*100)}%;background:var(--ok,#1f9d55)"></div></div>
     <p style="margin:0 0 6px"><b>${esc(it.name||"Pelanggan")}</b> · <span class="num">${esc(fmtWa(it.n))}</span></p>
-    ${img?`<img src="${img}" alt="Gambar terlampir" style="display:block;max-width:100%;max-height:220px;border-radius:12px;margin:0 0 8px">`:""}<div class="qprev">${esc(it.text)}</div>
+    ${waBubble(img,it.text)}${img?`<p class="wbnote">📎 Gambar + teks terkirim sebagai 1 pesan.</p>`:""}
     <p class="hint">Ketuk <b>Buka WhatsApp</b>, tekan Kirim di WhatsApp, lalu kembali ke sini untuk penerima berikutnya.</p>
     <div class="row"><button class="btn primary" id="qSend">Buka WhatsApp ➜</button><button class="btn ghost" id="qSkip">Lewati</button></div>
     <div class="row"><button class="btn ghost sm" id="qOpt">🚫 Tidak mau dikirimi promo</button><button class="btn ghost sm" id="qStop">⏸️ Berhenti, lanjutkan nanti</button></div>`);
