@@ -114,6 +114,11 @@ main{max-width:960px;margin:0 auto;padding:14px 16px;display:grid;gap:14px}
 .foot .btn{font-size:13px;padding:10px 14px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:calc(100% - 32px)}
 .camwrap{display:grid;gap:4px}
+.camctl{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.camctl .t{flex:1;min-width:0}.camctl .t b{display:block;font-size:15px}.camctl .t small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
+.sw{position:relative;width:64px;height:36px;border-radius:999px;border:0;background:#9aa3b7;cursor:pointer;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .2s}
+.sw[aria-checked="true"]{background:#2fbf71}.sw[aria-checked="true"]::after{left:32px}.sw:disabled{opacity:.6}
 .camstage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
 .camstage img{width:100%;height:100%;object-fit:contain;display:block}
 .camover{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:#000a;color:#cbd2e2;text-align:center;padding:20px;font-size:13px}
@@ -187,6 +192,18 @@ function rtStop(){clearTimeout(rt.timer);clearInterval(rt.hb);const w=rt.ws;rt.w
 // Tablet kasir menyiarkan frame kamera (~1/detik) ke channel cam-<id akun> lewat Supabase Realtime broadcast.
 // Monitor bergabung ke channel itu HANYA saat tab Kamera dibuka (hemat data), lalu menampilkan frame yang masuk.
 const camRt={ws:null,ok:false,ref:0,hb:null,retry:0,timer:null};
+// Tombol On/Off: perintah disimpan di kasir_data (coll "camctl", dilindungi login + RLS), lalu sinyal "ctl" (tanpa isi) dikirim ke tablet.
+// Tablet membalas status "st": {on, live, why}. camOnWant = keadaan tombol; camSt = balasan terakhir tablet.
+let camOnWant=null,camSt=null,camStAt=0,camBusy=false,camAskAt=0;
+async function camBroadcast(event,payload={}){const sub=jwtSub(sess?.access_token);if(!sub)return;
+  try{await api("/realtime/v1/api/broadcast",{method:"POST",body:JSON.stringify({messages:[{topic:"cam-"+sub,event,payload:{...payload,t:Date.now()}}]})})}catch(e){}}
+async function camCtlLoad(){try{const r=await api("/rest/v1/kasir_data?select=data,deleted&coll=eq.camctl&id=eq.ctl");camOnWant=r&&r[0]&&!r[0].deleted?!!r[0].data?.on:false}catch(e){if(camOnWant===null)camOnWant=false}camStatus()}
+async function camSet(on){if(camBusy)return;camBusy=true;const prev=camOnWant;camOnWant=on;camStatus();
+  try{await api("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
+      body:JSON.stringify([{coll:"camctl",id:"ctl",data:{on,by:"monitor",t:Date.now()},deleted:false}])});
+    await camBroadcast("ctl");camAskAt=Date.now();toast(on?"Perintah menyalakan kamera terkirim":"Perintah mematikan kamera terkirim")}
+  catch(e){camOnWant=prev;toast("Gagal mengirim perintah: "+e.message)}
+  camBusy=false;camStatus()}
 let camLast=0,camWho="",camDev="",camFrames=[];
 function camRtStart(){if(!sess||camRt.ws||!("WebSocket" in window))return;const sub=jwtSub(sess.access_token);if(!sub)return;clearTimeout(camRt.timer);
   let ws;try{ws=new WebSocket(CLOUD.url.replace(/^http/,"ws")+"/realtime/v1/websocket?apikey="+encodeURIComponent(CLOUD.key)+"&vsn=1.0.0")}catch(e){return camRtLater()}
@@ -195,8 +212,9 @@ function camRtStart(){if(!sess||camRt.ws||!("WebSocket" in window))return;const 
   let joinRef="";ws.onopen=()=>{joinRef=String(camRt.ref+1);send(topic,"phx_join",{config:{broadcast:{self:false,ack:false},presence:{key:""},postgres_changes:[],private:false},access_token:sess.access_token});
     clearInterval(camRt.hb);camRt.hb=setInterval(()=>send("phoenix","heartbeat",{}),25000)};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.topic!==topic)return;
-    if(m.event==="phx_reply"&&m.ref===joinRef){if(m.payload?.status==="ok"){camRt.ok=true;camRt.retry=0;camStatus()}else ws.close()}
+    if(m.event==="phx_reply"&&m.ref===joinRef){if(m.payload?.status==="ok"){camRt.ok=true;camRt.retry=0;camStatus();camAskAt=Date.now();camBroadcast("ask")}else ws.close()}
     else if(m.event==="broadcast"&&m.payload?.event==="f")camFrame(m.payload.payload);
+    else if(m.event==="broadcast"&&m.payload?.event==="st"){camSt=m.payload.payload||null;camStAt=Date.now();if(camSt&&typeof camSt.on==="boolean"&&!camBusy)camOnWant=camSt.on;camStatus()}
     else if(m.event==="phx_error"||m.event==="phx_close"||(m.event==="system"&&m.payload?.status==="error"))ws.close()};
   ws.onclose=()=>{clearInterval(camRt.hb);if(camRt.ws===ws)camRt.ws=null;camRt.ok=false;camStatus();if(sess&&tab==="cam")camRtLater()};
   ws.onerror=()=>{}}
@@ -210,13 +228,23 @@ function camStatus(){const now=Date.now();camFrames=camFrames.filter(t=>now-t<30
   const f=$("#camFps");if(f)f.textContent=(camFrames.length/3).toFixed(1)+" /detik";
   const w=$("#camWho");if(w)w.textContent=(camWho?"Kasir: "+camWho:"")+(camDev?"  ·  "+camDev:"");
   const a=$("#camAgo");if(a)a.textContent=camLast?(now-camLast<2000?"langsung":Math.round((now-camLast)/1000)+" dtk lalu"):"";
-  const ov=$("#camOver");if(ov){const stale=!camLast||now-camLast>4000;ov.hidden=!stale;const txt=$("#camOverTxt");if(txt&&stale)txt.textContent=camLast?"Kamera berhenti. Pastikan aplikasi kasir terbuka & tablet tidak terkunci.":"Menunggu kamera kasir…"}}
-function camView(){camRtStart();
+  const live=camLast&&now-camLast<4000,sw=$("#camSw"),noReply=camAskAt&&!camStAt&&now-camAskAt>8000;
+  if(sw){sw.setAttribute("aria-checked",camOnWant?"true":"false");sw.disabled=camBusy||camOnWant===null}
+  const cs=$("#camCtlTxt");if(cs)cs.textContent=camOnWant===null?"Memuat…":
+    !camOnWant?"Mati. Ketuk tombol untuk menyalakan kamera tablet.":
+    live?"Menyala dan menyiarkan.":
+    camSt&&camSt.on&&camSt.why?camSt.why:
+    noReply?"Tablet belum menjawab. Pastikan aplikasi kasir terbuka di tablet dan tersambung internet.":"Menunggu tablet menyalakan kamera…";
+  const ov=$("#camOver");if(ov){const stale=!live;ov.hidden=!stale;const sp=ov.querySelector(".spin");if(sp)sp.hidden=camOnWant===false;
+    const txt=$("#camOverTxt");if(txt&&stale)txt.textContent=camOnWant===false?"Kamera mati. Nyalakan dengan tombol On di atas.":camSt&&camSt.on&&camSt.why?camSt.why:camLast?"Kamera berhenti. Pastikan aplikasi kasir terbuka di tablet.":"Menunggu kamera kasir…"}}
+function camView(){camRtStart();camCtlLoad();
   shell(`<div class="camwrap">
+    <div class="camctl"><div class="t"><b>Kamera kasir</b><small id="camCtlTxt">Memuat…</small></div><button class="sw" id="camSw" role="switch" aria-checked="false" aria-label="Kamera kasir On/Off" disabled></button></div>
     <div class="camstage"><img id="camImg" alt=""><div class="camover" id="camOver"><div class="spin"></div><div id="camOverTxt">Menunggu kamera kasir…</div></div></div>
     <div class="cambar"><span><span class="dot" id="camDot"></span> <b id="camState">Menyambung…</b></span><span class="pill" id="camWho"></span><span class="pill" id="camFps">0 /detik</span><span class="pill" id="camAgo"></span></div>
-    <p class="note" style="margin-top:12px">Gambar beruntun ±1/detik dari kamera tablet kasir, lewat Supabase Realtime. Tidak direkam. Hanya tampil saat aplikasi kasir terbuka dan tablet tidak terkunci, serta fitur pantau kamera diaktifkan di tablet (Atur → Data, ketuk info penyimpanan 7x).</p>
+    <p class="note" style="margin-top:12px">Gambar beruntun ±1/detik dari kamera tablet kasir, lewat Supabase Realtime. Tidak direkam. Nyalakan dengan tombol On di atas; gambar tampil selama aplikasi kasir terbuka di layar tablet. Tablet akan meminta izin kamera sekali bila belum diizinkan.</p>
   </div>`);
+  $("#camSw").onclick=()=>camSet(!camOnWant);
   clearInterval(camView.t);camView.t=setInterval(camStatus,500);camStatus()}
 
 // kabar transaksi baru (bukan saat pertama kali memuat)
@@ -379,7 +407,7 @@ function shiftView(){const list=all("shifts").sort(byTime).slice(0,60);
       <div class="v num">${rp(Object.values(s.byMethod||{}).reduce((a,v)=>a+v,0)-(s.refund?.total||0))}<small><span class="pill ${d===0?"ok":"bad"}">${d===0?"Laci pas":(d>0?"Lebih ":"Kurang ")+rp(Math.abs(d))}</span></small></div></div>`}).join("")||`<p class="empty">Belum ada shift yang ditutup.</p>`}</div></section>
     ${foot()}`)}
 function foot(){const n=Object.keys(data.trx).length;
-  return `<div class="foot"><span>Masuk sebagai ${esc(email)} · ${n} transaksi tersimpan</span><span>${rt.ok?"Tersambung real time: transaksi baru muncul dalam hitungan detik.":"Data otomatis diperbarui tiap 15 detik."} Aplikasi ini hanya melihat, tidak bisa mengubah data kasir.</span><button class="btn" id="logout">Keluar</button></div>`}
+  return `<div class="foot"><span>Masuk sebagai ${esc(email)} · ${n} transaksi tersimpan</span><span>${rt.ok?"Tersambung real time: transaksi baru muncul dalam hitungan detik.":"Data otomatis diperbarui tiap 15 detik."} Aplikasi ini hanya melihat, tidak bisa mengubah data penjualan.</span><button class="btn" id="logout">Keluar</button></div>`}
 function render(){if(!sess)return loginScreen();if(tab!=="cam"){clearInterval(camView.t);camRtStop()}
   if(tab==="cam")return camView();
   ({home,trx:trxView,exp:expView,shift:shiftView}[tab]||home)();

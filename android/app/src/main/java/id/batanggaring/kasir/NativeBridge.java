@@ -119,6 +119,17 @@ public class NativeBridge {
     @JavascriptInterface
     public void print() { ui.post(act::printPage); }
 
+    // izin kamera Android: "granted" / "ask" / "blocked"
+    @JavascriptInterface
+    public String camPerm() { return act.camState(); }
+
+    // minta izin kamera (dialog Android, atau arahan ke Pengaturan kalau sudah ditolak permanen)
+    @JavascriptInterface
+    public void camAsk() { ui.post(act::askCam); }
+
+    @JavascriptInterface
+    public void camSettings() { ui.post(act::openAppSettings); }
+
     @JavascriptInterface
     public void openUrl(String url) { ui.post(() -> act.openExternal(url)); }
 

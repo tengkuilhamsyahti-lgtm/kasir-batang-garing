@@ -1066,7 +1066,8 @@ async function connectUsb(){
 const APP=window.BGApp||null,natCb={};let natN=0;
 const nat=(fn,...a)=>new Promise((res,rej)=>{const id="n"+(++natN);natCb[id]={res,rej};try{APP[fn](...a,id)}catch(e){delete natCb[id];rej(e)}});
 window.__bgDone=(id,ok,d)=>{const c=natCb[id];if(!c)return;delete natCb[id];ok?c.res(d):c.rej(new Error(d))};
-window.__bgEvent=t=>{if(t==="btlost"&&printer&&printer.app){printer=null;setPrinterUi()}};
+window.__bgEvent=t=>{if(t==="btlost"&&printer&&printer.app){printer=null;setPrinterUi()}
+  if(t==="camok"||t==="camno"){if(typeof camSync==="function")setTimeout(camSync,300)}};
 const copyText=s=>APP?(APP.copy(s),Promise.resolve()):navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject();
 const u8b64=u8=>{let s="";for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)};
 const appBtSaved=()=>{try{return localStorage.getItem("bgcafe.btAddr")}catch(e){return null}};
@@ -2774,7 +2775,22 @@ async function cardModal(id,fresh){
     try{window.print()}catch(e){}setTimeout(done,1500)};
 }
 // pilih member di layar kasir
-let camStream=null,camTimer=null;
+let camStream=null,camTimer=null,camScanning=false;
+// izin kamera di aplikasi Android: "granted" / "ask" / "blocked" (di browser selalu dianggap "ask": browser yang menanyakan)
+const camPerm=()=>{try{return APP&&APP.camPerm?APP.camPerm():"ask"}catch(e){return"ask"}};
+// pesan jelas sesuai sebab kamera gagal dibuka
+function camErr(e){const n=e&&e.name||"";
+  if(n==="NotAllowedError"||n==="SecurityError"||n==="PermissionDeniedError"){
+    if(camPerm()==="blocked")return"Izin kamera ditolak. Buka Pengaturan → Izin → Kamera → pilih \"Izinkan saat aplikasi digunakan\".";
+    return"Izin kamera belum diberikan. Ketuk lagi Scan lalu pilih \"Izinkan saat aplikasi digunakan\", atau ketik kodenya."}
+  if(n==="NotReadableError"||n==="TrackStartError"||n==="AbortError")return"Kamera sedang dipakai aplikasi lain. Tutup aplikasi kamera/video call lalu coba lagi.";
+  if(n==="NotFoundError"||n==="OverconstrainedError")return"Kamera tidak ditemukan di perangkat ini. Ketik kodenya saja.";
+  return"Kamera tidak bisa dibuka. Coba lagi, atau ketik kodenya."}
+async function camOpen(c){try{return await navigator.mediaDevices.getUserMedia(c)}
+  catch(e){// kamera baru dilepas (mis. dari pantau kamera) kadang belum siap: coba sekali lagi
+    if(e&&(e.name==="NotReadableError"||e.name==="TrackStartError"||e.name==="AbortError")){await new Promise(r=>setTimeout(r,700));return await navigator.mediaDevices.getUserMedia(c)}
+    if(e&&e.name==="OverconstrainedError")return await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    throw e}}
 function stopCam(){clearInterval(camTimer);camTimer=null;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}if(typeof camSync==="function")setTimeout(camSync,300)}
 const CAN_CAM=!!navigator.mediaDevices?.getUserMedia; // pembaca QR: BarcodeDetector bila ada, selain itu jsQR (aplikasi Android/WebView tidak punya BarcodeDetector)
 // kamera belakang membaca QR kartu; onHit(member) dipanggil sekali saat kartu terdaftar ditemukan
@@ -2784,8 +2800,12 @@ function scanBeep(ok){try{navigator.vibrate&&navigator.vibrate(ok?80:[40,60,40])
 async function camScan(btnSel,boxSel,vidSel,onHit,find=findCode,badMsg="QR ini bukan kartu member terdaftar"){
   const btn=$(btnSel),lbl=btn.textContent;
   if(camStream){stopCam();$(boxSel).hidden=true;btn.textContent=btn.dataset.lbl||lbl;return}
-  btn.dataset.lbl=lbl;
-  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false})}catch(e){camStream=null;return toast("Kamera tidak bisa dibuka. Izinkan kamera untuk aplikasi kasir, atau ketik kodenya.")}
+  btn.dataset.lbl=lbl;if(camScanning)return;
+  // pantau kamera (CCTV) memegang kamera: lepaskan dulu, karena kebanyakan tablet hanya bisa membuka satu kamera sekaligus
+  camScanning=true;if(typeof camW!=="undefined"&&(camW.on||camW.stream)){camStop();await new Promise(r=>setTimeout(r,350))}
+  try{camStream=await camOpen({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){camStream=null;camScanning=false;if(typeof camSync==="function")setTimeout(camSync,300);return toast(camErr(e),7000)}
+  camScanning=false;
   if(!$(vidSel)){stopCam();return}
   const box=$(boxSel);box.hidden=false;box.classList.remove("hit","bad");btn.textContent="Matikan kamera";const v=$(vidSel);v.srcObject=camStream;await v.play().catch(()=>{});
   if(!box.querySelector(".scanmsg"))box.insertAdjacentHTML("beforeend",`<div class="scanline"></div><div class="scanmsg"></div>`);
@@ -2903,6 +2923,7 @@ async function cloudSync(manual){
       const by={};rows.forEach(r=>(by[r.coll]=by[r.coll]||[]).push(r));
       for(const [k,list] of Object.entries(by)){
         if(k==="cfg"){const r=list[list.length-1];if(!r.deleted&&hsh(r.data)!==cloud.hash.cfg?.cfg){cfg=Object.assign(cfg,r.data);store.set("cfg",cfg);changed=true}cloud.hash.cfg={cfg:hsh(strip(cfg))};continue}
+        if(k==="camctl"){camCtlApply(list[list.length-1]);continue}
         if(!CLOUD_COLLS.includes(k))continue;
         const arr=collGet(k).slice(),idx=new Map(arr.map((x,i)=>[recId(x),i])),hs=cloud.hash[k]=cloud.hash[k]||{};
         list.forEach(r=>{const i=idx.get(r.id),dh=r.deleted?null:hsh(r.data);
@@ -2946,13 +2967,16 @@ const _set=store.set;store.set=(k,v)=>{_set(k,v);if(cloud.session&&(CLOUD_COLLS.
 // Pemilik menonton lewat halaman link (login akun cloud yang sama). Frame tidak disimpan: hanya terlihat saat ada yang menonton.
 let camW={on:false,stream:null,video:null,timer:null,busy:false,canvas:null,fails:0,sent:0,lastAt:0};
 const camOn=()=>!!+cfg.cam;
-function camShould(){return camOn()&&!!cloud.session&&!!me&&$("#lock").hidden&&!document.hidden}
+function camShould(){return camOn()&&!!cloud.session&&!document.hidden}
 async function camStart(){
   if(camW.on||camW.starting||!camShould())return;
-  if(camStream)return; // kamera sedang dipakai pindai QR
+  if(camStream||camScanning)return; // kamera sedang dipakai pindai QR
+  // di aplikasi Android: jangan memunculkan dialog izin dari latar belakang setiap 8 detik; izin diminta saat aplikasi dibuka / dari panel
+  if(APP&&camPerm()!=="granted"){camW.err="Izin kamera belum diberikan untuk aplikasi kasir.";return}
   camW.starting=true;
-  try{camW.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:cfg.camFace==="back"?"environment":"user"},width:{ideal:640},height:{ideal:480}},audio:false})}
-  catch(e){camW.stream=null;camW.starting=false;return}
+  try{camW.stream=await camOpen({video:{facingMode:{ideal:cfg.camFace==="back"?"environment":"user"},width:{ideal:640},height:{ideal:480}},audio:false});camW.err=""}
+  catch(e){camW.stream=null;camW.starting=false;camW.err=camErr(e);if(typeof camPanelRefresh==="function")camPanelRefresh();return}
+  if(camStream||camScanning){camW.stream.getTracks().forEach(t=>t.stop());camW.stream=null;camW.starting=false;return}
   if(!camShould()){camW.stream.getTracks().forEach(t=>t.stop());camW.stream=null;camW.starting=false;return}
   const v=document.createElement("video");v.playsInline=true;v.muted=true;v.srcObject=camW.stream;try{await v.play()}catch(e){}
   camW.video=v;camW.canvas=camW.canvas||document.createElement("canvas");camW.on=true;camW.fails=0;camW.starting=false;if(typeof camPanelRefresh==="function")camPanelRefresh();
@@ -2960,10 +2984,47 @@ async function camStart(){
 }
 function camStop(){camW.on=false;clearInterval(camW.timer);camW.timer=null;
   if(camW.stream){camW.stream.getTracks().forEach(t=>t.stop());camW.stream=null}camW.video=null;if(typeof camPanelRefresh==="function")camPanelRefresh()}
-function camSync(){if(camShould())camStart();else camStop();if(typeof camPanelRefresh==="function")camPanelRefresh()}
+function camSync(){if(camShould())camStart();else camStop();if(typeof camPanelRefresh==="function")camPanelRefresh();camReport()}
+// ---------- Tombol On/Off dari aplikasi Monitor ----------
+// Monitor menulis perintah ke baris kasir_data (coll "camctl", id "ctl", dilindungi login + RLS) lalu mengirim sinyal "ctl" (tanpa isi)
+// ke channel cam-<id akun>. Tablet mendengarkan channel itu lewat WebSocket, membaca perintahnya dari database, lalu menyalakan/mematikan kamera.
+// Kalau WebSocket putus, perintah tetap terbaca saat sinkron cloud (tiap 30 detik). Tablet membalas status "st" agar Monitor tahu keadaannya.
+const camCtl={ws:null,ok:false,ref:0,hb:null,retry:0,timer:null,sig:"",asked:false};
+function camWhy(){if(!camOn())return"Kamera dimatikan";if(camW.on)return"";if(!cloud.session)return"Akun cloud belum tersambung di tablet";
+  if(APP&&camPerm()!=="granted")return camPerm()==="blocked"?"Izin kamera ditolak di tablet. Buka Pengaturan → Izin → Kamera di tablet.":"Menunggu kasir mengizinkan kamera di tablet";
+  if(camStream||camScanning)return"Kamera sedang dipakai scan QR, sebentar lagi menyala lagi";if(document.hidden)return"Aplikasi kasir tidak di layar depan tablet";
+  return camW.err||"Menyalakan kamera…"}
+function camReport(force){const u=clSub();if(!u||!cloud.session)return;const st={on:camOn(),live:camW.on,why:camWhy(),dev:devCode()},sig=JSON.stringify(st);
+  if(!force&&sig===camCtl.sig)return;camCtl.sig=sig;
+  fetch(cloud.url.replace(/\/+$/,"")+"/realtime/v1/api/broadcast",{method:"POST",headers:{apikey:cloud.key,"Content-Type":"application/json",Authorization:"Bearer "+cloud.session.access_token},
+    body:JSON.stringify({messages:[{topic:"cam-"+u,event:"st",payload:{...st,t:Date.now()}}]})}).catch(()=>{camCtl.sig=""})}
+// terapkan perintah dari Monitor (baris camctl); updated_at server dipakai supaya perintah lama tidak menimpa yang baru
+function camCtlApply(r){if(!r||r.deleted||!r.data||typeof r.data.on!=="boolean")return;const at=r.updated_at||"";
+  if(cloud.camAt&&at&&at<=cloud.camAt)return;cloud.camAt=at;clSave();
+  const on=r.data.on?1:0;if(+cfg.cam!==on){cfg.cam=on;saveCfg()}
+  if(on&&APP&&camPerm()!=="granted"){try{APP.camAsk()}catch(e){}}
+  camSync();camReport(true)}
+async function camCtlPull(){if(!cloud.session)return;try{const rows=await clFetch("/rest/v1/kasir_data?select=data,deleted,updated_at&coll=eq.camctl&id=eq.ctl");if(rows&&rows[0])camCtlApply(rows[0])}catch(e){}}
+// tablet sendiri mengubah On/Off (panel tersembunyi): simpan juga ke baris camctl supaya Monitor menampilkan keadaan yang sama
+async function camCtlSave(on){if(!cloud.session)return;try{const rows=await clFetch("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},
+  body:JSON.stringify([{coll:"camctl",id:"ctl",data:{on:!!on,by:"kasir",t:Date.now()},deleted:false}])});if(rows&&rows[0]&&rows[0].updated_at){cloud.camAt=rows[0].updated_at;clSave()}}catch(e){}}
+function camCtlStart(){if(!cloud.session||camCtl.ws||!("WebSocket" in window))return;const u=clSub();if(!u)return;clearTimeout(camCtl.timer);
+  let ws;try{ws=new WebSocket(cloud.url.replace(/\/+$/,"").replace(/^http/,"ws")+"/realtime/v1/websocket?apikey="+encodeURIComponent(cloud.key)+"&vsn=1.0.0")}catch(e){return camCtlLater()}
+  camCtl.ws=ws;const topic="realtime:cam-"+u;let joinRef="";
+  const send=(t,event,payload)=>{if(ws.readyState===1)ws.send(JSON.stringify({topic:t,event,payload,ref:String(++camCtl.ref),join_ref:t==="phoenix"?null:"1"}))};
+  ws.onopen=()=>{joinRef=String(camCtl.ref+1);send(topic,"phx_join",{config:{broadcast:{self:false,ack:false},presence:{key:""},postgres_changes:[],private:false},access_token:cloud.session.access_token});
+    clearInterval(camCtl.hb);camCtl.hb=setInterval(()=>send("phoenix","heartbeat",{}),25000)};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.topic!==topic)return;
+    if(m.event==="phx_reply"&&m.ref===joinRef){if(m.payload?.status==="ok"){camCtl.ok=true;camCtl.retry=0;camCtlPull()}else ws.close()}
+    else if(m.event==="broadcast"){const ev=m.payload?.event;if(ev==="ctl")camCtlPull();else if(ev==="ask")camReport(true)}
+    else if(m.event==="phx_error"||m.event==="phx_close"||m.event==="system"&&m.payload?.status==="error")ws.close()};
+  ws.onclose=()=>{clearInterval(camCtl.hb);if(camCtl.ws===ws)camCtl.ws=null;camCtl.ok=false;if(cloud.session)camCtlLater()};
+  ws.onerror=()=>{}}
+function camCtlLater(){clearTimeout(camCtl.timer);camCtl.timer=setTimeout(camCtlStart,Math.min(60000,2000*2**Math.min(camCtl.retry++,5)))}
+function camCtlStop(){clearTimeout(camCtl.timer);clearInterval(camCtl.hb);const w=camCtl.ws;camCtl.ws=null;camCtl.ok=false;if(w){w.onclose=null;try{w.close()}catch(e){}}}
 async function camTick(){
   if(camW.busy||!camW.on)return;
-  if(!camShould()||camStream){camStop();return}
+  if(!camShould()||camStream||camScanning){camStop();return}
   const v=camW.video;if(!v||!v.videoWidth)return;
   camW.busy=true;
   try{
@@ -2993,20 +3054,24 @@ function camGate(){
 }
 function camPanel(){
   modal(`<h3>Pantau Kamera (tersembunyi)</h3>
-    <p class="hint">Selama aplikasi kasir terbuka dan tablet tidak terkunci, kamera menyiarkan gambar (~1/detik) lewat Supabase Realtime. Pemilik menontonnya di <b>aplikasi Monitor</b> di HP (tab <b>Kamera</b>), masuk dengan akun cloud toko yang sama. Gambar tidak disimpan, hanya terlihat saat sedang ditonton.</p>
+    <p class="hint">Selama aplikasi kasir terbuka di layar tablet, kamera menyiarkan gambar (~1/detik) lewat Supabase Realtime. Pemilik menontonnya di <b>aplikasi Monitor</b> di HP (tab <b>Kamera</b>), masuk dengan akun cloud toko yang sama, dan bisa menyalakan/mematikan kamera dari sana dengan tombol <b>On/Off</b>. Gambar tidak disimpan, hanya terlihat saat sedang ditonton.</p>
     <div class="field"><label for="cpOn">Penyiaran kamera</label><select id="cpOn"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
     <div class="field"><label for="cpFace">Kamera</label><select id="cpFace"><option value="front">Depan (menghadap kasir)</option><option value="back">Belakang</option></select></div>
     <div class="field"><label for="cpMs">Jeda antar gambar</label><select id="cpMs"><option value="800">Cepat (~1,2/detik, boros)</option><option value="1200">Sedang (~1/detik)</option><option value="2500">Hemat (~1/2,5 detik)</option><option value="5000">Sangat hemat (1/5 detik)</option></select></div>
     <div class="banner" id="cpStat" style="font-size:13px"></div>
+    <button class="btn ghost" id="cpPerm" hidden>Izinkan kamera</button>
     <p class="hint" style="border-left:4px solid #d93a3a;padding-left:10px">Perhatikan: menyalakan kamera terus-menerus memboroskan baterai dan kuota. Beri tahu karyawan bahwa area kasir dipantau kamera (sesuai aturan perlindungan data pribadi).</p>
     <div class="row"><button class="btn ghost" data-close>Tutup</button><button class="btn primary" id="cpSave">Simpan</button></div>`);
   $("#cpOn").value=camOn()?"1":"0";$("#cpFace").value=cfg.camFace==="back"?"back":"front";$("#cpMs").value=String(+cfg.camMs||1200);
   const stat=()=>{const el=$("#cpStat");if(!el)return;
     el.textContent=!cloud.session?"⚠️ Akun cloud belum tersambung. Aktifkan di Atur → Simpan data di cloud dulu.":
       camW.on?`🟢 Sedang menyiarkan. Terkirim ${camW.sent} gambar${camW.lastAt?`, terakhir ${new Date(camW.lastAt).toLocaleTimeString("id-ID")}`:""}.`:
-      camOn()?"⚪ Aktif, tapi menunggu syarat (aplikasi di depan & layar tidak terkunci).":"⚫ Penyiaran nonaktif."};
+      camOn()&&camW.err?"🔴 "+camW.err:
+      camOn()?"⚪ Aktif, menunggu: "+camWhy():"⚫ Penyiaran nonaktif.";
+    const pb=$("#cpPerm");if(pb){const p=camPerm();pb.hidden=!APP||p==="granted";pb.textContent=p==="blocked"?"Buka Pengaturan izin kamera":"Izinkan kamera"}};
   stat();camPanelRefresh=()=>{if($("#cpStat"))stat()};
-  $("#cpSave").onclick=()=>{cfg.cam=+$("#cpOn").value?1:0;cfg.camFace=$("#cpFace").value;cfg.camMs=+$("#cpMs").value;saveCfg();camSync();toast(cfg.cam?"Pantau kamera aktif":"Pantau kamera dimatikan");stat()};
+  $("#cpPerm").onclick=()=>{try{camPerm()==="blocked"?APP.camSettings():APP.camAsk()}catch(e){}};
+  $("#cpSave").onclick=()=>{cfg.cam=+$("#cpOn").value?1:0;cfg.camFace=$("#cpFace").value;cfg.camMs=+$("#cpMs").value;saveCfg();camCtlSave(cfg.cam);camSync();toast(cfg.cam?"Pantau kamera aktif":"Pantau kamera dimatikan");stat()};
 }
 function fillCloud(){$("#clUrl").value=cloud.url;$("#clKey").value=cloud.key;$("#clEmail").value=cloud.email;$("#clPw").value="";
   clUi(cloud.session?`Tersambung sebagai ${cloud.email}.`:"Belum tersambung.",!!cloud.session)}
@@ -3017,7 +3082,7 @@ async function clLogin(signup,p="cl"){
   cloud.session=null;cloud.last=null;cloud.hash={};clSave();clUi(signup?"Membuat akun…":"Masuk…");
   try{const ok=signup?await clAuth({email:cloud.email,password:pw}):await clAuth({email:cloud.email,password:pw},"password");
     if(!ok){clUi("Akun dibuat. Buka email Anda dan klik link konfirmasi dari Supabase, lalu ketuk Masuk & sinkron.");return}
-    $("#"+p+"Pw").value="";toast("Tersambung ke cloud");await cloudSync(true);camSync()}
+    $("#"+p+"Pw").value="";toast("Tersambung ke cloud");await cloudSync(true);camSync();camCtlStart()}
   catch(e){clUi((signup?"Gagal membuat akun: ":"Gagal masuk: ")+e.message)}}
 // perangkat baru: ambil semua data (termasuk akun pemilik & kasir) dari cloud sebelum membuat akun
 function cloudRestoreScreen(){
@@ -3031,7 +3096,7 @@ function cloudRestoreScreen(){
     else $("#rcStatus").textContent=cloud.session?"Tersambung, tapi akun cloud ini belum berisi data kasir.":($("#clStatus").textContent||"Gagal masuk")}}
 $("#clLogin").onclick=()=>clLogin(false);$("#clSignup").onclick=()=>clLogin(true);
 $("#clNow").onclick=()=>cloud.session?cloudSync(true):toast("Masuk ke akun cloud dulu");
-$("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar dari cloud. Data di tablet tetap ada.");camSync()};
+$("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar dari cloud. Data di tablet tetap ada.");camCtlStop();camSync()};
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
@@ -3051,6 +3116,6 @@ setTimeout(()=>{autoBackup(false);autoBackupInfo()},5000);
 // aplikasi Android menyajikan file kasir dari dalam APK, jadi service worker lama dilepas
 if(APP)navigator.serviceWorker?.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
 else if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!location.hostname.endsWith("claude.ai")){navigator.serviceWorker.register("sw.js").catch(()=>{})}
-renderPos();applyRole();lockScreen();setInterval(()=>{try{camSync()}catch(e){}},8000);
+renderPos();applyRole();lockScreen();setInterval(()=>{try{camSync();camCtlStart()}catch(e){}},8000);setTimeout(()=>{try{camCtlStart()}catch(e){}},3000);
 })();
 </script>
