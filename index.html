@@ -2292,11 +2292,15 @@ async function logoBw(){if(LOGO_BW)return LOGO_BW;
 // Gambar struk untuk WhatsApp: kertas struk putih di tengah latar abu muda, rasio gambar dibuat mendekati 4:5
 // supaya di chat WhatsApp tampil utuh dan kecil (tidak memanjang memenuhi layar); resolusi tinggi sehingga tajam saat diketuk/diperbesar.
 async function receiptCanvas(tr,copy){
-  const lines=receiptText(tr,copy),W=+cfg.paper||32,S=3,fs=13*S,lh=Math.round(fs*1.42),pad=20*S;
+  return paperCanvas(receiptText(tr,copy),{tag:tr.no||"",seal:sealOf(tr)||"",qr:sealOf(tr)?sealQr(tr):"",bold:/^TOTAL\b|^BERSIH\b|^Kode keaslian/})}
+// kertas struk putih bergaya sama untuk semua struk gambar (belanja, info sisa saldo, bukti deposit).
+// o.tag: teks pengenal di watermark/mikroteks, o.qr: isi QR keaslian (kosong = tanpa QR), o.bold: baris yang ditebalkan.
+async function paperCanvas(lines,o){
+  const W=+cfg.paper||32,S=3,fs=13*S,lh=Math.round(fs*1.42),pad=20*S;
   const font="'DejaVu Sans Mono','Roboto Mono','Courier New',ui-monospace,monospace";
   const c=document.createElement("canvas"),x=c.getContext("2d");x.font=`${fs}px ${font}`;const cw=x.measureText("0").width;
   const logo=useLogo()?await logoBw():null,lg=logo?84*S:0;
-  const qrN=!!sealOf(tr)&&typeof qrcode==="function",qrS=120*S,qrH=qrN?qrS+8*S+fs*1.4:0;
+  const qrN=!!o.qr&&typeof qrcode==="function",qrS=120*S,qrH=qrN?qrS+8*S+fs*1.4:0;
   const pw=Math.ceil(W*cw+pad*2),ph=Math.ceil(pad*2+(lg?lg+12*S:0)+lines.length*lh+qrH+10*S);
   const m=28*S,cwid=Math.max(pw+m*2,Math.ceil((ph+m*2)/1.25)),chei=ph+m*2;c.width=cwid;c.height=chei;
   x.fillStyle="#eceef1";x.fillRect(0,0,cwid,chei);
@@ -2311,15 +2315,15 @@ async function receiptCanvas(tr,copy){
   for(let k=0;k<7;k++){x.beginPath();for(let gx=0;gx<=pw;gx+=4){const yy=py+ph-60*S+k*3*S+Math.sin(gx/(22*S)+k*.9+2)*7*S+Math.sin(gx/(9*S)+k)*2*S;gx?x.lineTo(px+gx,yy):x.moveTo(px,yy)}x.stroke()}
   if(logo){x.globalAlpha=.05;const bl=pw*.78;x.drawImage(logo,px+(pw-bl)/2,py+(ph-bl)/2,bl,bl);x.globalAlpha=1}
   x.translate(px+pw/2,py+ph/2);x.rotate(-Math.PI/6);x.fillStyle="rgba(0,0,0,.055)";x.font=`bold ${11*S}px ${font}`;x.textAlign="center";x.textBaseline="middle";
-  const wm=`BATANG GARING · ${tr.no||""} · ASLI · `,diag=Math.hypot(pw,ph);for(let yy=-diag/2;yy<diag/2;yy+=34*S)x.fillText(wm.repeat(6),((yy/(34*S))%2)*40*S,yy);
+  const wm=`BATANG GARING · ${o.tag} · ASLI · `,diag=Math.hypot(pw,ph);for(let yy=-diag/2;yy<diag/2;yy+=34*S)x.fillText(wm.repeat(6),((yy/(34*S))%2)*40*S,yy);
   x.restore();
-  x.save();x.fillStyle="rgba(0,0,0,.28)";x.font=`${4.2*S}px ${font}`;x.textBaseline="top";x.textAlign="left";const mt=("BATANGGARINGCOFFEE"+(tr.no||"")+(sealOf(tr)||"")).repeat(40);
+  x.save();x.fillStyle="rgba(0,0,0,.28)";x.font=`${4.2*S}px ${font}`;x.textBaseline="top";x.textAlign="left";const mt=("BATANGGARINGCOFFEE"+o.tag+(o.seal||"")).repeat(40);
   x.fillText(mt,px+6*S,py+5*S,pw-12*S);x.fillText(mt,px+6*S,py+ph-18*S,pw-12*S);x.restore();
   let y=py+pad;if(logo){x.imageSmoothingQuality="high";x.drawImage(logo,px+(pw-lg)/2,y,lg,lg);y+=lg+12*S}
   x.fillStyle="#111";x.textBaseline="top";
   lines.forEach((l,i)=>{if(i===0){x.font=`bold ${fs*1.15}px ${font}`;x.textAlign="center";x.fillText(l.trim(),px+pw/2,y)}
-    else{x.font=`${/^TOTAL\b|^BERSIH\b|^Kode keaslian/.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,px+pad,y)}y+=lh});
-  if(qrN){const qr=qrcode(0,"M");qr.addData(sealQr(tr));qr.make();const n=qr.getModuleCount(),cell=Math.floor(qrS/(n+2)),qs=cell*(n+2),qx=px+(pw-qs)/2,qy=y+8*S;
+    else{x.font=`${o.bold&&o.bold.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,px+pad,y)}y+=lh});
+  if(qrN){const qr=qrcode(0,"M");qr.addData(o.qr);qr.make();const n=qr.getModuleCount(),cell=Math.floor(qrS/(n+2)),qs=cell*(n+2),qx=px+(pw-qs)/2,qy=y+8*S;
     x.fillStyle="#fff";x.fillRect(qx,qy,qs,qs);x.fillStyle="#111";for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(qr.isDark(r,cc))x.fillRect(qx+(cc+1)*cell,qy+(r+1)*cell,cell,cell);
     x.font=`${fs*.78}px ${font}`;x.textAlign="center";x.fillStyle="#333";x.fillText("Pindai di kasir untuk cek keaslian struk",px+pw/2,qy+qs+6*S)}
   return {c,px,py,pw,ph};
@@ -2419,6 +2423,16 @@ async function sendReceiptImg(tr,copy,n,text){
   }catch(e){if(e&&e.name==="AbortError")return false;console.warn(e)}
   toast("Gambar struk tidak bisa dikirim di perangkat ini, dikirim sebagai teks");openWa(waLink(n,text()));return true;
 }
+// kirim struk lain (info sisa saldo, bukti deposit) sebagai gambar dengan cara yang sama seperti struk belanja.
+async function sendLinesImg(lines,o,n,text,name,cap){
+  try{const url=(await paperCanvas(lines,o)).c.toDataURL("image/jpeg",.92);
+    if(APP&&APP.shareImage){await nat("shareImage",n,url.split(",")[1],cap,name);return true}
+    const f=new File([await (await fetch(url)).blob()],name,{type:"image/jpeg"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:cap});return true}
+  }catch(e){if(e&&e.name==="AbortError")return false;console.warn(e)}
+  toast("Gambar struk tidak bisa dikirim di perangkat ini, dikirim sebagai teks");openWa(waLink(n,text()));return true;
+}
+const waNoteTail=()=>String(cfg.waNote||"").trim()?"\n\n"+String(cfg.waNote).trim():"";
 function waText(s){
   const t=x=>new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}),list=shiftExps(s);
   const rfT=s.refund?s.refund.total:0,omzet=Object.values(s.byMethod).reduce((a,v)=>a+v,0)-rfT,d=s.diff;
@@ -2742,10 +2756,11 @@ function saldoLines(m){
 function saldoModal(id,back){
   const m=members.find(x=>x.id===id);if(!m)return;const L=saldoLines(m);
   modal(`<h3>Sisa saldo · ${esc(m.name)}</h3><div class="receipt">${rlogo()}${esc(L.join("\n"))}</div>
-    ${waBox("slWa",m.phone)}
+    ${waBox("slWa",m.phone,1)}
     <div class="row"><button class="btn primary" id="sPrint">Cetak struk saldo</button><button class="btn ghost" id="sBack">Kembali</button></div>`);
   $("#sPrint").onclick=()=>printLines(L,useLogo());
-  waBoxBind("slWa",()=>[`*Info saldo deposit ${cfg.name}*`,"```",...L,"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[])].join("\n"));
+  const slText=()=>[`*Info saldo deposit ${cfg.name}*`,"```",...L,"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[])].join("\n");
+  waBoxBind("slWa",slText,null,(n,text)=>sendLinesImg(L,{tag:maskCode(m.code),bold:/^SISA SALDO\b|INFO SALDO DEPOSIT/},n,text,`saldo-${String(m.name||"member").replace(/[^\w-]/g,"-")}.jpg`,`Info saldo deposit ${cfg.name} · ${m.name}`+waNoteTail()));
   $("#sBack").onclick=()=>back?back():closeModal();
 }
 function depModal(id){
@@ -2787,10 +2802,10 @@ function depForm(m,type,back){
     const saved=pf?await proofSave(m,d,pf):false;
     modal(`<h3>${tarik?"Saldo ditarik":"Deposit tersimpan"}</h3><div class="receipt">${rlogo()}${esc(depLines(d).join("\n"))}</div>
       ${pf?`<p class="hint" style="margin:0">${saved?`📷 Foto bukti tersimpan${d.proofFile?` (salinan: ${esc(d.proofFile)})`:" di tablet"}. Lihat lagi lewat Deposit → 📷.`:"⚠️ Foto bukti gagal disimpan, tapi masih bisa dikirim ke owner sekarang."}</p>`:""}
-      ${waBox("dWa",m.phone)}
+      ${waBox("dWa",m.phone,1)}
       <div class="row"><button class="btn ghost" id="dPrint">Cetak bukti</button>${tarik?"":ownerBtn("dOwner")}<button class="btn primary" id="dDone">Selesai</button></div>`);
     if($("#dOwner"))$("#dOwner").onclick=once(async()=>{if(await notifyOwner(m,d,false,pf)){$("#dOwner").textContent="Owner sudah dikabari ✓";saveDeps()}});
-    $("#dPrint").onclick=()=>printLines(depLines(d),useLogo());waBoxBind("dWa",()=>[`*Bukti ${tarik?"tarik saldo":"isi deposit"} ${cfg.name}*`,"```",...depLines(d),"```"].join("\n"));$("#dDone").onclick=()=>back?back():closeModal();
+    $("#dPrint").onclick=()=>printLines(depLines(d),useLogo());waBoxBind("dWa",()=>[`*Bukti ${tarik?"tarik saldo":"isi deposit"} ${cfg.name}*`,"```",...depLines(d),"```"].join("\n"),null,(n,text)=>sendLinesImg(depLines(d),{tag:maskCode(d.code),bold:/^SALDO SEKARANG\b|BUKTI (ISI DEPOSIT|TARIK SALDO)/},n,text,`${tarik?"tarik":"deposit"}-${String(m.name||"member").replace(/[^\w-]/g,"-")}.jpg`,`Bukti ${tarik?"tarik saldo":"isi deposit"} ${cfg.name} · ${m.name}`+waNoteTail()));$("#dDone").onclick=()=>back?back():closeModal();
     if(+cfg.autoPrint&&printer)printLines(depLines(d),useLogo())});
 }
 const istInfo=()=>({kp:kodePrice(),max:kodeMax(),d:istDaily()});
