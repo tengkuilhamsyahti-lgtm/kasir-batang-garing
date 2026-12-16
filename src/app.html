@@ -621,7 +621,7 @@ td.r,th.r{text-align:right}
           <div class="field"><label for="sAfterPay">Setelah kasir menekan Bayar</label><select id="sAfterPay"><option value="pick">Tampilkan pilihan: cetak struk fisik atau kirim struk digital</option><option value="print">Langsung cetak struk fisik</option><option value="none">Tidak melakukan apa-apa</option></select></div>
           <div class="field"><label for="sAutoPrint">Cetak otomatis bukti deposit</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
           <div class="field"><label for="sRcpt">Struk pelanggan dicetak</label><select id="sRcpt"><option value="full">Lengkap (bawaan)</option><option value="short">Ringkas (hemat kertas)</option></select></div>
-          <div class="field"><label for="sRcptQr">QR di struk cetak</label><select id="sRcptQr"><option value="review">Ajakan ulasan Google</option><option value="seal">Cek keaslian struk</option></select><span class="hint">Kode keaslian tetap tercetak sebagai teks; struk WhatsApp tetap memakai QR keaslian.</span></div>
+          <div class="field"><label for="sRcptQr">QR di struk</label><select id="sRcptQr"><option value="review">Ajakan ulasan Google</option><option value="seal">Cek keaslian struk</option></select><span class="hint">Berlaku untuk struk cetak dan struk digital WhatsApp. Kode keaslian tetap tercetak sebagai teks.</span></div>
           <div class="field"><label for="sReviewUrl">Link ulasan Google</label><input id="sReviewUrl" autocomplete="off" inputmode="url"></div>
           <div class="field"><label for="sReviewMsg">Kalimat ajakan ulasan</label><input id="sReviewMsg" autocomplete="off"></div>
           <div class="field"><label for="sBarista">Struk barista &amp; dapur (minuman dan makanan dicetak terpisah, tanpa harga)</label><select id="sBarista"><option value="auto">Cetak otomatis saat Simpan / Bayar</option><option value="off">Tidak (cetak manual dari layar struk)</option></select></div>
@@ -2185,7 +2185,7 @@ function expForm(){
 // Teks struk dikirim dalam blok ``` supaya kolom angka tetap rata di WhatsApp. Nomor diambil dari data member, atau diketik kasir.
 const openWa=u=>window.open(u,"_blank","noopener");
 const trxPhone=tr=>{const m=tr.member&&members.find(x=>x.id===tr.member.id);return (m&&m.phone)||tr.wa||""};
-function receiptWa(tr,copy){return [`*Struk belanja ${cfg.name}*`,"```",...receiptText(tr,copy),"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[])].join("\n")}
+function receiptWa(tr,copy){const rv=!tr.sample&&qrReview();return [`*Struk belanja ${cfg.name}*`,"```",...receiptText(tr,copy),"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[]),...(rv?["",`⭐ ${cfg.reviewMsg??REVIEW_MSG}`,rv]:[])].join("\n")}
 // img: struk dikirim sebagai gambar JPEG (tombol utama), teks tetap ada sebagai pilihan cadangan
 const waBox=(id,phone,img)=>`<div class="wabox"><input id="${id}N" inputmode="tel" placeholder="No WhatsApp pelanggan (08…)" value="${esc(phone||"")}" autocomplete="off"><button class="btn ghost" id="${id}">${img?"Kirim struk (gambar)":"Kirim ke WhatsApp"}</button>${img?`<button class="btn ghost wa-txt" id="${id}T">Teks</button>`:""}</div>`;
 function waBoxBind(id,text,onSent,img){const b=$("#"+id);if(!b)return;
@@ -2396,7 +2396,7 @@ async function logoBw(){if(LOGO_BW)return LOGO_BW;
 // Gambar struk untuk WhatsApp: kertas struk putih di tengah latar abu muda, rasio gambar dibuat mendekati 4:5
 // supaya di chat WhatsApp tampil utuh dan kecil (tidak memanjang memenuhi layar); resolusi tinggi sehingga tajam saat diketuk/diperbesar.
 async function receiptCanvas(tr,copy){
-  return paperCanvas(receiptText(tr,copy),{tag:tr.no||"",seal:sealOf(tr)||"",qr:sealOf(tr)?sealQr(tr):"",bold:/^TOTAL\b|^BERSIH\b|^Kode keaslian/})}
+  return paperCanvas(receiptText(tr,copy),{tag:tr.no||"",seal:sealOf(tr)||"",qr:rcptQr(tr),bold:/^TOTAL\b|^BERSIH\b|^Kode keaslian/})}
 // kertas struk putih bergaya sama untuk semua struk gambar (belanja, info sisa saldo, bukti deposit).
 // o.tag: teks pengenal di watermark/mikroteks, o.qr: isi QR keaslian (kosong = tanpa QR), o.bold: baris yang ditebalkan.
 async function paperCanvas(lines,o){
@@ -2404,7 +2404,9 @@ async function paperCanvas(lines,o){
   const font="'DejaVu Sans Mono','Roboto Mono','Courier New',ui-monospace,monospace";
   const c=document.createElement("canvas"),x=c.getContext("2d");x.font=`${fs}px ${font}`;const cw=x.measureText("0").width;
   const logo=useLogo()?await logoBw():null,lg=logo?84*S:0;
-  const qrN=!!o.qr&&typeof qrcode==="function",qrS=120*S,qrH=qrN?qrS+8*S+fs*1.4:0;
+  // o.qr: teks (QR keaslian) atau {t,pre,cap} (mis. QR ulasan Google dengan ajakan di atasnya)
+  const Q=o.qr?(typeof o.qr==="string"?{t:o.qr,pre:[],cap:"Pindai di kasir untuk cek keaslian struk"}:o.qr):null;
+  const qrN=!!Q&&typeof qrcode==="function",qrS=120*S,preH=qrN?Q.pre.length*lh+(Q.pre.length?6*S:0):0,qrH=qrN?preH+qrS+8*S+fs*1.4:0;
   const pw=Math.ceil(W*cw+pad*2),ph=Math.ceil(pad*2+(lg?lg+12*S:0)+lines.length*lh+qrH+10*S);
   const m=28*S,cwid=Math.max(pw+m*2,Math.ceil((ph+m*2)/1.25)),chei=ph+m*2;c.width=cwid;c.height=chei;
   x.fillStyle="#eceef1";x.fillRect(0,0,cwid,chei);
@@ -2427,9 +2429,10 @@ async function paperCanvas(lines,o){
   x.fillStyle="#111";x.textBaseline="top";
   lines.forEach((l,i)=>{if(i===0){x.font=`bold ${fs*1.15}px ${font}`;x.textAlign="center";x.fillText(l.trim(),px+pw/2,y)}
     else{x.font=`${o.bold&&o.bold.test(l)?"bold ":""}${fs}px ${font}`;x.textAlign="left";x.fillText(l,px+pad,y)}y+=lh});
-  if(qrN){const qr=qrcode(0,"M");qr.addData(o.qr);qr.make();const n=qr.getModuleCount(),cell=Math.floor(qrS/(n+2)),qs=cell*(n+2),qx=px+(pw-qs)/2,qy=y+8*S;
-    x.fillStyle="#fff";x.fillRect(qx,qy,qs,qs);x.fillStyle="#111";for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(qr.isDark(r,cc))x.fillRect(qx+(cc+1)*cell,qy+(r+1)*cell,cell,cell);
-    x.font=`${fs*.78}px ${font}`;x.textAlign="center";x.fillStyle="#333";x.fillText("Pindai di kasir untuk cek keaslian struk",px+pw/2,qy+qs+6*S)}
+  if(qrN){if(Q.pre.length){y+=6*S;x.font=`bold ${fs}px ${font}`;x.textAlign="center";x.fillStyle="#111";Q.pre.forEach(l=>{x.fillText(l,px+pw/2,y);y+=lh})}
+    const qr=qrcode(0,"M");qr.addData(Q.t);qr.make();const n=qr.getModuleCount(),cell=Math.floor(qrS/(n+2)),qs=cell*(n+2),qx=px+(pw-qs)/2,qy=y+8*S;
+    x.fillStyle="#fff";x.fillRect(qx-4*cell,qy-3*cell,qs+8*cell,qs+6*cell);x.fillStyle="#111";for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(qr.isDark(r,cc))x.fillRect(qx+(cc+1)*cell,qy+(r+1)*cell,cell,cell);
+    x.font=`${fs*.78}px ${font}`;x.textAlign="center";x.fillStyle="#333";x.fillText(Q.cap,px+pw/2,qy+qs+6*S)}
   return {c,px,py,pw,ph};
 }
 async function receiptImage(tr,copy){return (await receiptCanvas(tr,copy)).c.toDataURL("image/jpeg",.92)}
