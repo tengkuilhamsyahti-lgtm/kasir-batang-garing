@@ -2836,6 +2836,7 @@ async function cardModal(id,fresh){
     <div class="recap"><div><b>Kartu digital</b><span></span></div></div>
     <p class="hint" style="margin-top:-6px">Kirim tautan kartu hanya ke WhatsApp pelanggan pemilik kartu (tautan ini rahasia, berisi QR kartunya). Pelanggan membukanya di HP, menunjukkan QR ke kasir, dan bisa menyimpannya di layar utama HP.</p>
     <div class="row"><button class="btn primary" id="cWa" ${wa?"":"disabled"}>${wa?"Kirim kartu (gambar PNG)":"Isi no WhatsApp dulu"}</button><button class="btn ghost" id="cCopy">Salin tautan</button></div>
+    <p class="hint" id="cWaHint" hidden></p>
     ${fresh&&fresh.isNew?`<div class="ownerreq${m.ownerPending?"":" done"}" id="cOwnerBox"><b>📣 ${m.ownerPending?"Wajib: kabari owner dulu":"Kabari owner"}</b><p class="hint" style="margin:4px 0 8px">Kirim info member baru${fresh.dep?" dan deposit awal":""} ke WhatsApp owner${fresh.proof?", dengan foto bukti transfer terlampir":""}.${m.ownerPending?" Jendela ini baru bisa ditutup setelah owner dikabari.":""}</p><div class="row">${ownerBtn("cOwner").replace('class="btn ghost"','class="btn primary"')}</div></div>`:""}
     <div class="recap"><div><b>Kartu fisik</b><span></span></div></div>
     <p class="hint" style="margin-top:-6px">Ukuran kartu ATM (85,6 × 54 mm). Bawa gambar ke percetakan kartu PVC, atau cetak di kertas tebal lalu gunting dan laminasi.</p>
@@ -2843,9 +2844,14 @@ async function cardModal(id,fresh){
     <div class="row"><button class="btn ghost" id="cClose" data-close>Tutup</button></div>`);
   const lockClose=()=>{const c=$("#cClose");if(!c)return;const need=!!(fresh&&fresh.isNew&&m.ownerPending&&waNum(cfg.wa));c.disabled=need;c.textContent=need?"Tutup (kabari owner dulu)":"Tutup";
     if(fresh&&fresh.isNew&&m.ownerPending&&!waNum(cfg.wa))$("#cOwnerBox").insertAdjacentHTML("beforeend",`<p class="err" style="margin:8px 0 0">No WhatsApp owner belum diatur di Atur → Laporan shift ke WhatsApp. Member ini ditandai <b>belum dikabari</b>; kirim nanti dari daftar member.</p>`)};lockClose();
-  $("#cWa").onclick=once(async()=>{if(!wa)return;const benefit=isIst(m)?`Sebagai Member Istimewa: ${istRule()}`:`Anda mendapat diskon ${memberPct(m)}% setiap transaksi.`;
+  let chatOpen=false;
+  $("#cWa").onclick=once(async function(){if(!wa)return;const benefit=isIst(m)?`Sebagai Member Istimewa: ${istRule()}`:`Anda mendapat diskon ${memberPct(m)}% setiap transaksi.`;
     const cap=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! ${benefit}\n\nIni kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.\n\n🔒 *Mohon dirahasiakan:* nomor kartu dan QR ini adalah kunci saldo deposit dan diskon Anda. Jangan dibagikan atau difoto untuk orang lain. Kalau kartu hilang, segera hubungi kami untuk ganti nomor kartu.`;
-    await sendCardImg(m,front,back,wa,cap,()=>cap.replace("Ini kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.",`Kartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar.`))});
+    // Di APK: buka dulu chat nomor pelanggan (pesan sambutan terisi). Setelah pesan itu terkirim, nomor sudah
+    // ada di daftar chat WhatsApp, jadi gambar kartu langsung masuk ke chat itu tanpa mencari kontak lagi.
+    if(APP&&APP.openWaChat&&!chatOpen){try{await nat("openWaChat",wa,cap);chatOpen=true;this.textContent="Langkah 2: kirim gambar kartu";
+      const h=$("#cWaHint");h.hidden=false;h.textContent=`WhatsApp dibuka di chat ${m.name} (+${wa}). Kirim pesannya, lalu kembali ke sini dan ketuk Langkah 2 untuk mengirim gambar kartu ke chat yang sama.`;return}catch(e){console.warn(e)}}
+    await sendCardImg(m,front,back,wa,chatOpen?`Kartu member ${m.tier} ${cfg.name} atas nama ${m.name} (depan & belakang).`:cap,()=>cap.replace("Ini kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.",`Kartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar.`))});
   if($("#cOwner"))$("#cOwner").onclick=once(async()=>{if(await notifyOwner(m,fresh.dep,true,fresh.proof)){$("#cOwner").textContent="Owner sudah dikabari ✓";if(fresh.dep)saveDeps();m.ownerPending=false;m.ownerAt=new Date().toISOString();saveMembers();$("#cOwnerBox").classList.add("done");$("#cClose").disabled=false;$("#cClose").textContent="Tutup";renderMembers()}});
   $("#cCopy").onclick=()=>copyText(link).then(()=>toast("Tautan kartu disalin"),()=>toast("Gagal menyalin"));
   $("#cSave").onclick=once(async()=>{try{const f=normCode(m.code);const p=await savePng(`kartu-${f}-depan.png`,front);await savePng(`kartu-${f}-belakang.png`,back);toast("Gambar kartu disimpan: "+String(p).replace(/[^/]*$/,"")+" (depan & belakang)")}catch(e){toast(e.message||"Gagal menyimpan gambar")}});

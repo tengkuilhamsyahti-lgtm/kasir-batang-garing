@@ -189,7 +189,7 @@ public class NativeBridge {
                 for (String pkg : WA_PACKAGES) {
                     Intent i = imageIntent(uri, caption);
                     i.setPackage(pkg);
-                    String num = phone == null ? "" : phone.replaceAll("\\D", "");
+                    String num = waNum(phone);
                     if (!num.isEmpty()) i.putExtra("jid", num + "@s.whatsapp.net");
                     try {
                         act.startActivity(i);
@@ -209,6 +209,41 @@ public class NativeBridge {
                     fail(id, "Tidak ada aplikasi untuk mengirim gambar");
                 }
             });
+        });
+    }
+
+    // nomor Indonesia ke format WhatsApp: 0812.. / 812.. / +62 812.. -> 62812..
+    static String waNum(String phone) {
+        String d = phone == null ? "" : phone.replaceAll("\\D", "");
+        if (d.startsWith("0")) d = "62" + d.substring(1);
+        else if (d.startsWith("8")) d = "62" + d;
+        return d;
+    }
+
+    // Buka chat WhatsApp nomor pelanggan langsung (tanpa daftar kontak), dengan pesan sudah terisi.
+    // Dipakai sebelum mengirim gambar: extra "jid" di shareImage hanya dipatuhi WhatsApp kalau nomor itu
+    // sudah ada di daftar chatnya. Setelah pesan pertama terkirim, gambar langsung masuk ke chat yang sama.
+    @JavascriptInterface
+    public void openWaChat(String phone, String text, String id) {
+        String num = waNum(phone);
+        if (num.isEmpty()) { fail(id, "No WhatsApp kosong"); return; }
+        Uri u = Uri.parse("https://api.whatsapp.com/send?phone=" + num
+                + (text == null || text.isEmpty() ? "" : "&text=" + Uri.encode(text)));
+        ui.post(() -> {
+            for (String pkg : WA_PACKAGES) {
+                Intent i = new Intent(Intent.ACTION_VIEW, u);
+                i.setPackage(pkg);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    act.startActivity(i);
+                    ok(id, "\"" + pkg + "\"");
+                    return;
+                } catch (ActivityNotFoundException ignored) {
+                } catch (Exception e) {
+                    break;
+                }
+            }
+            fail(id, "WhatsApp tidak terpasang");
         });
     }
 
