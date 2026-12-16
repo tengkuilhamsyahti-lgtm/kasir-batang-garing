@@ -194,11 +194,11 @@ function rtStop(){clearTimeout(rt.timer);clearInterval(rt.hb);const w=rt.ws;rt.w
 const camRt={ws:null,ok:false,ref:0,hb:null,retry:0,timer:null};
 // Tombol On/Off: perintah disimpan di kasir_data (coll "camctl", dilindungi login + RLS), lalu sinyal "ctl" (tanpa isi) dikirim ke tablet.
 // Tablet membalas status "st": {on, live, why}. camOnWant = keadaan tombol; camSt = balasan terakhir tablet.
-let camOnWant=null,camSt=null,camStAt=0,camBusy=false,camAskAt=0;
+let camOnWant=null,camSt=null,camStAt=0,camBusy=false,camAskAt=0,camSetAt=0;
 async function camBroadcast(event,payload={}){const sub=jwtSub(sess?.access_token);if(!sub)return;
   try{await api("/realtime/v1/api/broadcast",{method:"POST",body:JSON.stringify({messages:[{topic:"cam-"+sub,event,payload:{...payload,t:Date.now()}}]})})}catch(e){}}
 async function camCtlLoad(){try{const r=await api("/rest/v1/kasir_data?select=data,deleted&coll=eq.camctl&id=eq.ctl");camOnWant=r&&r[0]&&!r[0].deleted?!!r[0].data?.on:false}catch(e){if(camOnWant===null)camOnWant=false}camStatus()}
-async function camSet(on){if(camBusy)return;camBusy=true;const prev=camOnWant;camOnWant=on;camStatus();
+async function camSet(on){if(camBusy)return;camBusy=true;const prev=camOnWant;camOnWant=on;camSetAt=Date.now();camSt=null;camStatus();
   try{await api("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
       body:JSON.stringify([{coll:"camctl",id:"ctl",data:{on,by:"monitor",t:Date.now()},deleted:false}])});
     await camBroadcast("ctl");camAskAt=Date.now();toast(on?"Perintah menyalakan kamera terkirim":"Perintah mematikan kamera terkirim")}
@@ -214,7 +214,7 @@ function camRtStart(){if(!sess||camRt.ws||!("WebSocket" in window))return;const 
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.topic!==topic)return;
     if(m.event==="phx_reply"&&m.ref===joinRef){if(m.payload?.status==="ok"){camRt.ok=true;camRt.retry=0;camStatus();camAskAt=Date.now();camBroadcast("ask")}else ws.close()}
     else if(m.event==="broadcast"&&m.payload?.event==="f")camFrame(m.payload.payload);
-    else if(m.event==="broadcast"&&m.payload?.event==="st"){camSt=m.payload.payload||null;camStAt=Date.now();if(camSt&&typeof camSt.on==="boolean"&&!camBusy)camOnWant=camSt.on;camStatus()}
+    else if(m.event==="broadcast"&&m.payload?.event==="st"){camSt=m.payload.payload||null;camStAt=Date.now();if(camSt&&typeof camSt.on==="boolean"&&!camBusy&&Date.now()-camSetAt>15000)camOnWant=camSt.on;camStatus()}
     else if(m.event==="phx_error"||m.event==="phx_close"||(m.event==="system"&&m.payload?.status==="error"))ws.close()};
   ws.onclose=()=>{clearInterval(camRt.hb);if(camRt.ws===ws)camRt.ws=null;camRt.ok=false;camStatus();if(sess&&tab==="cam")camRtLater()};
   ws.onerror=()=>{}}
@@ -231,7 +231,7 @@ function camStatus(){const now=Date.now();camFrames=camFrames.filter(t=>now-t<30
   const live=camLast&&now-camLast<4000,sw=$("#camSw"),noReply=camAskAt&&!camStAt&&now-camAskAt>8000;
   if(sw){sw.setAttribute("aria-checked",camOnWant?"true":"false");sw.disabled=camBusy||camOnWant===null}
   const cs=$("#camCtlTxt");if(cs)cs.textContent=camOnWant===null?"Memuat…":
-    !camOnWant?"Mati. Ketuk tombol untuk menyalakan kamera tablet.":
+    !camOnWant?(live?"Mematikan kamera tablet…":"Mati. Ketuk tombol untuk menyalakan kamera tablet."):
     live?"Menyala dan menyiarkan.":
     camSt&&camSt.on&&camSt.why?camSt.why:
     noReply?"Tablet belum menjawab. Pastikan aplikasi kasir terbuka di tablet dan tersambung internet.":"Menunggu tablet menyalakan kamera…";

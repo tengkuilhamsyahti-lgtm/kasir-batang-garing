@@ -2956,6 +2956,9 @@ function collSet(k,v){switch(k){case"menu":menu=v;break;case"bahan":bahan=v;brea
   case"orders":orders=v;break;case"kons":kons=v;break;case"users":users=v;break;case"shifts":shifts=v;break;case"exps":exps=v;break;case"members":members=v;break;case"deps":deps=v;break;case"contacts":contacts=v;break}store.set(k,v)}
 const recId=r=>String(r.id??r.no??"");
 const strip=r=>{const{synced,...o}=r;return o};
+// cfg yang disinkron ke cloud TANPA cfg.cam: On/Off kamera hanya diatur lewat baris camctl (tombol Monitor / panel tablet).
+// Dulu cfg lama (cam=1) yang terbaca ulang saat sinkron menyalakan kamera lagi setelah dimatikan dari Monitor.
+const cfgOut=c=>{const{synced,cam,...o}=c||{};return o};
 const canon=x=>Array.isArray(x)?"["+x.map(canon).join(",")+"]":x&&typeof x==="object"?"{"+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+":"+canon(x[k])).join(",")+"}":JSON.stringify(x??null);
 const hsh=x=>{const t=canon(x);let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h.toString(36)};
 async function clFetch(path,opt={},retry=true){
@@ -2978,7 +2981,7 @@ async function cloudSync(manual){
       if(!rows.length)break;
       const by={};rows.forEach(r=>(by[r.coll]=by[r.coll]||[]).push(r));
       for(const [k,list] of Object.entries(by)){
-        if(k==="cfg"){const r=list[list.length-1];if(!r.deleted&&hsh(r.data)!==cloud.hash.cfg?.cfg){cfg=Object.assign(cfg,r.data);store.set("cfg",cfg);changed=true}cloud.hash.cfg={cfg:hsh(strip(cfg))};continue}
+        if(k==="cfg"){const r=list[list.length-1];if(!r.deleted&&hsh(cfgOut(r.data))!==cloud.hash.cfg?.cfg){cfg=Object.assign(cfg,cfgOut(r.data));store.set("cfg",cfg);changed=true}cloud.hash.cfg={cfg:hsh(cfgOut(cfg))};continue}
         if(k==="camctl"){camCtlApply(list[list.length-1]);continue}
         if(!CLOUD_COLLS.includes(k))continue;
         const arr=collGet(k).slice(),idx=new Map(arr.map((x,i)=>[recId(x),i])),hs=cloud.hash[k]=cloud.hash[k]||{};
@@ -2997,7 +3000,7 @@ async function cloudSync(manual){
     CLOUD_COLLS.forEach(k=>{const hs=cloud.hash[k]=cloud.hash[k]||{},seen=new Set();
       collGet(k).forEach(r=>{const id=recId(r);if(!id)return;seen.add(id);const d=strip(r),h=hsh(d);if(hs[id]!==h){up.push({coll:k,id,data:d,deleted:false,_h:h})}});
       Object.keys(hs).forEach(id=>{if(!seen.has(id))up.push({coll:k,id,data:{},deleted:true,_h:null})})});
-    const ch=hsh(strip(cfg));if(cloud.hash.cfg?.cfg!==ch)up.push({coll:"cfg",id:"cfg",data:strip(cfg),deleted:false,_h:ch});
+    const ch=hsh(cfgOut(cfg));if(cloud.hash.cfg?.cfg!==ch)up.push({coll:"cfg",id:"cfg",data:cfgOut(cfg),deleted:false,_h:ch});
     for(let i=0;i<up.length;i+=300){const part=up.slice(i,i+300);
       await clFetch("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(part.map(({_h,...r})=>r))});
       part.forEach(r=>{const hs=cloud.hash[r.coll]=cloud.hash[r.coll]||{};if(r.deleted)delete hs[r.id];else hs[r.id]=r._h})}
@@ -3056,7 +3059,7 @@ function camReport(force){const u=clSub();if(!u||!cloud.session)return;const st=
     body:JSON.stringify({messages:[{topic:"cam-"+u,event:"st",payload:{...st,t:Date.now()}}]})}).catch(()=>{camCtl.sig=""})}
 // terapkan perintah dari Monitor (baris camctl); updated_at server dipakai supaya perintah lama tidak menimpa yang baru
 function camCtlApply(r){if(!r||r.deleted||!r.data||typeof r.data.on!=="boolean")return;const at=r.updated_at||"";
-  if(cloud.camAt&&at&&at<=cloud.camAt)return;cloud.camAt=at;clSave();
+  if(cloud.camAt&&at&&Date.parse(at)<=Date.parse(cloud.camAt))return;cloud.camAt=at;clSave();
   const on=r.data.on?1:0;if(+cfg.cam!==on){cfg.cam=on;saveCfg()}
   if(on&&APP&&camPerm()!=="granted"){try{APP.camAsk()}catch(e){}}
   camSync();camReport(true)}
