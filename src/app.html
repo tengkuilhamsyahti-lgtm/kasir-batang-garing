@@ -1577,6 +1577,24 @@ function newPinScreen(next){
     if(!isPin(pw))return err(PIN_ERR);if(pw!==$("#nPw2").value)return err("Kedua PIN tidak sama");
     me.salt=uid()+uid();me.hash=await hashPw(pw,me.salt);me.pin=true;saveUsers();toast("PIN baru disimpan");next()});
 }
+// efek suara animasi shift (disintesis Web Audio, tanpa file): buka = denting naik ceria, tutup = denting turun lembut
+let splashAudio=null;
+function shiftChime(kind,ac,at){
+  const open=kind==="open",t0=at??ac.currentTime+.02,out=ac.createGain();out.gain.value=.6;out.connect(ac.destination);
+  // desir pembuka (noise disaring, menyapu naik/turun)
+  const len=Math.floor(ac.sampleRate*.7),nb=ac.createBuffer(1,len,ac.sampleRate),d=nb.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const ns=ac.createBufferSource(),bp=ac.createBiquadFilter(),ng=ac.createGain();ns.buffer=nb;bp.type="bandpass";bp.Q.value=1.2;
+  bp.frequency.setValueAtTime(open?500:3000,t0);bp.frequency.exponentialRampToValueAtTime(open?3500:450,t0+.6);
+  ng.gain.setValueAtTime(0,t0);ng.gain.linearRampToValueAtTime(.22,t0+.25);ng.gain.linearRampToValueAtTime(0,t0+.7);
+  ns.connect(bp);bp.connect(ng);ng.connect(out);ns.start(t0);ns.stop(t0+.7);
+  // denting: C-E-G-C naik saat buka, C-G-E-C turun saat tutup
+  const notes=open?[523.25,659.25,783.99,1046.5]:[1046.5,783.99,659.25,523.25],step=open?.13:.17,base=t0+.35;
+  notes.forEach((f,i)=>{const t=base+i*step,last=i===notes.length-1,dec=last?1.6:.9;
+    [[f,"sine",.5],[f*2,"triangle",.12],[f*3,"sine",.05]].forEach(([fr,ty,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=fr;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dec);o.connect(g);g.connect(out);o.start(t);o.stop(t+dec+.05)})});
+  return base+notes.length*step+1.7;
+}
+function playShiftChime(kind){try{splashAudio=splashAudio||new (window.AudioContext||window.webkitAudioContext)();if(splashAudio.state==="suspended")splashAudio.resume();shiftChime(kind,splashAudio)}catch(e){}}
 // animasi layar penuh ±2 detik: logo Batang Garing + "Welcome <nama>" saat buka shift / "Thank you <nama>" saat tutup shift; ketuk untuk lewati
 function shiftSplash(kind,name,done){
   const open=kind==="open",dur=2200,el=document.createElement("div");el.className="splash";el.setAttribute("role","status");el.style.setProperty("--sp-dur",dur+"ms");
@@ -1585,7 +1603,7 @@ function shiftSplash(kind,name,done){
     <div class="sp-hi">${open?"Welcome":"Thank you"}</div><div class="sp-name">${esc(name)}</div>
     <div class="sp-sub">${open?"Selamat bertugas, semoga ramai hari ini!":"Terima kasih atas kerja kerasnya. Hati-hati di jalan!"}</div><div class="sp-bar"><i></i></div></div>`;
   const img=el.querySelector("img");img.onerror=()=>{img.onerror=null;img.src=LOGO};
-  document.body.append(el);let ended=false;
+  document.body.append(el);playShiftChime(kind);let ended=false;
   const end=()=>{if(ended)return;ended=true;el.classList.add("out");setTimeout(()=>{el.remove();if(done)done()},380)};
   const t=setTimeout(end,dur);el.onclick=()=>{clearTimeout(t);end()};
 }
