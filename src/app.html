@@ -1085,11 +1085,12 @@ function baristaLines(o,st){
   if(st)o={...o,items:o.items.filter(i=>stOf(i)===st)};
   const W=+cfg.paper,line="-".repeat(W),d=new Date(o.time||Date.now());
   const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
-  const where=o.table?(o.table==="TA"?"BAWA PULANG":"MEJA "+o.table):"";
+  const where=o.kons?"KONSUMSI STAF":o.table?(o.table==="TA"?"BAWA PULANG":"MEJA "+o.table):"";
+  if(o.kons)o={...o,customer:o.kons};
   const its=o.items.filter(i=>i.qty>0),multi=DIVS.filter(v=>its.some(i=>divOf(i)===v)).length>1;
   const out=[`${st?ST_NAME[st]:"PESANAN"}${o.add?" - TAMBAHAN":o.re?" - ULANG":""}`,line,
     ...(where||o.customer?[BIG+[where,o.customer].filter(Boolean).join(" - ").slice(0,W)]:[]),
-    lr(o.no||"Belum bayar",jam(d)+(o.cashier?" "+o.cashier.split(" ")[0]:"")),line];
+    lr(o.no||(o.kons?"Tidak dibayar":"Belum bayar"),jam(d)+(o.cashier?" "+o.cashier.split(" ")[0]:"")),line];
   const put=list=>list.forEach(i=>{wrap(i.qty+"x "+i.name,W).forEach((t,k)=>out.push(BIG+(k?"   ":"")+t));
     if(i.note)wrap("* "+i.note,W-3).forEach(t=>out.push("   "+t))});
   if(multi)DIVS.forEach(v=>{const l=its.filter(i=>divOf(i)===v);if(l.length){out.push(`[${v}]`);put(l)}});else put(its);
@@ -1938,6 +1939,17 @@ function renderKodeUse(list){const box=$("#kodeUseRows");if(!box)return;const t=
   if(list.length)box.insertAdjacentHTML("beforeend",`<tr><td colspan="3"><b>Total ${list.length}× pemakaian</b></td><td class="r num"><b>${rp(list.reduce((a,r)=>a+r.kode.disc,0))}</b></td><td></td></tr>`)}
 
 // ---------- konsumsi owner & pegawai ----------
+// bukti konsumsi staf: menu yang dikonsumsi owner/pegawai (tidak dibayar), nilai harga jual, dicatat oleh, tanda tangan
+function konsLines(k){
+  const W=+cfg.paper,line="-".repeat(W),n=v=>Math.round(v).toLocaleString("id-ID"),d=new Date(k.time);
+  const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
+  const center=s=>{s=String(s).slice(0,W);return " ".repeat(Math.floor((W-s.length)/2))+s};
+  return ["BUKTI KONSUMSI STAF",center(cfg.name),line,BIG+k.who.slice(0,W),
+    lr("Tanggal",d.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})),lr("Jam",jam(d,true)+(TZ?" "+TZ:"")),lr("Dicatat",k.by||"-"),line,
+    ...k.items.flatMap(i=>[...wrap(i.name,W),lr(`  ${i.qty} x ${n(i.price)}`,n(i.qty*i.price))]),line,
+    lr("Nilai harga jual","Rp"+n(k.value)),lr("Dibayar","Rp0"),center("** TIDAK DIBAYAR - KONSUMSI **"),
+    ...(k.note?[line,...wrap("Ket: "+k.note,W)]:[]),line,"","",lr("("+k.who.slice(0,12)+")","("+(k.by||"").slice(0,12)+")"),lr("Yang konsumsi","Dicatat")];
+}
 function konsSummary(list){
   const by={};list.forEach(k=>{const p=by[k.who]=by[k.who]||{who:k.who,times:0,qty:0,value:0,hpp:0,its:{}};p.times++;
     k.items.forEach(i=>{p.qty+=i.qty;p.its[i.name]=(p.its[i.name]||0)+i.qty});p.value+=k.value;p.hpp+=k.hpp||0});
@@ -1953,12 +1965,15 @@ $("#konsBtn").onclick=()=>{
     <div class="field"><label>Untuk siapa</label><div class="methods" id="kWho" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">${names.map(n=>`<button data-w="${esc(n)}" aria-pressed="${n===me.name}">${esc(n)}</button>`).join("")}<button data-w="" aria-pressed="false">Lainnya…</button></div></div>
     <div class="field" id="kOtherBox" hidden><label for="kOther">Nama</label><input id="kOther" placeholder="mis. Budi (pegawai harian)"></div>
     <div class="field"><label for="kNote">Keterangan (opsional)</label><input id="kNote" placeholder="mis. makan siang, tes resep"></div>
+    <label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="kPrint" style="width:auto" ${+(cfg.konsPrint??1)?"checked":""}> Cetak bukti konsumsi staf (struk barista &amp; dapur tetap tercetak otomatis)</label>
     <p class="err" id="kErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="kSave">Catat konsumsi</button></div>`);
   let who=me.name;
   document.querySelectorAll("#kWho [data-w]").forEach(b=>b.onclick=()=>{document.querySelectorAll("#kWho [data-w]").forEach(x=>x.setAttribute("aria-pressed",x===b));who=b.dataset.w;$("#kOtherBox").hidden=!!who;if(!who)$("#kOther").focus()});
   $("#kSave").onclick=()=>{const w=who||$("#kOther").value.trim();if(!w)return $("#kErr").textContent="Isi nama yang mengonsumsi";
     const k={id:uid(),time:new Date().toISOString(),shift:openShift().id,who:w,note:$("#kNote").value.trim(),by:me.name,cashier:me.name,items:cart.map(l=>({...l})),value,synced:false};
     applySale(k,"Konsumsi","Konsumsi "+w+(k.note?" · "+k.note:""));kons.push(k);saveKons();
+    const pb=$("#kPrint").checked;if(+(cfg.konsPrint??1)!==+pb){cfg.konsPrint=pb?1:0;saveCfg()}
+    autoBarista({customer:"STAF "+w,time:k.time,cashier:me.name,items:k.items,kons:w});if(pb&&printer)printLines(konsLines(k));else if(pb)toast("Bukti konsumsi belum dicetak: printer belum tersambung");
     if(cur.id){orders=orders.filter(o=>o.id!==cur.id);saveOrders()}cart=[];cur={id:null,table:"",name:""};
     closeModal();$("#cart").classList.remove("open");renderPos();toast(`Konsumsi ${w} dicatat (${rp(value)})`)};
 };
@@ -1972,7 +1987,8 @@ function renderKons(){
   $("#konsRows").innerHTML=sm.people.map(p=>`<tr><td><b>${esc(p.who)}</b><div class="hint">${esc(p.items)}</div></td><td class="r num">${p.times}</td><td class="r num">${p.qty}</td><td class="r num">${rp(p.value)}</td><td class="r num">${rp(p.hpp)}</td>
     <td class="r"><button class="btn ghost sm" data-kd="${esc(p.who)}">Rincian</button></td></tr>`).join("")||`<tr><td colspan="6" class="hint">Belum ada konsumsi owner atau pegawai di periode ini.</td></tr>`;
   $("#konsRows").querySelectorAll("[data-kd]").forEach(b=>b.onclick=()=>{const w=b.dataset.kd,t=x=>new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
-    modal(`<h3>Konsumsi ${esc(w)}</h3><div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Menu</th><th class="r">Nilai</th><th>Dicatat</th></tr></thead><tbody>${list.filter(k=>k.who===w).reverse().map(k=>`<tr><td class="num">${t(k.time)}</td><td>${esc(k.items.map(i=>i.qty+"× "+i.name).join(", "))}${k.note?`<div class="hint">${esc(k.note)}</div>`:""}</td><td class="r num">${rp(k.value)}</td><td>${esc(k.by)}</td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn ghost" data-close>Tutup</button></div>`)});
+    modal(`<h3>Konsumsi ${esc(w)}</h3><div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Menu</th><th class="r">Nilai</th><th>Dicatat</th><th></th></tr></thead><tbody>${list.filter(k=>k.who===w).reverse().map(k=>`<tr><td class="num">${t(k.time)}</td><td>${esc(k.items.map(i=>i.qty+"× "+i.name).join(", "))}${k.note?`<div class="hint">${esc(k.note)}</div>`:""}</td><td class="r num">${rp(k.value)}</td><td>${esc(k.by)}</td><td><button class="btn ghost sm" data-kp="${k.id}">Cetak</button></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
+    document.querySelectorAll("[data-kp]").forEach(b=>b.onclick=()=>printLines(konsLines(kons.find(x=>x.id===b.dataset.kp))))});
 }
 $("#konsRange").onchange=renderKons;
 // ---------- penjualan per produk (bisa dicetak) ----------
