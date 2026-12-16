@@ -446,6 +446,7 @@ td.r,th.r{text-align:right}
 .kp-atur{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0}.kp-cat{background:var(--surface-2);border-radius:14px;padding:10px 14px}
 .kp-cat-h{display:flex;justify-content:space-between;padding:4px 0 8px}.kp-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 0;border-top:1px dashed var(--line);cursor:pointer}
 @media (max-width:760px){.kp-body{grid-template-columns:1fr;overflow:auto}.kp-menu,.kp-cart{overflow:visible}.sheet.wide{height:auto;max-height:94%}}
+.svold summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600}
 .pickstruk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pickstruk .btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 12px;font-size:16px;border:2px solid var(--line);background:var(--surface-2);color:var(--fg)}.pickstruk .btn span{font-size:30px;line-height:1}.pickstruk .btn small{font-weight:500;font-size:12px;opacity:.75}.pickstruk .btn[aria-pressed="true"]{border-color:var(--ok)}#rPickD{background:#25d366;color:#05310f;border-color:#25d366}
 .imgpick{margin:4px 0 10px}.imgpick img{display:block;max-width:100%;max-height:200px;border-radius:12px;margin:0 0 8px;border:1px solid var(--line)}
 .pwwrap{position:relative}.pwwrap input{width:100%;padding-right:48px}.pweye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px;cursor:pointer}
@@ -504,7 +505,7 @@ td.r,th.r{text-align:right}
           <div><h1 id="storeName">Batang Garing Coffee</h1><div class="sub" id="today"></div></div>
           <div class="clock num" id="clock" aria-label="Jam sekarang"></div>
           <button class="netpill" id="netPill" role="status" title="Status internet"></button>
-          <button class="btn ghost sm" id="posSeal" title="Pindai QR struk pelanggan untuk cek keaslian"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:-3px"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg> Pindai struk</button>
+          <button class="btn ghost sm" id="posSeal" title="Cek keaslian struk pelanggan dengan nomor struk dan kode keaslian"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:-3px"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg> Cek struk</button>
           <button class="btn ghost sm" id="ordersBtn" title="Pesanan belum dibayar">Belum bayar<span class="badge" id="ordersCount" hidden>0</span></button>
           <button class="btn ghost sm" id="quickPrinter" title="Printer struk"><span class="status-dot" id="qpDot"></span><span id="qpText">Sambung printer</span></button>
           <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Cari menu…" autocomplete="off"></label>
@@ -677,7 +678,7 @@ td.r,th.r{text-align:right}
         <thead><tr><th>Bahan</th><th class="r">Keluar</th><th class="r">Sisa</th><th>Status</th></tr></thead>
         <tbody id="useRows"></tbody>
       </table></div>
-      <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0;font-size:16px">🔍 Cek keaslian struk</h3><p class="hint" style="margin:4px 0 0">Pindai QR di struk digital atau ketik nomor struk dan kode keaslian yang tercetak di bawah struk.</p></div><button class="btn primary" id="sealCheck">Cek struk</button></div>
+      <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0;font-size:16px">🔍 Cek keaslian struk</h3><p class="hint" style="margin:4px 0 0">Ketik nomor struk dan kode keaslian yang tercetak di bawah struk (cetak maupun digital).</p></div><button class="btn primary" id="sealCheck">Cek struk</button></div>
       <div class="panel table-wrap"><table>
         <thead><tr><th>No. Struk</th><th>Jam</th><th>Bayar</th><th class="r">Total</th><th>Spreadsheet</th><th></th></tr></thead>
         <tbody id="trxRows"></tbody>
@@ -2534,16 +2535,30 @@ function sealVerify(raw){raw=String(raw||"").trim();let no,code,total=null;const
   if(code!==real)return{ok:false,tr,msg:"Kode keaslian TIDAK COCOK dengan transaksi ini. Struk kemungkinan dipalsukan atau diubah."};
   if(total!=null&&Math.round(tr.total)!==total)return{ok:false,tr,msg:`Total di QR (${rp(total)}) berbeda dengan transaksi asli (${rp(tr.total)}). Struk diubah.`};
   return{ok:true,tr,msg:"Struk ASLI dari kasir Batang Garing."}}
-function sealModal(opt={}){modal(`<h3>🔍 Cek keaslian struk</h3>
-  <div class="field"><label for="svIn">Nomor struk + kode keaslian</label><input id="svIn" placeholder="mis. 261213-AB-001 K7P2-9QXM" autocomplete="off"></div>
-  ${CAN_CAM?`<div class="row"><button class="btn ghost" id="svScan">Pindai QR struk</button></div><div class="scanbox" id="svCam" hidden><video id="svVid" playsinline muted></video></div>`:""}
-  <div id="svRes"></div><div class="row"><button class="btn ghost" data-close>Tutup</button><button class="btn primary" id="svGo">Cek</button></div>`);
-  const show=r=>{const t=r.tr;$("#svRes").innerHTML=`<div class="ownerreq${r.ok?" done":""}" style="${r.ok===null?"border-color:#e6a817;background:#fffaf0":""}"><b>${r.ok?"✅ ASLI":r.ok===null?"⚠️ Perlu kode":"❌ TIDAK VALID"}</b><p class="hint" style="margin:4px 0 0;color:var(--ink)">${esc(r.msg)}</p>
+// Cek keaslian struk: kasir mengetik nomor struk + kode keaslian (QR di struk sekarang untuk ulasan Google).
+// Pindai QR tetap tersedia sebagai pilihan kecil untuk struk lama yang masih ber-QR keaslian.
+function sealModal(opt={}){
+  const recent=trx.filter(t=>!t.sample).slice(-60).reverse().map(t=>t.no);
+  modal(`<h3>🔍 Cek keaslian struk</h3>
+  <p class="hint" style="margin:0">Lihat bagian bawah struk pelanggan: ketik <b>No</b> struk dan <b>Kode keaslian</b>-nya.</p>
+  <div class="form-grid"><div class="field"><label for="svNo">Nomor struk</label><input id="svNo" placeholder="mis. 261216-A-007" autocomplete="off" list="svNos" style="text-transform:uppercase;font-family:var(--f-mono)"><datalist id="svNos">${recent.map(n=>`<option value="${esc(n)}">`).join("")}</datalist></div>
+  <div class="field"><label for="svCode">Kode keaslian</label><input id="svCode" placeholder="XXXX-XXXX" maxlength="9" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;font-family:var(--f-mono);letter-spacing:.08em"></div></div>
+  <div id="svRes"></div>
+  ${CAN_CAM?`<details class="svold"><summary>Struk lama dengan QR keaslian? Pindai di sini</summary><div class="row" style="margin-top:8px"><button class="btn ghost sm" id="svScan">Pindai QR struk lama</button></div><div class="scanbox" id="svCam" hidden><video id="svVid" playsinline muted></video></div></details>`:""}
+  <div class="row"><button class="btn ghost" data-close>Tutup</button><button class="btn primary" id="svGo">Cek keaslian</button></div>`);
+  const show=r=>{const t=r.tr;$("#svRes").innerHTML=`<div class="ownerreq${r.ok?" done":""}" style="${r.ok===null?"border-color:#e6a817;background:#fffaf0":""}"><b style="font-size:18px">${r.ok?"✅ ASLI":r.ok===null?"⚠️ Perlu kode":"❌ TIDAK VALID"}</b><p class="hint" style="margin:4px 0 0;color:var(--ink)">${esc(r.msg)}</p>
     ${t?`<p class="hint" style="margin:8px 0 0">No <b>${esc(t.no)}</b> · ${new Date(t.time).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})} · kasir ${esc(t.cashier||"-")} · total <b>${rp(t.total)}</b> · ${t.items.map(i=>i.qty+"× "+esc(i.name)).join(", ")}</p>`:""}</div>`};
-  $("#svGo").onclick=()=>show(sealVerify($("#svIn").value));$("#svIn").onkeydown=e=>{if(e.key==="Enter")$("#svGo").click()};$("#svIn").focus();
-  if($("#svScan"))$("#svScan").onclick=()=>camScan("#svScan","#svCam","#svVid",r=>{$("#svCam").hidden=true;show(r)},raw=>raw.startsWith("BGS1|")?sealVerify(raw):null,"QR ini bukan QR struk Batang Garing");
-  if(opt.raw){$("#svIn").value=opt.raw;show(sealVerify(opt.raw))}else if(opt.cam&&$("#svScan"))$("#svScan").click()}
-$("#sealCheck").onclick=()=>sealModal();$("#posSeal").onclick=()=>sealModal({cam:true});
+  const no=$("#svNo"),code=$("#svCode");
+  code.oninput=()=>{const v=code.value.toUpperCase().replace(/[^0-9A-Z]/g,"").slice(0,8);code.value=v.length>4?v.slice(0,4)+"-"+v.slice(4):v;$("#svRes").innerHTML=""};
+  no.oninput=()=>{$("#svRes").innerHTML=""};
+  const go=()=>{const n=no.value.trim().toUpperCase(),c=code.value.trim();if(!n){no.focus();return toast("Isi nomor struk")}
+    if(!/^[0-9]{6}-[A-Z0-9]{1,2}-[0-9]{1,4}$/.test(n))return show({ok:false,msg:"Format nomor struk tidak dikenali. Contoh: 261216-A-007."});
+    if(c&&c.replace("-","").length<8){code.focus();return toast("Kode keaslian 8 huruf/angka, mis. K7P2-9QXM")}
+    show(sealVerify(n+" "+c));if(!c)code.focus()};
+  $("#svGo").onclick=go;no.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();code.focus()}};code.onkeydown=e=>{if(e.key==="Enter")go()};no.focus();
+  if($("#svScan"))$("#svScan").onclick=()=>camScan("#svScan","#svCam","#svVid",r=>{$("#svCam").hidden=true;show(r)},raw=>raw.startsWith("BGS1|")?sealVerify(raw):null,"QR ini bukan QR keaslian struk Batang Garing");
+  if(opt.raw){const q=String(opt.raw).split("|");if(q[0]==="BGS1"){no.value=q[1]||"";code.value=q[3]||""}show(sealVerify(opt.raw))}}
+$("#sealCheck").onclick=()=>sealModal();$("#posSeal").onclick=()=>sealModal();
 // ---------- struk digital sebagai gambar JPEG ----------
 // Struk digambar ulang di kanvas dari teks struk yang sama dengan struk cetak (logo di atas), lalu disimpan sebagai JPEG.
 const loadImg=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{if(src!==LOGO){i.onerror=()=>res(null);i.src=LOGO}else res(null)};i.src=src});
