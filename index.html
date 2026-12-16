@@ -651,7 +651,9 @@ td.r,th.r{text-align:right}
         <button class="btn ghost" id="syncNow">Kirim ke Spreadsheet</button>
       </div>
       <div class="kpis">
-        <div class="kpi"><div class="l">Omzet bersih</div><div class="v num" id="kOmzet">Rp0</div></div>
+        <div class="kpi"><div class="l">Pendapatan (omzet bersih)</div><div class="v num" id="kOmzet">Rp0</div></div>
+        <div class="kpi" title="Belanja yang dibayar pakai saldo kartu member. Sudah termasuk pendapatan."><div class="l">Dibayar kartu member</div><div class="v num" id="kSaldoPay">Rp0</div></div>
+        <div class="kpi" title="Uang topup member hari ini. Bukan pendapatan, lihat laporan Topup member."><div class="l">Topup member (bukan pendapatan)</div><div class="v num" id="kTopup">Rp0</div></div>
         <div class="kpi"><div class="l">Refund</div><div class="v num" id="kRefund">Rp0</div></div>
         <div class="kpi"><div class="l">Penjualan Kafe</div><div class="v num" id="kDivKafe">Rp0</div></div>
         <div class="kpi"><div class="l">Penjualan Ice Cream</div><div class="v num" id="kDivIce">Rp0</div></div>
@@ -666,6 +668,12 @@ td.r,th.r{text-align:right}
         <div class="kpis" style="margin-bottom:14px"><div class="kpi"><div class="l">Total pendapatan bersih</div><div class="v num" id="kDayTotal">Rp0</div></div><div class="kpi"><div class="l">Rata-rata per hari buka</div><div class="v num" id="kDayAvg">Rp0</div></div><div class="kpi"><div class="l" id="kDayBestL">Hari tertinggi</div><div class="v num" id="kDayBest">-</div></div></div>
         <div class="daytip" id="dayTip"></div><div class="daychart" id="dayChart" role="img" aria-label="Grafik pendapatan bersih per hari"></div><div class="dayaxis" id="dayAxis"></div>
         <table style="margin-top:14px"><thead><tr><th>Tanggal</th><th class="r">Transaksi</th><th class="r">Penjualan</th><th class="r">Refund</th><th class="r">Pendapatan bersih</th><th class="r">Kafe</th><th class="r">Ice Cream</th><th class="r">Pengeluaran</th><th class="r">Laba kotor</th></tr></thead><tbody id="dayRows"></tbody><tfoot id="dayFoot"></tfoot></table></div>
+      <div class="panel table-wrap" id="topupPanel"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:8px"><h3 style="margin:0;font-size:16px">💳 Laporan topup member</h3>
+        <div class="row" style="gap:8px;flex:0 0 auto"><select id="topRange" style="width:auto;min-width:150px;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="today">Hari ini</option><option value="7">7 hari terakhir</option><option value="month">Bulan ini</option><option value="lastmonth">Bulan lalu</option></select><button class="btn ghost sm" id="topPrint">Cetak</button></div></div>
+        <p class="hint" style="margin:0 0 12px">Topup adalah uang titipan member, <b>bukan pendapatan</b>. Pendapatan baru tercatat saat saldo dipakai membayar belanja.</p>
+        <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Topup masuk</div><div class="v num" id="kTopIn">Rp0</div></div><div class="kpi"><div class="l">Jumlah topup</div><div class="v num" id="kTopN">0</div></div><div class="kpi"><div class="l">Tarik / hangus</div><div class="v num" id="kTopOut">Rp0</div></div><div class="kpi"><div class="l">Dipakai belanja (masuk pendapatan)</div><div class="v num" id="kTopUse">Rp0</div></div><div class="kpi"><div class="l">Total saldo member saat ini</div><div class="v num" id="kTopBal">Rp0</div></div></div>
+        <div class="hint" id="topByMethod" style="margin:0 0 10px"></div>
+        <table><thead><tr><th>Waktu</th><th>Member</th><th>Jenis</th><th>Lewat</th><th class="r">Jumlah</th><th>Kasir</th></tr></thead><tbody id="topRows"></tbody></table></div>
       <div class="panel table-wrap" id="prodPanel"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px"><h3 style="margin:0;font-size:16px">Penjualan per produk</h3>
         <div class="row" style="gap:8px;flex:0 0 auto"><select id="prodRange" style="width:auto;min-width:150px;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="today">Hari ini</option><option value="yday">Kemarin</option><option value="7">7 hari terakhir</option><option value="month">Bulan ini</option><option value="lastmonth">Bulan lalu</option></select><button class="btn primary" id="prodPrint" style="flex:0 0 auto">Cetak</button></div></div>
         <div class="bars" id="bars" style="margin-bottom:14px"></div>
@@ -1513,7 +1521,8 @@ function renderReport(){
   const omzet=list.reduce((a,t)=>a+t.total,0)-rfAmt;$("#kRefund").textContent=rfAmt?"−"+rp(rfAmt):rp(0);
   const dsT=divSales(list,rfToday);$("#kDivKafe").textContent=rp(dsT.Kafe);$("#kDivIce").textContent=rp(dsT["Ice Cream"]);
   $("#repDate").textContent=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  $("#kOmzet").textContent=rp(omzet);$("#kTrx").textContent=list.length;$("#kAvg").textContent=rp(list.length?omzet/list.length:0);
+  $("#kOmzet").textContent=rp(omzet);$("#kSaldoPay").textContent=rp(list.reduce((a,t)=>a+payParts(t).filter(x=>x.m===SALDO).reduce((b,x)=>b+x.a,0),0));
+  $("#kTopup").textContent=rp(deps.filter(d=>d.type==="Isi"&&new Date(d.time).toDateString()===today).reduce((a,d)=>a+d.amount,0));$("#kTrx").textContent=list.length;$("#kAvg").textContent=rp(list.length?omzet/list.length:0);
   $("#kPending").textContent=trx.filter(t=>!t.synced&&!t.sample).length;
   const hpp=list.reduce((a,t)=>a+(t.hpp||0),0);$("#kHpp").textContent=rp(hpp);$("#kLaba").textContent=rp(list.reduce((a,t)=>a+t.sub,0)-hpp-rfToday.reduce((a,r)=>a+r.sub-r.hppBack,0));
   const used=usageSince(new Date(new Date().toDateString()));$("#usePanel").hidden=!bahan.length;
@@ -1523,7 +1532,7 @@ function renderReport(){
     <td>${t.sample?`<span class="pill wait">Contoh</span>`:t.synced?`<span class="pill ok">Terkirim</span>`:`<span class="pill wait">Menunggu</span>`}</td><td class="r"><div class="row" style="justify-content:end;gap:6px"><button class="btn ghost sm" data-r="${t.no}">Struk</button>${!t.sample&&trxRefund(t)<t.total?`<button class="btn ghost sm" data-rfx="${t.no}">Refund</button>`:""}</div></td></tr>`).join("")||`<tr><td colspan="6" class="hint">Belum ada transaksi.</td></tr>`;
   $("#trxRows").querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>showReceipt(trx.find(t=>t.no===b.dataset.r)));
   $("#trxRows").querySelectorAll("[data-rfx]").forEach(b=>b.onclick=()=>refundForm(trx.find(t=>t.no===b.dataset.rfx)));
-  renderExps();renderKons();renderRefunds();renderDays();
+  renderExps();renderKons();renderRefunds();renderDays();renderTopup();
   const isOwner=me&&me.role==="owner";$("#shiftPanel").hidden=!isOwner;
   if(isOwner){const hm=x=>x?new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"Berjalan";
     $("#shiftRows").innerHTML=shifts.slice().reverse().slice(0,30).map(s=>`<tr><td>${esc(s.name)}</td><td class="num">${hm(s.start)}</td><td class="num">${hm(s.end)}</td><td class="r num">${rp(s.openCash)}</td>
@@ -1929,16 +1938,16 @@ function shiftLines(s){
   const multi=DIVS.filter(d=>byDivItems(d).length).length>1;
   return [center(cfg.name),center("STRUK TOTAL TUTUP SHIFT"),line,lr("Kasir",s.name),lr("Buka",t(s.start)),lr("Tutup",t(s.end)),lr("Transaksi",s.trxCount),line,
     ...(items.length?["MENU TERJUAL",...(multi?DIVS.flatMap(d=>byDivItems(d).length?[`[${d}]`,...itemLines(byDivItems(d))]:[]):itemLines(items)),lr("Jumlah item",items.reduce((a,i)=>a+i.qty,0)),line]:[]),
-    "PEMBAYARAN",...Object.entries(s.byMethod).map(([m,v])=>lr(m,n(v))),lr("TOTAL PENJUALAN",n(gross)),...(rfT?[lr("Refund","-"+n(rfT)),lr("TOTAL BERSIH",n(gross-rfT))]:[]),line,
+    "PENDAPATAN",...Object.entries(s.byMethod).map(([m,v])=>lr(m===SALDO?"Kartu member":m,n(v))),lr("TOTAL PENDAPATAN",n(gross)),...(rfT?[lr("Refund","-"+n(rfT)),lr("TOTAL BERSIH",n(gross-rfT))]:[]),line,
     ...(s.byDiv&&s.byDiv["Ice Cream"]?["PER BAGIAN (sblm pajak)",...DIVS.map(d=>lr(d,n(s.byDiv[d]||0))),line]:[]),
     ...(s.refund&&s.refund.n?["REFUND",...s.refund.list.map(r=>lr(r.no+(r.method==="Tunai"?"":"*"),"-"+n(r.amount))),lr("Total refund","-"+n(s.refund.total)),line]:[]),
-    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?["DEPOSIT MEMBER (bukan omzet)",...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>lr("Isi "+m,n(v))),...(s.deposit.tarik?[lr("Tarik saldo","-"+n(s.deposit.tarik))]:[]),...(s.deposit.hangus?[lr("Saldo hangus (hapus)","-"+n(s.deposit.hangus))]:[]),line]:[]),
+    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?["TOPUP MEMBER (bkn pendapatan)",...(s.deposit.isi?[lr(`Topup (${s.deposit.n}x)`,n(s.deposit.isi))]:[]),...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>lr("  "+m,n(v))),...(s.deposit.tarik?[lr("Tarik saldo","-"+n(s.deposit.tarik))]:[]),...(s.deposit.hangus?[lr("Saldo hangus (hapus)","-"+n(s.deposit.hangus))]:[]),line]:[]),
     ...(shiftExps(s).length?["PENGELUARAN",...shiftExps(s).map(x=>lr(x.cat+(x.src==="Laci"?"":"*"),n(x.amount))),lr("Total pengeluaran",n(s.expTotal||0)),line]:[]),
     ...(s.hpp?[lr("Penjualan (tanpa pajak)",n(s.netSales)),lr("HPP",n(s.hpp)),lr("LABA KOTOR",n(s.netSales-s.hpp)),line]:[]),
     ...(s.kode&&s.kode.n?["MEMBER ISTIMEWA",...s.kode.list.map(x=>lr(`${x.name}`.slice(0,W-10),"-"+n(x.disc))),lr(`Potongan (${s.kode.n}x)`,n(s.kode.disc)),line]:[]),
     ...(s.kons&&s.kons.qty?["KONSUMSI OWNER/PEGAWAI",...s.kons.people.map(p=>lr(`${p.who} (${p.qty})`,n(p.value))),lr("Nilai jual",n(s.kons.value)),lr("HPP konsumsi",n(s.kons.hpp)),line]:[]),
     ...(s.usage&&s.usage.length?["STOK KELUAR / SISA",...s.usage.map(u=>lr(u.name,fq(u.qty)+" / "+fq(u.left)+" "+u.unit)),line]:[]),
-    lr("Modal awal",n(s.openCash)),lr("Penjualan tunai",n(s.cashSales)),lr("Pengeluaran dr laci",n(s.expCash||0)),...(s.refund&&s.refund.cash?[lr("Refund tunai",n(s.refund.cash))]:[]),...(s.deposit&&s.deposit.cash?[lr("Deposit member tunai",n(s.deposit.cash))]:[]),
+    lr("Modal awal",n(s.openCash)),lr("Penjualan tunai",n(s.cashSales)),lr("Pengeluaran dr laci",n(s.expCash||0)),...(s.refund&&s.refund.cash?[lr("Refund tunai",n(s.refund.cash))]:[]),...(s.deposit&&s.deposit.cash?[lr("Topup member tunai",n(s.deposit.cash))]:[]),
     lr("Seharusnya di laci",n(s.expected)),lr("Uang dihitung",n(s.counted)),lr("SELISIH",(s.diff>0?"+":"")+n(s.diff)),line,lr("Ditutup oleh",s.closedBy),lr("Dicetak",t(new Date())),...(shiftExps(s).some(x=>x.src!=="Laci")?["* bukan dari laci kasir"]:[]),"",center("Tanda tangan kasir"),"","",center("(____________________)")];
 }
 function showShiftRecap(s){
@@ -2138,6 +2147,29 @@ function renderKons(){
     document.querySelectorAll("[data-kp]").forEach(b=>b.onclick=()=>printLines(konsLines(kons.find(x=>x.id===b.dataset.kp))))});
 }
 $("#konsRange").onchange=renderKons;
+// ---------- laporan topup member: terpisah dari pendapatan ----------
+const PM_LABEL=m=>m===SALDO?"Kartu member (saldo)":m;
+function topRange(){const v=$("#topRange").value,d=new Date(),day=new Date(d.toDateString()),L={today:"Hari ini","7":"7 hari terakhir",month:"Bulan ini",lastmonth:"Bulan lalu"}[v];
+  if(v==="7")return[new Date(day-6*864e5),null,L];if(v==="month")return[new Date(d.getFullYear(),d.getMonth(),1),null,L];
+  if(v==="lastmonth")return[new Date(d.getFullYear(),d.getMonth()-1,1),new Date(d.getFullYear(),d.getMonth(),1),L];return[day,null,L]}
+function topupSummary(){const [from,to,label]=topRange(),inR=x=>{const t=new Date(x.time);return t>=from&&(!to||t<to)},list=deps.filter(inR);
+  const isi=list.filter(d=>d.type==="Isi"),byMethod=isi.reduce((o,d)=>(o[d.method||"-"]=(o[d.method||"-"]||0)+d.amount,o),{});
+  const out=-list.filter(d=>d.type==="Tarik"||d.type==="Hangus").reduce((a,d)=>a+d.amount,0);
+  const use=trx.filter(t=>!t.sample&&inR(t)).reduce((a,t)=>a+payParts(t).filter(x=>x.m===SALDO).reduce((b,x)=>b+x.a,0),0);
+  const bal=members.filter(m=>m.active!==false).reduce((a,m)=>a+Math.max(0,saldoOf(m.id)),0);
+  return {label,list,isi,inn:isi.reduce((a,d)=>a+d.amount,0),byMethod,out,use,bal}}
+function renderTopup(){if(!$("#topupPanel"))return;const S=topupSummary(),t=x=>new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+  $("#kTopIn").textContent=rp(S.inn);$("#kTopN").textContent=S.isi.length;$("#kTopOut").textContent=S.out?"−"+rp(S.out):rp(0);$("#kTopUse").textContent=rp(S.use);$("#kTopBal").textContent=rp(S.bal);
+  $("#topByMethod").innerHTML=Object.keys(S.byMethod).length?"Topup lewat: "+Object.entries(S.byMethod).map(([m,v])=>`<b>${esc(m)}</b> ${rp(v)}`).join(" · "):"";
+  const rows=S.list.filter(d=>d.type!=="Pakai").slice().reverse();
+  $("#topRows").innerHTML=rows.map(d=>`<tr><td class="num">${t(d.time)}</td><td>${esc(d.memberName||"-")}</td><td>${esc(DEP_LABEL[d.type]||d.type)}</td><td>${esc(d.method||"-")}</td><td class="r num">${d.amount<0?"−":""}${rp(Math.abs(d.amount))}</td><td>${esc(d.by||"-")}</td></tr>`).join("")||`<tr><td colspan="6" class="hint">Belum ada topup member di periode ini.</td></tr>`}
+function topupLines(){const S=topupSummary(),W=cfg.paper||32,n=v=>Math.round(v).toLocaleString("id-ID"),line="-".repeat(W);
+  const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
+  const t=x=>new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  return [cfg.name,"LAPORAN TOPUP MEMBER",S.label+" - dicetak "+t(new Date()),line,...S.isi.map(d=>lr(`${t(d.time)} ${String(d.memberName||"").slice(0,W-24)}`,n(d.amount))),...(S.isi.length?[line]:[]),
+    lr(`Topup masuk (${S.isi.length}x)`,n(S.inn)),...Object.entries(S.byMethod).map(([m,v])=>lr("  "+m,n(v))),...(S.out?[lr("Tarik / hangus","-"+n(S.out))]:[]),line,
+    lr("Dipakai belanja",n(S.use)),"(sudah masuk pendapatan)",lr("Saldo member saat ini",n(S.bal)),line,"Topup bukan pendapatan."]}
+$("#topRange").onchange=renderTopup;$("#topPrint").onclick=()=>printLines(topupLines(),useLogo());
 // ---------- penjualan per produk (bisa dicetak) ----------
 function prodRange(){const v=$("#prodRange").value,d=new Date(),day=new Date(d.toDateString()),DAY=864e5;
   if(v==="yday")return[new Date(day-DAY),day,"Kemarin"];
@@ -2732,19 +2764,18 @@ function waText(s){
   const t=x=>new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}),list=shiftExps(s);
   const rfT=s.refund?s.refund.total:0,omzet=Object.values(s.byMethod).reduce((a,v)=>a+v,0)-rfT,d=s.diff;
   return [`*LAPORAN TUTUP SHIFT*`,`*${cfg.name}*`,``,`Kasir: ${s.name}`,`Buka: ${t(s.start)}`,`Tutup: ${t(s.end)}`,``,
-    `*Penjualan* (${s.trxCount} transaksi)`,...Object.entries(s.byMethod).map(([m,v])=>`- ${m}: ${rp(v)}`),...(rfT?[`- Refund (${s.refund.n}): -${rp(rfT)}`,...s.refund.list.map(r=>`  · ${r.no} ${rp(r.amount)} via ${r.method} (${r.reason}, disetujui ${r.by})`)]:[]),`Total${rfT?" bersih":""}: *${rp(omzet)}*`,``,
+    `*Pendapatan* (${s.trxCount} transaksi)`,...Object.entries(s.byMethod).map(([m,v])=>`- ${PM_LABEL(m)}: ${rp(v)}`),...(rfT?[`- Refund (${s.refund.n}): -${rp(rfT)}`,...s.refund.list.map(r=>`  · ${r.no} ${rp(r.amount)} via ${r.method} (${r.reason}, disetujui ${r.by})`)]:[]),`Total${rfT?" bersih":""}: *${rp(omzet)}*`,``,
     ...(s.byDiv&&s.byDiv["Ice Cream"]?[`*Per bagian* (sebelum pajak)`,...DIVS.map(d=>`- ${d}: ${rp(s.byDiv[d]||0)}`),``]:[]),
     `*Pengeluaran* (${list.length})`,...(list.length?list.map(x=>`- ${x.cat}${x.note?" ("+x.note+")":""}: ${rp(x.amount)}${x.src==="Laci"?"":" [bukan dari laci]"}`):["- Tidak ada"]),
     `Total pengeluaran: *${rp(s.expTotal||0)}*`,``,
     ...(s.hpp?[`*HPP & laba*`,`Penjualan (tanpa pajak): ${rp(s.netSales)}`,`HPP bahan: ${rp(s.hpp)}`,`Laba kotor: *${rp(s.netSales-s.hpp)}*`,``]:[]),
     ...(s.usage&&s.usage.length?[`*Stok keluar (sisa)*`,...s.usage.map(u=>`- ${u.name}: ${fq(u.qty)} ${u.unit} (sisa ${fq(u.left)} ${u.unit})`),``]:[]),
-    ...(s.low&&s.low.length?[`*Stok menipis, perlu belanja:*`,...s.low.map(x=>`- ${x}`),``]:[]),
     ...(s.kode&&s.kode.n?[`*Member Istimewa* (${s.kode.n}x, potongan ${rp(s.kode.disc)})`,...s.kode.list.map(x=>`- ${x.name}: ${x.item} ${rp(x.price)} → ${rp(x.to)} (${x.no})`),``]:[]),
     ...(s.kons&&s.kons.qty?[`*Konsumsi owner & pegawai* (${s.kons.qty} item)`,...s.kons.people.map(p=>`- ${p.who}: ${p.items} (${rp(p.value)})`),`Nilai jual: ${rp(s.kons.value)} · HPP: ${rp(s.kons.hpp)}`,``]:[]),
-    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?[`*Deposit member* (bukan omzet)`,...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>`- Isi via ${m}: ${rp(v)}`),...(s.deposit.tarik?[`- Tarik saldo: -${rp(s.deposit.tarik)}`]:[]),...(s.deposit.hangus?[`- Saldo hangus (member dihapus): -${rp(s.deposit.hangus)}`]:[]),``]:[]),
+    ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?[`*Topup member* (laporan terpisah, bukan pendapatan)`,...(s.deposit.isi?[`- ${s.deposit.n}x topup: ${rp(s.deposit.isi)}`]:[]),...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>`  · via ${m}: ${rp(v)}`),...(s.deposit.tarik?[`- Tarik saldo: -${rp(s.deposit.tarik)}`]:[]),...(s.deposit.hangus?[`- Saldo hangus (member dihapus): -${rp(s.deposit.hangus)}`]:[]),``]:[]),
     ...(s.unpaid&&s.unpaid.n?[`*Pesanan belum dibayar:* ${s.unpaid.n} (${rp(s.unpaid.total)})`,``]:[]),
-    `*Kas laci*`,`Modal awal: ${rp(s.openCash)}`,`+ Penjualan tunai: ${rp(s.cashSales)}`,`- Pengeluaran dari laci: ${rp(s.expCash||0)}`,...(s.refund&&s.refund.cash?[`- Refund tunai: ${rp(s.refund.cash)}`]:[]),...(s.deposit&&s.deposit.cash?[`${s.deposit.cash<0?"-":"+"} Deposit member tunai: ${rp(Math.abs(s.deposit.cash))}`]:[]),`= Seharusnya: ${rp(s.expected)}`,`Dihitung kasir: ${rp(s.counted)}`,
-    `Selisih: *${d===0?"PAS":(d>0?"LEBIH ":"KURANG ")+rp(Math.abs(d))}*`,``,`Bersih shift (penjualan - pengeluaran): *${omzet<(s.expTotal||0)?"-":""}${rp(Math.abs(omzet-(s.expTotal||0)))}*`].join("\n");
+    `*Kas laci*`,`Modal awal: ${rp(s.openCash)}`,`+ Penjualan tunai: ${rp(s.cashSales)}`,`- Pengeluaran dari laci: ${rp(s.expCash||0)}`,...(s.refund&&s.refund.cash?[`- Refund tunai: ${rp(s.refund.cash)}`]:[]),...(s.deposit&&s.deposit.cash?[`${s.deposit.cash<0?"-":"+"} Topup member tunai: ${rp(Math.abs(s.deposit.cash))}`]:[]),`= Seharusnya: ${rp(s.expected)}`,`Dihitung kasir: ${rp(s.counted)}`,
+    `Selisih: *${d===0?"PAS":(d>0?"LEBIH ":"KURANG ")+rp(Math.abs(d))}*`,``,`Bersih shift (pendapatan - pengeluaran): *${omzet<(s.expTotal||0)?"-":""}${rp(Math.abs(omzet-(s.expTotal||0)))}*`].join("\n");
 }
 
 // ---------- refund ----------
