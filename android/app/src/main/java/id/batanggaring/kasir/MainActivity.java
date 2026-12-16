@@ -37,7 +37,11 @@ import java.util.Map;
 // lewat jembatan native (NativeBridge) karena WebView tidak punya Web Bluetooth.
 public class MainActivity extends Activity {
     static final int REQ_FILE = 11, REQ_PERM = 12, REQ_CAM = 13;
-    android.webkit.PermissionRequest camReq;
+    // permintaan kamera dari halaman (scan QR & pantau kamera) yang menunggu jawaban izin Android.
+    // Semua dijawab bersama: dulu permintaan kedua membatalkan yang pertama, jadi kamera "ditolak".
+    final List<android.webkit.PermissionRequest> camReqs = new ArrayList<>();
+    boolean camAsking;
+    static final String PREF = "bg", PREF_CAM_ASKED = "camAsked";
 
     WebView web;
     NativeBridge bridge;
@@ -81,6 +85,70 @@ public class MainActivity extends Activity {
 
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(siteUrl);
+
+        // minta izin kamera sekali di awal, supaya scan kartu & pantau kamera langsung jalan
+        if (!hasCam() && !getSharedPreferences(PREF, MODE_PRIVATE).getBoolean(PREF_CAM_ASKED, false))
+            web.postDelayed(this::askCam, 1500);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // kembali dari Pengaturan: beri tahu halaman kalau izin kamera berubah
+        if (bridge != null) bridge.event(hasCam() ? "camok" : "camno");
+    }
+
+    boolean hasCam() {
+        return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    // "granted" = boleh, "ask" = belum/bisa ditanya lagi, "blocked" = ditolak permanen (harus lewat Pengaturan)
+    String camState() {
+        if (hasCam()) return "granted";
+        boolean asked = getSharedPreferences(PREF, MODE_PRIVATE).getBoolean(PREF_CAM_ASKED, false);
+        return asked && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) ? "blocked" : "ask";
+    }
+
+    void askCam() {
+        if (hasCam()) { answerCam(true); return; }
+        if ("blocked".equals(camState())) { answerCam(false); camSettingsDialog(); return; }
+        if (camAsking) return; // dialog izin sudah tampil: jawabannya dipakai untuk semua permintaan
+        camAsking = true;
+        getSharedPreferences(PREF, MODE_PRIVATE).edit().putBoolean(PREF_CAM_ASKED, true).apply();
+        requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
+    }
+
+    void answerCam(boolean ok) {
+        String[] cam = {android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE};
+        for (android.webkit.PermissionRequest r : camReqs) {
+            try { if (ok) r.grant(cam); else r.deny(); } catch (Exception ignored) { }
+        }
+        camReqs.clear();
+    }
+
+    // izin kamera ditolak permanen: Android tidak mau menampilkan dialog izin lagi, jadi arahkan ke Pengaturan
+    android.app.AlertDialog camDlg;
+    void camSettingsDialog() {
+        if (isFinishing() || (camDlg != null && camDlg.isShowing())) return;
+        camDlg = new android.app.AlertDialog.Builder(this)
+                .setTitle("Izin kamera ditolak")
+                .setMessage("Kamera dipakai untuk scan kartu member dan pantau kamera.\n\n"
+                        + "Buka Pengaturan → Izin → Kamera, lalu pilih \"Izinkan saat aplikasi digunakan\" "
+                        + "(jangan \"Hanya kali ini\", karena izinnya hilang setiap aplikasi ditutup).")
+                .setPositiveButton("Buka Pengaturan", (d, w) -> openAppSettings())
+                .setNegativeButton("Nanti", null)
+                .show();
+    }
+
+    void openAppSettings() {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            bridge.toast("Buka Pengaturan → Aplikasi → Kasir Batang Garing → Izin → Kamera");
+        }
     }
 
     @Override
@@ -172,13 +240,12 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         if (req == REQ_CAM) {
-            // kamera untuk scan kartu member
-            android.webkit.PermissionRequest pr = camReq;
-            camReq = null;
-            if (pr == null) return;
-            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED)
-                pr.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-            else pr.deny();
+            // kamera untuk scan kartu member & pantau kamera
+            camAsking = false;
+            boolean ok = hasCam();
+            answerCam(ok);
+            bridge.event(ok ? "camok" : "camno");
+            if (!ok && "blocked".equals(camState()) && res.length > 0) camSettingsDialog();
             return;
         }
         if (req != REQ_PERM) return;
@@ -269,12 +336,14 @@ public class MainActivity extends Activity {
                 for (String x : r.getResources())
                     if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) video = true;
                 if (!video || !isOwnPage(r.getOrigin().buildUpon().path(Uri.parse(siteUrl).getPath()).build())) { r.deny(); return; }
-                String[] cam = {android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE};
-                if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) { r.grant(cam); return; }
-                if (camReq != null) camReq.deny();
-                camReq = r;
-                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
+                camReqs.add(r);
+                askCam();
             });
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(android.webkit.PermissionRequest r) {
+            camReqs.remove(r);
         }
 
         // <input type="file"> (muat file menu / pulihkan cadangan)
