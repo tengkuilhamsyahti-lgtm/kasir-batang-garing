@@ -431,7 +431,7 @@ td.r,th.r{text-align:right}
 .rdig,.rhead,.ralt,.rprev{min-width:0}.rdig .wabox{flex-wrap:wrap}.rdig .wabox input{flex:1 1 100%;background:#fff;font-size:17px;padding:13px 12px}.rdig .wabox #rWa{flex:1;font-size:16px;padding:13px 16px;font-weight:700}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rdig{background:#0f2a1b}:root:not([data-theme="light"]) .rdig .wabox input{background:var(--bg)}}:root[data-theme="dark"] .rdig{background:#0f2a1b}:root[data-theme="dark"] .rdig .wabox input{background:var(--bg)}
 .rdig .pill{background:#25d366;color:#05310f}
-.ralt{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ralt:empty{display:none}.ralt .btn{padding:12px}
+.ralt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.ralt:empty{display:none}.ralt .btn{padding:12px}
 .rprev summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:14px;text-align:center;list-style:none;padding:4px}.rprev summary::-webkit-details-marker{display:none}.rprev summary::after{content:" ▾"}.rprev[open] summary::after{content:" ▴"}.rprev .receipt{margin-top:8px}
 .rnext{width:100%;padding:15px;font-size:17px}
 .pickstruk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pickstruk .btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 12px;font-size:16px;border:2px solid var(--line);background:var(--surface-2);color:var(--fg)}.pickstruk .btn span{font-size:30px;line-height:1}.pickstruk .btn small{font-weight:500;font-size:12px;opacity:.75}.pickstruk .btn[aria-pressed="true"]{border-color:var(--ok)}#rPickD{background:#25d366;color:#05310f;border-color:#25d366}
@@ -1188,6 +1188,7 @@ function baristaLines(o,st){
 function baristaNew(lines){const out=[];lines.forEach(l=>{const q=l.qty-(l.tk||0);if(q>0)out.push({...l,qty:q});l.tk=l.qty});return out}
 const baristaAuto=()=>(cfg.barista||"auto")==="auto";
 // struk pesanan dipisah: minuman ke barista, makanan ke dapur (hanya yang ada isinya). Antrean printer menjaga urutannya.
+const hasSt=(items,st)=>items.some(i=>i.qty>0&&stOf(i)===st);
 function printPrep(o){["bar","dapur"].forEach(st=>{if(o.items.some(i=>i.qty>0&&stOf(i)===st))printLines(baristaLines(o,st))})}
 function autoBarista(o){if(!baristaAuto())return;if(!printer&&!btDev&&!(APP&&appBtSaved()))return toast("Struk barista & dapur belum dicetak: printer belum tersambung");printPrep(o)}
 function wrap(s,W){const words=String(s).split(" ");const res=[];let cur="";words.forEach(w=>{if((cur+" "+w).trim().length>W){if(cur)res.push(cur);cur=w}else cur=(cur+" "+w).trim()});if(cur)res.push(cur);return res}
@@ -1203,11 +1204,11 @@ function showReceipt(tr,fresh){
     ${fresh&&cashOf(tr)?`<div class="change"><span>Kembalian</span><b class="num">${rp(tr.change)}</b></div>`:""}
     ${tr.sample?"":`<div class="rdig"><div class="rdig-h"><b>💬 Kirim struk digital</b>${fresh?`<span class="pill ok">Disarankan</span>`:""}</div>
       <p class="hint" style="margin:0">Struk gambar ke WhatsApp pelanggan, hemat kertas &amp; tidak hilang.</p>${waBox("rWa",trxPhone(tr),1)}</div>`}
-    <div class="ralt">${tr.sample?"":`<button class="btn ghost" id="rPrint">🖨️ ${pick?"Cetak struk fisik":"Cetak struk"}</button><button class="btn ghost" id="rBar">☕ Struk barista &amp; dapur</button>`}${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}</div>
+    <div class="ralt">${tr.sample?"":`<button class="btn ghost" id="rPrint">🖨️ ${pick?"Cetak struk fisik":"Cetak struk"}</button>${hasSt(tr.items,"bar")?`<button class="btn ghost" id="rBar">☕ Struk barista</button>`:""}${hasSt(tr.items,"dapur")?`<button class="btn ghost" id="rKit">🍳 Struk dapur</button>`:""}`}${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}</div>
     <details class="rprev"${fresh?"":" open"}><summary>Lihat struk</summary><div class="receipt">${rlogo()}${esc(txt)}</div></details>
     <button class="btn primary rnext" data-close>${fresh?"Pesanan baru":"Tutup"}</button>`);
   if($("#rPrint"))$("#rPrint").onclick=()=>{printReceipt(tr,!fresh);if(pick)$("#rPrint").textContent="🖨️ Dicetak · cetak lagi"};
-  if($("#rBar"))$("#rBar").onclick=()=>printPrep({...tr,re:true});if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
+  if($("#rBar"))$("#rBar").onclick=()=>printLines(baristaLines({...tr,re:true},"bar"));if($("#rKit"))$("#rKit").onclick=()=>printLines(baristaLines({...tr,re:true},"dapur"));if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
   waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr)},(n,text)=>sendReceiptImg(tr,!fresh,n,text));
   if(pick&&!waNum(trxPhone(tr))&&$("#rWaN"))setTimeout(()=>$("#rWaN").focus(),80);
   if(fresh&&ap==="print"&&printer)printReceipt(tr);
@@ -2005,12 +2006,12 @@ function ordersList(){
       <div class="top"><b style="font-size:17px">${esc(tableLabel(o.table))}${o.name?" · "+esc(o.name):""}</b><span class="pill unpaid">BELUM BAYAR</span></div>
       <div class="its">${o.items.map(i=>`${i.qty}× ${esc(i.name)}`).join(", ")}</div>
       <div class="top"><span class="hint">${ago(o.updated||o.time)}${o.by?" · "+esc(o.by):""}</span><b class="num">${rp(orderTotal(o))}</b></div>
-      <div class="row"><button class="btn ghost sm" data-bar="${o.id}">Struk barista &amp; dapur</button><button class="btn ghost sm" data-bill="${o.id}">Cetak tagihan</button><button class="btn ghost sm" data-open="${o.id}">Buka / tambah</button><button class="btn primary sm" data-pay="${o.id}">Bayar</button>${owner?`<button class="btn danger sm" data-del="${o.id}">Batalkan</button>`:""}</div>
+      <div class="row">${hasSt(o.items,"bar")?`<button class="btn ghost sm" data-bar="${o.id}" data-st="bar">Struk barista</button>`:""}${hasSt(o.items,"dapur")?`<button class="btn ghost sm" data-bar="${o.id}" data-st="dapur">Struk dapur</button>`:""}<button class="btn ghost sm" data-bill="${o.id}">Cetak tagihan</button><button class="btn ghost sm" data-open="${o.id}">Buka / tambah</button><button class="btn primary sm" data-pay="${o.id}">Bayar</button>${owner?`<button class="btn danger sm" data-del="${o.id}">Batalkan</button>`:""}</div>
     </div>`).join("")||`<p class="empty">Semua pesanan sudah dibayar.</p>`}</div>
     <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>loadOrder(b.dataset.open));
   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>loadOrder(b.dataset.pay,true));
-  document.querySelectorAll("[data-bar]").forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.bar);printPrep({table:o.table,customer:o.name,time:o.time,cashier:o.by,items:o.items,re:true})});
+  document.querySelectorAll("[data-bar]").forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.bar);printLines(baristaLines({table:o.table,customer:o.name,time:o.time,cashier:o.by,items:o.items,re:true},b.dataset.st))});
   document.querySelectorAll("[data-bill]").forEach(b=>b.onclick=()=>printLines(billLines(orders.find(o=>o.id===b.dataset.bill))));
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin batalkan?";return}
     orders=orders.filter(o=>o.id!==b.dataset.del);saveOrders();if(cur.id===b.dataset.del){cart=[];cur={id:null,table:"",name:""}}renderPos();ordersList();toast("Pesanan dibatalkan")});
