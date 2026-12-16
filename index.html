@@ -2874,6 +2874,8 @@ const cardLink=m=>BGCard.link(KARTU_URL,m,{pct:memberPct(m),store:cfg.name,addr:
 async function cardSheet(front,back){const ld=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
   const [a,b]=await Promise.all([ld(front),ld(back)]),pad=40,c=document.createElement("canvas");c.width=a.width+pad*2;c.height=a.height+b.height+pad*3;
   const x=c.getContext("2d");x.fillStyle="#ffffff";x.fillRect(0,0,c.width,c.height);x.drawImage(a,pad,pad);x.drawImage(b,pad,a.height+pad*2);return c.toDataURL("image/png")}
+// nomor sudah pernah dikirimi WhatsApp dari kasir ini (kartu atau struk), jadi sudah ada di daftar chat
+const waKnown=(m,wa)=>!!m.waChatAt||!!(contacts||[]).find(c=>c.id===wa&&c.sends>0);
 async function sendCardImg(m,front,back,wa,cap,fallbackText){const name=`kartu-member-${normCode(m.code).slice(0,6)}.png`;
   try{const url=await cardSheet(front,back);
     if(APP&&APP.shareImage){await nat("shareImage",wa,url.split(",")[1],cap,name);return true}
@@ -2904,11 +2906,13 @@ async function cardModal(id,fresh){
   let chatOpen=false;
   $("#cWa").onclick=once(async function(){if(!wa)return;const benefit=isIst(m)?`Sebagai Member Istimewa: ${istRule()}`:`Anda mendapat diskon ${memberPct(m)}% setiap transaksi.`;
     const cap=`Halo ${m.name}, terima kasih sudah menjadi member ${m.tier} ${cfg.name}! ${benefit}\n\nIni kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.\n\n🔒 *Mohon dirahasiakan:* nomor kartu dan QR ini adalah kunci saldo deposit dan diskon Anda. Jangan dibagikan atau difoto untuk orang lain. Kalau kartu hilang, segera hubungi kami untuk ganti nomor kartu.`;
-    // Di APK: buka dulu chat nomor pelanggan (pesan sambutan terisi). Setelah pesan itu terkirim, nomor sudah
-    // ada di daftar chat WhatsApp, jadi gambar kartu langsung masuk ke chat itu tanpa mencari kontak lagi.
-    if(APP&&APP.openWaChat&&!chatOpen){try{await nat("openWaChat",wa,cap);chatOpen=true;this.textContent="Langkah 2: kirim gambar kartu";
-      const h=$("#cWaHint");h.hidden=false;h.textContent=`WhatsApp dibuka di chat ${m.name} (+${wa}). Kirim pesannya, lalu kembali ke sini dan ketuk Langkah 2 untuk mengirim gambar kartu ke chat yang sama.`;return}catch(e){console.warn(e)}}
-    await sendCardImg(m,front,back,wa,chatOpen?`Kartu member ${m.tier} ${cfg.name} atas nama ${m.name} (depan & belakang).`:cap,()=>cap.replace("Ini kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.",`Kartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar.`))});
+    // Gambar kartu + deskripsi dikirim sebagai SATU pesan (deskripsi jadi keterangan gambar).
+    // WhatsApp hanya langsung membuka chat pelanggan (extra jid) kalau nomornya sudah ada di daftar chat.
+    // Nomor yang belum pernah di-chat: buka dulu chatnya dengan sapaan singkat, baru kartu + deskripsi menyusul.
+    if(APP&&APP.openWaChat&&!chatOpen&&!waKnown(m,wa)){try{await nat("openWaChat",wa,`Halo ${m.name} 👋 Ini dari ${cfg.name}. Kartu member Anda kami kirim setelah pesan ini.`);chatOpen=true;
+      m.waChatAt=new Date().toISOString();saveMembers();this.textContent="Langkah 2: kirim kartu + keterangan";
+      const h=$("#cWaHint");h.hidden=false;h.textContent=`Nomor ${m.name} (+${wa}) belum pernah di-chat, jadi WhatsApp dibuka di chatnya dulu dengan sapaan singkat. Kirim sapaannya, kembali ke sini, lalu ketuk Langkah 2: kartu dan keterangannya terkirim dalam satu pesan ke chat yang sama.`;return}catch(e){console.warn(e)}}
+    if(await sendCardImg(m,front,back,wa,cap,()=>cap.replace("Ini kartu member Anda (depan & belakang). Simpan gambarnya di galeri HP, lalu tunjukkan QR kartu ke kasir sebelum membayar.",`Kartu member digital Anda:\n${link}\n\nTunjukkan kartu ini ke kasir sebelum membayar.`))&&!m.waChatAt){m.waChatAt=new Date().toISOString();saveMembers()}});
   if($("#cOwner"))$("#cOwner").onclick=once(async()=>{if(await notifyOwner(m,fresh.dep,true,fresh.proof)){$("#cOwner").textContent="Owner sudah dikabari ✓";if(fresh.dep)saveDeps();m.ownerPending=false;m.ownerAt=new Date().toISOString();saveMembers();$("#cOwnerBox").classList.add("done");$("#cClose").disabled=false;$("#cClose").textContent="Tutup";renderMembers()}});
   $("#cCopy").onclick=()=>copyText(link).then(()=>toast("Tautan kartu disalin"),()=>toast("Gagal menyalin"));
   $("#cSave").onclick=once(async()=>{try{const f=normCode(m.code);const p=await savePng(`kartu-${f}-depan.png`,front);await savePng(`kartu-${f}-belakang.png`,back);toast("Gambar kartu disimpan: "+String(p).replace(/[^/]*$/,"")+" (depan & belakang)")}catch(e){toast(e.message||"Gagal menyimpan gambar")}});
