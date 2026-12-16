@@ -701,6 +701,9 @@ td.r,th.r{text-align:right}
           <div class="field"><label for="sAfterPay">Setelah kasir menekan Bayar</label><select id="sAfterPay"><option value="pick">Tampilkan pilihan: cetak struk fisik atau kirim struk digital</option><option value="print">Langsung cetak struk fisik</option><option value="none">Tidak melakukan apa-apa</option></select></div>
           <div class="field"><label for="sAutoPrint">Cetak otomatis bukti deposit</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
           <div class="field"><label for="sRcpt">Struk pelanggan dicetak</label><select id="sRcpt"><option value="short">Ringkas (hemat kertas)</option><option value="full">Lengkap (seperti dulu)</option></select></div>
+          <div class="field"><label for="sRcptQr">QR di struk cetak</label><select id="sRcptQr"><option value="review">Ajakan ulasan Google</option><option value="seal">Cek keaslian struk</option></select><span class="hint">Kode keaslian tetap tercetak sebagai teks; struk WhatsApp tetap memakai QR keaslian.</span></div>
+          <div class="field"><label for="sReviewUrl">Link ulasan Google</label><input id="sReviewUrl" autocomplete="off" inputmode="url"></div>
+          <div class="field"><label for="sReviewMsg">Kalimat ajakan ulasan</label><input id="sReviewMsg" autocomplete="off"></div>
           <div class="field"><label for="sBarista">Struk barista (daftar menu yang harus dibuat, tanpa harga)</label><select id="sBarista"><option value="auto">Cetak otomatis saat Simpan / Bayar</option><option value="off">Tidak (cetak manual dari layar struk)</option></select></div>
           <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="text">Teks biasa (huruf besar, logo, kode keaslian)</option><option value="img">Gambar modern (watermark &amp; QR, huruf lebih kecil)</option></select></div>
           <div class="field"><label for="sLogo">Logo di atas struk</label><select id="sLogo"><option value="1">Tampilkan</option><option value="0">Tidak</option></select></div>
@@ -1207,6 +1210,13 @@ function qrRaster(text,small){if(typeof qrcode!=="function"||!text)return null;c
   cell=Math.max(3,Math.floor(W*(small?.34:.45)/(n+2))),sz=cell*(n+2),bw=Math.ceil(sz/8),out=new Uint8Array(bw*sz);
   for(let y=0;y<sz;y++)for(let x=0;x<sz;x++){const r=Math.floor(y/cell)-1,c=Math.floor(x/cell)-1;if(r>=0&&c>=0&&r<n&&c<n&&q.isDark(r,c))out[y*bw+(x>>3)]|=0x80>>(x&7)}
   return {bw,h:sz,data:out,n,cell}}
+// QR di struk cetak: teks biasa = QR keaslian; objek {t,pre,cap} = QR lain (mis. ulasan Google) dengan ajakan di atasnya
+const qrParts=(qr,small)=>typeof qr==="string"?{t:qr,pre:[],cap:small?"Pindai untuk cek keaslian":"Pindai di kasir untuk cek keaslian"}:qr;
+// Ajakan memberi ulasan Google: QR di struk cetak mengarah ke halaman ulasan Batang Garing (bisa diubah di Atur → Printer struk)
+const REVIEW_URL="https://share.google/cjUpsgazER5OlnjmJ",REVIEW_MSG="Suka kopinya? Beri ulasan bintang 5 untuk Batang Garing di Google ya!";
+const qrReview=()=>(cfg.rcptQr||"review")==="review"&&(cfg.reviewUrl??REVIEW_URL);
+function reviewQr(){const W=+cfg.paper;return {t:cfg.reviewUrl??REVIEW_URL,pre:wrap(cfg.reviewMsg??REVIEW_MSG,W),cap:"Pindai untuk beri ulasan Google"}}
+const rcptQr=tr=>tr.sample?"":qrReview()?reviewQr():sealOf(tr)?sealQr(tr):"";
 function escpos(lines,withLogo,qr,small){
   const enc=s=>Array.from(s.normalize("NFD").replace(/[̀-ͯ]/g,""),c=>{const k=c.charCodeAt(0);return k<128?k:63});
   const b=[0x1b,0x40];
@@ -1220,8 +1230,9 @@ function escpos(lines,withLogo,qr,small){
     if(i===0)b.push(0x1d,0x21,0x00,0x1b,0x45,0,0x1b,0x61,0);
     else if(big)b.push(0x1d,0x21,0x00,0x1b,0x45,0);
   });
-  if(qr){const r=qrRaster(qr,small);if(r){b.push(0x0a,0x1b,0x61,1,0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,r.h&255,r.h>>8);for(let i=0;i<r.data.length;i++)b.push(r.data[i]);
-    b.push(0x0a,...enc(small?"Pindai untuk cek keaslian":"Pindai di kasir untuk cek keaslian"),0x0a,0x1b,0x61,0)}}
+  if(qr){const Q=qrParts(qr,small),r=qrRaster(Q.t,small);if(r){b.push(0x0a,0x1b,0x61,1);Q.pre.forEach(l=>b.push(...enc(l),0x0a));
+    b.push(0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,r.h&255,r.h>>8);for(let i=0;i<r.data.length;i++)b.push(r.data[i]);
+    b.push(0x0a,...enc(Q.cap),0x0a,0x1b,0x61,0)}}
   b.push(0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00); // potong kertas (kalau printer punya cutter)
   return new Uint8Array(b);
 }
@@ -1231,7 +1242,7 @@ const printImg=()=>cfg.printMode==="img"; // bawaan: teks biasa (huruf printer b
 // antrean cetak: tiap kiriman ke printer menunggu kiriman sebelumnya selesai (mis. struk barista lalu struk pelanggan)
 let printQ=Promise.resolve();
 const pwrite=data=>{const p=printQ.catch(()=>{}).then(()=>{if(!printer)throw new Error("Printer terputus");return printer.write(data)});printQ=p;return p};
-async function printReceipt(tr,copy){const qr=!tr.sample&&sealOf(tr)?sealQr(tr):"",sh=compactRcpt();if(!printImg()||tr.sample)return printLines(receiptText(tr,copy,sh),useLogo(),qr,sh);
+async function printReceipt(tr,copy){const qr=rcptQr(tr),sh=compactRcpt();if(!printImg()||tr.sample)return printLines(receiptText(tr,copy,sh),useLogo(),qr,sh);
   let r;try{r=await receiptRaster(tr,copy)}catch(e){console.warn(e);return printLines(receiptText(tr,copy,sh),useLogo(),qr,sh)}
   if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
   if(!printer&&APP&&appBtSaved())await appBtAttach(appBtSaved(),true).catch(()=>{});
@@ -1247,8 +1258,8 @@ async function printLines(lines,withLogo,qr,small){
     // koneksi Bluetooth sering putus saat printer/tablet hemat daya: sambung ulang sekali lalu coba lagi
     if(btDev)try{await btAttach(btDev,true);await pwrite(escpos(lines,withLogo,qr,small));toast("Struk dicetak");return}catch(e2){}
     toast("Printer terputus, cetak lewat browser");printer=null;setPrinterUi()}}
-  let qi="";if(qr){const q=qrRaster(qr);if(q){const c=document.createElement("canvas");c.width=c.height=q.h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,q.h,q.h);x.fillStyle="#000";
-    for(let y=0;y<q.h;y++)for(let i=0;i<q.h;i++)if(q.data[y*q.bw+(i>>3)]&(0x80>>(i&7)))x.fillRect(i,y,1,1);qi=`<div style="text-align:center;margin-top:6px"><img src="${c.toDataURL()}" alt="" style="width:45%;image-rendering:pixelated"><br>Pindai di kasir untuk cek keaslian</div>`}}
+  let qi="";if(qr){const Q=qrParts(qr,small),q=qrRaster(Q.t);if(q){const c=document.createElement("canvas");c.width=c.height=q.h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,q.h,q.h);x.fillStyle="#000";
+    for(let y=0;y<q.h;y++)for(let i=0;i<q.h;i++)if(q.data[y*q.bw+(i>>3)]&(0x80>>(i&7)))x.fillRect(i,y,1,1);qi=`<div style="text-align:center;margin-top:6px;white-space:normal">${Q.pre.filter(Boolean).map(esc).join(" ")}<br><img src="${c.toDataURL()}" alt="" style="width:45%;image-rendering:pixelated"><br>${esc(Q.cap)}</div>`}}
   $("#printArea").innerHTML=(withLogo?`<img src="logo-kartu.svg" alt=""${small?' style="width:16mm"':""}>`:"")+esc(lines.map(unBig).join("\n"))+qi;
   if(APP)return APP.print(); // dialog cetak Android membaca halaman belakangan, jadi isi struk tidak dihapus
   try{window.print()}catch(e){}
@@ -1480,8 +1491,8 @@ function renderReport(){
 }
 
 // ---------- pengaturan ----------
-function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAfterPay").value=cfg.afterPay||"pick";$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=cfg.printMode==="img"?"img":"text";$("#sRcpt").value=cfg.rcpt||"short";$("#sBarista").value=cfg.barista||"auto";$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
-$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,afterPay:$("#sAfterPay").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printMode:$("#sPrintImg").value,rcpt:$("#sRcpt").value,barista:$("#sBarista").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
+function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAfterPay").value=cfg.afterPay||"pick";$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=cfg.printMode==="img"?"img":"text";$("#sRcpt").value=cfg.rcpt||"short";$("#sRcptQr").value=cfg.rcptQr||"review";$("#sReviewUrl").value=cfg.reviewUrl??REVIEW_URL;$("#sReviewMsg").value=cfg.reviewMsg??REVIEW_MSG;$("#sBarista").value=cfg.barista||"auto";$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
+$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,afterPay:$("#sAfterPay").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printMode:$("#sPrintImg").value,rcpt:$("#sRcpt").value,rcptQr:$("#sRcptQr").value,reviewUrl:$("#sReviewUrl").value.trim(),reviewMsg:$("#sReviewMsg").value.trim()||REVIEW_MSG,barista:$("#sBarista").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
 $("#sDev").onchange=()=>{const v=$("#sDev").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2);if(v){store.set("devcode",v);toast("Kode perangkat: "+v)}$("#sDev").value=devCode();renderPos()};
 $("#testSheet").onclick=async()=>{const url=$("#sSheet").value.trim(),key=$("#sKey").value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(url))return shUi("URL Web App harus seperti https://script.google.com/macros/s/…/exec");
   shUi("Mengetes…");$("#shDot").classList.remove("bad");
