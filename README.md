@@ -127,6 +127,19 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - Nama customer tercetak di struk, tampil di daftar pesanan belum bayar, dan masuk ke spreadsheet (kolom Nama pemesan).
 - Logo Batang Garing tercetak di atas struk (printer thermal Bluetooth/USB lewat perintah gambar ESC/POS, atau lewat dialog cetak browser). Bisa dimatikan di **Atur → Printer → Logo di atas struk**.
 
+## Struk barista & struk pelanggan ringkas
+
+![Contoh struk](docs/struk-barista/contoh-struk.png)
+
+- **Struk barista:** setiap pesanan mencetak struk pendek untuk barista: meja/bawa pulang + nama, no struk, jam, kasir, lalu daftar menu (huruf tebal & tinggi) dengan jumlahnya, tanpa harga. Tercetak otomatis saat **Simpan** (bayar nanti) atau **Bayar**, sebelum struk pelanggan.
+- **Pesanan ditambah:** kalau meja yang belum bayar ditambah menu, struk barista berikutnya hanya berisi tambahannya (bertanda *TAMBAHAN*). Saat dibayar, menu yang sudah dicetak tidak dicetak lagi.
+- **Catatan menu:** ketuk *+ catatan* di bawah menu pada daftar pesanan (pilihan cepat: kurang manis, tanpa gula, es sedikit, tanpa es, panas, extra shot, atau ketik sendiri). Catatan tercetak di bawah menu di struk barista.
+- **Cetak ulang:** tombol **Struk barista** di layar struk dan di daftar Belum bayar.
+- **Struk pelanggan ringkas (hemat kertas, ±30% lebih pendek):** no + tanggal + jam satu baris, kasir + meja satu baris, satu baris per menu (`2x Nama ... jumlah`), Subtotal hanya bila ada diskon/pajak, tunai & kembali satu baris, logo dan QR lebih kecil. Kode keaslian tetap ada.
+- Atur di **Atur → Printer struk**: *Struk pelanggan dicetak* (Ringkas / Lengkap) dan *Struk barista* (Cetak otomatis / Tidak). Tanpa printer tersambung, struk barista otomatis dilewati (cetak manual dari layar struk).
+- **QR ulasan Google:** QR di struk cetak sekarang mengarah ke halaman ulasan Google Batang Garing, dengan kalimat ajakan di atasnya. Link dan kalimatnya bisa diubah di **Atur → Printer struk** (*QR di struk cetak*: Ajakan ulasan Google / Cek keaslian struk). Kode keaslian tetap tercetak sebagai teks dan masih bisa dicek lewat **Cek struk** dengan mengetik nomor struk dan kodenya. Struk WhatsApp tetap memakai QR keaslian.
+- Struk di layar dan struk digital WhatsApp tetap versi lengkap. Model struk cetak *Gambar modern* belum ikut diringkas.
+
 ## Struk total tutup shift
 
 - Saat shift ditutup, struk total otomatis tercetak kalau printer tersambung (bisa dimatikan di **Atur → Printer**). Kalau belum tersambung, ketuk **Cetak struk total** di layar rekap.

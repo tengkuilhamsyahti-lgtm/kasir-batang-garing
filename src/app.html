@@ -89,6 +89,9 @@ button{cursor:pointer}
 .line .n{font-weight:600}
 .line .s{color:var(--muted);font-size:13px;font-family:var(--f-mono)}
 .line .t{font-family:var(--f-mono);font-weight:600;text-align:right}
+.line .notebtn{border:0;background:none;padding:0;margin-left:6px;font:600 13px var(--f-ui);color:var(--brand);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.line .notebtn.has{color:var(--chili);text-decoration:none}
+.notechips{display:flex;flex-wrap:wrap;gap:8px}
 .step{display:flex;align-items:center;gap:6px;justify-self:end}
 .step button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);font-weight:800}
 .step span{min-width:22px;text-align:center;font-weight:700}
@@ -609,6 +612,11 @@ td.r,th.r{text-align:right}
           <div class="field"><label for="sPaper">Lebar kertas</label><select id="sPaper"><option value="32">58 mm (32 karakter)</option><option value="48">80 mm (48 karakter)</option></select></div>
           <div class="field"><label for="sAfterPay">Setelah kasir menekan Bayar</label><select id="sAfterPay"><option value="pick">Tampilkan pilihan: cetak struk fisik atau kirim struk digital</option><option value="print">Langsung cetak struk fisik</option><option value="none">Tidak melakukan apa-apa</option></select></div>
           <div class="field"><label for="sAutoPrint">Cetak otomatis bukti deposit</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
+          <div class="field"><label for="sRcpt">Struk pelanggan dicetak</label><select id="sRcpt"><option value="short">Ringkas (hemat kertas)</option><option value="full">Lengkap (seperti dulu)</option></select></div>
+          <div class="field"><label for="sRcptQr">QR di struk cetak</label><select id="sRcptQr"><option value="review">Ajakan ulasan Google</option><option value="seal">Cek keaslian struk</option></select><span class="hint">Kode keaslian tetap tercetak sebagai teks; struk WhatsApp tetap memakai QR keaslian.</span></div>
+          <div class="field"><label for="sReviewUrl">Link ulasan Google</label><input id="sReviewUrl" autocomplete="off" inputmode="url"></div>
+          <div class="field"><label for="sReviewMsg">Kalimat ajakan ulasan</label><input id="sReviewMsg" autocomplete="off"></div>
+          <div class="field"><label for="sBarista">Struk barista (daftar menu yang harus dibuat, tanpa harga)</label><select id="sBarista"><option value="auto">Cetak otomatis saat Simpan / Bayar</option><option value="off">Tidak (cetak manual dari layar struk)</option></select></div>
           <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="text">Teks biasa (huruf besar, logo, kode keaslian)</option><option value="img">Gambar modern (watermark &amp; QR, huruf lebih kecil)</option></select></div>
           <div class="field"><label for="sLogo">Logo di atas struk</label><select id="sLogo"><option value="1">Tampilkan</option><option value="0">Tidak</option></select></div>
           <div class="field"><label for="sAutoShift">Cetak otomatis struk total saat tutup shift</label><select id="sAutoShift"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
@@ -873,11 +881,12 @@ function nextNo(commit){const d=new Date();const ds=String(d.getFullYear()).slic
   if(commit)store.set("seq",{pre,n});return pre+String(n).padStart(3,"0")}
 function renderCart(){
   $("#orderNo").textContent="#"+nextNo();
-  $("#lines").innerHTML=cart.length?cart.map(l=>`<div class="line"><div><div class="n">${esc(l.name)}</div><div class="s">${rp(l.price)}</div></div>
+  $("#lines").innerHTML=cart.length?cart.map(l=>`<div class="line"><div><div class="n">${esc(l.name)}</div><div class="s">${rp(l.price)}<button class="notebtn${l.note?" has":""}" data-note="${l.id}">${l.note?"✎ "+esc(l.note):"+ catatan"}</button></div></div>
     <div class="t">${rp(l.price*l.qty)}</div><div></div>
     <div class="step"><button data-d="-1" data-id="${l.id}" aria-label="Kurangi">−</button><span>${l.qty}</span><button data-d="1" data-id="${l.id}" aria-label="Tambah">+</button></div></div>`).join("")
     :`<p class="empty">Belum ada pesanan.<br>Ketuk menu di sebelah kiri untuk menambahkan.</p>`;
   $("#lines").querySelectorAll(".step button").forEach(b=>b.onclick=()=>{const l=cart.find(x=>x.id===b.dataset.id);if(isIst(memberOf(cur.member))&&+b.dataset.d>0)return toast(IST_1);l.qty+=+b.dataset.d;if(l.qty<=0)cart=cart.filter(x=>x!==l);renderPos()});
+  $("#lines").querySelectorAll("[data-note]").forEach(b=>b.onclick=()=>noteForm(cart.find(x=>x.id===b.dataset.note)));
   const t=totals();
   $("#subtotal").textContent=rp(t.gross);$("#tax").textContent=rp(t.tax);
   $("#discRow").hidden=!t.mdisc;$("#disc").textContent="−"+rp(t.mdisc);
@@ -893,6 +902,17 @@ function renderCart(){
   const n=cart.reduce((a,l)=>a+l.qty,0);
   $("#openCart").hidden=!n;$("#mcCount").textContent=`Lihat pesanan · ${n} item`;$("#mcTotal").textContent=rp(t.total);
 }
+// catatan per menu untuk barista (mis. kurang gula), tercetak di struk barista
+const NOTE_CHIPS=["Kurang manis","Tanpa gula","Es sedikit","Tanpa es","Panas","Extra shot"];
+function noteForm(l){if(!l)return;
+  modal(`<h3>Catatan untuk barista</h3><p class="hint" style="margin:0">${esc(l.name)} · ${l.qty}×. Catatan tercetak di struk barista.</p>
+    <div class="notechips">${NOTE_CHIPS.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+    <div class="field"><label for="nfNote">Catatan</label><input id="nfNote" value="${esc(l.note||"")}" maxlength="60" placeholder="mis. kurang gula, es sedikit" autocomplete="off" enterkeyhint="done"></div>
+    <div class="row">${l.note?`<button class="btn ghost" id="nfDel">Hapus catatan</button>`:""}<button class="btn ghost" data-close>Batal</button><button class="btn primary" id="nfOk">Simpan</button></div>`);
+  const inp=$("#nfNote"),save=v=>{l.note=String(v).trim().slice(0,60);if(!l.note)delete l.note;closeModal();renderPos()};
+  document.querySelectorAll(".notechips [data-c]").forEach(b=>b.onclick=()=>{const v=inp.value.trim();inp.value=v?(v.toLowerCase().includes(b.dataset.c.toLowerCase())?v:v+", "+b.dataset.c.toLowerCase()):b.dataset.c;inp.focus()});
+  $("#nfOk").onclick=()=>save(inp.value);inp.onkeydown=e=>{if(e.key==="Enter")save(inp.value)};if($("#nfDel"))$("#nfDel").onclick=()=>save("");
+  setTimeout(()=>inp.focus(),50)}
 $("#clearBtn").onclick=()=>{if(cur.id)toast("Pesanan tetap tersimpan di daftar Belum bayar");cart=[];cur={id:null,table:"",name:""};renderPos()};
 $("#openCart").onclick=()=>$("#cart").classList.add("open");
 $("#closeCart").onclick=()=>$("#cart").classList.remove("open");
@@ -951,7 +971,8 @@ $("#payBtn").onclick=()=>{
       if(!want||got!==want){$("#sPin").value="";$("#sPin").focus();return toast(got?"4 angka WA tidak cocok. Saldo tidak dipakai.":"Isi 4 angka terakhir no WhatsApp member")}}
     const sa=method===SALDO?sAmt():0,rm=sa&&sa<t.total?rest:"",cashDue=rm?t.total-sa:t.total,isCash=rm?rm==="Tunai":method==="Tunai";
     if(isCash&&paid<cashDue)return toast("Uang kurang");
-    const tr={cashier:me.name,cashierId:me.id,shift:sh.id,no:nextNo(true),time:new Date().toISOString(),items:cart.map(l=>({...l,div:divOf(l)})),gross:t.gross,disc:t.disc,sub:t.sub,tax:t.tax,total:t.total,method:rm?SALDO+" + "+rm:method,paid:isCash?paid:cashDue,change:isCash?paid-cashDue:0,synced:false};
+    const tkAdd=!!cur.id&&cart.some(l=>l.tk),tk=baristaNew(cart);
+    const tr={cashier:me.name,cashierId:me.id,shift:sh.id,no:nextNo(true),time:new Date().toISOString(),items:cart.map(({tk,...l})=>({...l,div:divOf(l)})),gross:t.gross,disc:t.disc,sub:t.sub,tax:t.tax,total:t.total,method:rm?SALDO+" + "+rm:method,paid:isCash?paid:cashDue,change:isCash?paid-cashDue:0,synced:false};
     if(rm)tr.split=[{m:SALDO,a:sa},{m:rm,a:t.total-sa}];
     tr.table=cur.table;if(cur.name)tr.customer=cur.name;
     if(t.m){tr.member={id:t.m.id,code:t.m.code,name:t.m.name,tier:t.m.tier,pct:t.pct};if(t.bd)tr.member.bday=t.bd}
@@ -960,6 +981,7 @@ $("#payBtn").onclick=()=>{
     tr.seal=sealCalc(tr);applySale(tr);trx.push(tr);saveTrx();cart=[];
     if(cur.id){orders=orders.filter(o=>o.id!==cur.id);saveOrders()}cur={id:null,table:"",name:""};$("#cart").classList.remove("open");renderPos();
     syncPending();
+    if(tk.length)autoBarista({no:tr.no,table:tr.table,customer:tr.customer,time:tr.time,cashier:tr.cashier,items:tk,add:tkAdd});
     showReceipt(tr,true);
   };
   if(direct&&!needPin())$("#confirmPay").click();
@@ -980,7 +1002,9 @@ const SEAL_ABC="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 function sealCalc(tr){let v=cyrb53(`${sealKey()}|${tr.no}|${Math.round(tr.total)}|${tr.time}`),o="";for(let i=0;i<8;i++){o+=SEAL_ABC[v%32];v=Math.floor(v/32)}return o.slice(0,4)+"-"+o.slice(4)}
 const sealOf=tr=>tr&&tr.no&&!tr.sample?(tr.seal||sealCalc(tr)):"";
 const sealQr=tr=>`BGS1|${tr.no}|${Math.round(tr.total)}|${sealOf(tr)}`;
-function receiptText(tr,copy){
+const compactRcpt=()=>(cfg.rcpt||"short")==="short";
+function receiptText(tr,copy,short){
+  if(short)return receiptShort(tr,copy);
   const W=+cfg.paper;const line="-".repeat(W);
   const center=s=>{s=String(s).slice(0,W);const p=Math.floor((W-s.length)/2);return " ".repeat(p)+s};
   const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
@@ -1005,6 +1029,60 @@ function receiptText(tr,copy){
   if(sealOf(tr))out.push(line,lr("Kode keaslian",sealOf(tr)));
   return out;
 }
+// Struk pelanggan RINGKAS (hemat kertas): no + tanggal + jam satu baris, kasir & meja satu baris,
+// satu baris per menu ("2x Nama ... jumlah", harga satuan tidak diulang), Subtotal hanya bila ada diskon/pajak,
+// bayar & kembali satu baris, logo dan QR lebih kecil. Isi pentingnya sama dengan struk lengkap.
+function receiptShort(tr,copy){
+  const W=+cfg.paper,line="-".repeat(W),n=v=>Math.round(v).toLocaleString("id-ID"),d=new Date(tr.time);
+  const center=s=>{s=String(s).slice(0,W);return " ".repeat(Math.floor((W-s.length)/2))+s};
+  const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
+  const fits=(l,r)=>String(l).length+String(r).length+1<=W;
+  const pair=(a,b,c,e)=>{const L=a+" "+b,R=c+" "+e;return fits(L,R)?[lr(L,R)]:[lr(a,b),lr(c,e)]};
+  const tgl=d.toLocaleDateString("id-ID",{day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\./g,"/");
+  const where=tr.table?(tr.table==="TA"?"Bawa pulang":"Meja "+tr.table)+(tr.customer?" - "+tr.customer:""):(tr.customer||"");
+  const out=[center(cfg.name),...(cfg.addr?wrap(cfg.addr,W).map(center):[]),...(copy?[center("** SALINAN **")]:[]),line,
+    lr(tr.no||"",tgl+" "+jam(d)),...(tr.cashier&&where?(fits(tr.cashier,where)?[lr(tr.cashier,where)]:[tr.cashier,where]):[tr.cashier||where].filter(Boolean)),
+    ...(tr.member?[lr("Member "+tr.member.tier,tr.member.name)]:[]),line];
+  tr.items.forEach(i=>{const amt=n(i.qty*i.price),nm=(i.qty>1?i.qty+"x ":"")+i.name;
+    if(fits(nm,amt))out.push(lr(nm,amt));else{const w=wrap(nm,W-amt.length-1);out.push(...w.slice(0,-1),lr(w[w.length-1],amt))}});
+  out.push(line);
+  const kd=tr.kode?tr.kode.disc:0;
+  if(tr.disc||tr.tax)out.push(lr("Subtotal",n(tr.gross||tr.sub)));
+  if(tr.disc-kd)out.push(lr(tr.member?discLabel(tr.member.tier,tr.member.bday?tr.member.pct-tr.member.bday:tr.member.pct,tr.member.bday||0):"Diskon member","-"+n(tr.disc-kd)));
+  if(kd)out.push(lr("Istimewa "+tr.kode.item,"-"+n(kd)));
+  if(tr.tax)out.push(lr(`Pajak ${cfg.tax}%`,n(tr.tax)));
+  out.push(lr("TOTAL","Rp"+n(tr.total)));
+  if(tr.split){tr.split.forEach(p=>out.push(lr(p.m==="Tunai"?"Tunai":p.m,n(p.m==="Tunai"?tr.paid:p.a))));if(tr.split.some(p=>p.m==="Tunai"))out.push(lr("Kembali",n(tr.change)))}
+  else if(tr.method==="Tunai")out.push(...pair("Tunai",n(tr.paid),"Kembali",n(tr.change)));
+  else out.push(lr(tr.method,n(tr.paid)));
+  if(tr.member&&tr.saldo!=null)out.push(lr("Sisa saldo deposit","Rp"+n(tr.saldo)));
+  const rfs=tr.no?refunds.filter(r=>r.trxNo===tr.no):[];
+  if(rfs.length){rfs.forEach(r=>out.push(lr("Refund "+new Date(r.time).toLocaleDateString("id-ID",{day:"2-digit",month:"short"}),"-"+n(r.amount))));out.push(lr("BERSIH","Rp"+n(tr.total-rfs.reduce((a,r)=>a+r.amount,0))))}
+  out.push(line,...wrap(cfg.footer||"",W).map(center));
+  if(sealOf(tr))out.push(lr("Kode keaslian",sealOf(tr)));
+  return out;
+}
+// ---------- struk barista: hanya yang harus dibuat (tanpa harga), menu dicetak huruf tinggi supaya cepat terbaca ----------
+// Baris yang diawali BIG dicetak tebal & tinggi 2x di printer thermal.
+const BIG="\u0001",unBig=l=>l.replace(BIG,"");
+function baristaLines(o){
+  const W=+cfg.paper,line="-".repeat(W),d=new Date(o.time||Date.now());
+  const lr=(l,r)=>{l=String(l);r=String(r);const sp=W-l.length-r.length;return sp>=1?l+" ".repeat(sp)+r:l.slice(0,W-r.length-1)+" "+r};
+  const where=o.table?(o.table==="TA"?"BAWA PULANG":"MEJA "+o.table):"";
+  const its=o.items.filter(i=>i.qty>0),multi=DIVS.filter(v=>its.some(i=>divOf(i)===v)).length>1;
+  const out=[`BARISTA${o.add?" - TAMBAHAN":o.re?" - ULANG":""}`,line,
+    ...(where||o.customer?[BIG+[where,o.customer].filter(Boolean).join(" - ").slice(0,W)]:[]),
+    lr(o.no||"Belum bayar",jam(d)+(o.cashier?" "+o.cashier.split(" ")[0]:"")),line];
+  const put=list=>list.forEach(i=>{wrap(i.qty+"x "+i.name,W).forEach((t,k)=>out.push(BIG+(k?"   ":"")+t));
+    if(i.note)wrap("* "+i.note,W-3).forEach(t=>out.push("   "+t))});
+  if(multi)DIVS.forEach(v=>{const l=its.filter(i=>divOf(i)===v);if(l.length){out.push(`[${v}]`);put(l)}});else put(its);
+  out.push(line,lr("Jumlah",its.reduce((a,i)=>a+i.qty,0)+" item"));
+  return out;
+}
+// menu yang belum dikirim ke barista (pesanan disimpan lalu ditambah): l.tk = jumlah yang sudah dicetak di struk barista
+function baristaNew(lines){const out=[];lines.forEach(l=>{const q=l.qty-(l.tk||0);if(q>0)out.push({...l,qty:q});l.tk=l.qty});return out}
+const baristaAuto=()=>(cfg.barista||"auto")==="auto";
+function autoBarista(o){if(!baristaAuto())return;if(!printer&&!btDev&&!(APP&&appBtSaved()))return toast("Struk barista belum dicetak: printer belum tersambung");printLines(baristaLines(o))}
 function wrap(s,W){const words=String(s).split(" ");const res=[];let cur="";words.forEach(w=>{if((cur+" "+w).trim().length>W){if(cur)res.push(cur);cur=w}else cur=(cur+" "+w).trim()});if(cur)res.push(cur);return res}
 
 // struk yang dibuka lagi dari laporan dicetak dengan tanda SALINAN (bukan struk asli), supaya tidak dipakai dua kali
@@ -1016,8 +1094,8 @@ function showReceipt(tr,fresh){
     ${pick?`<p class="hint" style="margin:0">Pilih struk untuk pelanggan:</p><div class="pickstruk"><button class="btn" id="rPickP"><span>🖨️</span>Cetak struk fisik<small>${printer?"printer tersambung":"printer belum tersambung"}</small></button><button class="btn" id="rPickD"><span>💬</span>Kirim struk digital<small>gambar ke WhatsApp</small></button></div>`:""}
     <div id="rWaBox"${pick&&!waNum(trxPhone(tr))?" hidden":""}>${waBox("rWa",trxPhone(tr),1)}</div>
     <div class="receipt">${rlogo()}${esc(txt)}</div>
-    <div class="row">${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}<button class="btn ghost" id="rPrint">Cetak struk</button><button class="btn primary" data-close>${fresh?"Pesanan baru":"Tutup"}</button></div>`);
-  $("#rPrint").onclick=()=>printReceipt(tr,!fresh);if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
+    <div class="row">${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}${tr.sample?"":`<button class="btn ghost" id="rBar">Struk barista</button>`}<button class="btn ghost" id="rPrint">Cetak struk</button><button class="btn primary" data-close>${fresh?"Pesanan baru":"Tutup"}</button></div>`);
+  $("#rPrint").onclick=()=>printReceipt(tr,!fresh);if($("#rBar"))$("#rBar").onclick=()=>printLines(baristaLines({...tr,re:!fresh}));if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
   waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr)},(n,text)=>sendReceiptImg(tr,!fresh,n,text));
   if(pick){
     $("#rPickP").onclick=()=>{$("#rPickP").setAttribute("aria-pressed","true");$("#rPickP").querySelector("small").textContent="✓ dicetak, ketuk lagi untuk ulang";printReceipt(tr)};
@@ -1030,52 +1108,71 @@ function showReceipt(tr,fresh){
 // ---------- printer ESC/POS (USB / Bluetooth) ----------
 let printer=null; // {write(bytes), name}
 // logo struk: gambar hitam-putih untuk printer thermal (GS v 0), dibuat sekali dari logo vektor (tajam); cadangan LOGO png
-let logoRaster=null;
+let logoRaster=null,logoSmall=null;
 (()=>{const img=new Image();img.onload=()=>{try{const W=+cfg.paper===48?256:192,c=document.createElement("canvas");c.width=W;c.height=W;const x=c.getContext("2d");
   x.fillStyle="#fff";x.fillRect(0,0,W,W);x.drawImage(img,0,0,W,W);const px=x.getImageData(0,0,W,W).data,bw=W/8,out=new Uint8Array(bw*W);
   for(let y=0;y<W;y++)for(let i=0;i<W;i++){const k=(y*W+i)*4,lum=.299*px[k]+.587*px[k+1]+.114*px[k+2];if(lum<175)out[y*bw+(i>>3)]|=0x80>>(i&7)}
-  logoRaster={bw,h:W,data:out}}catch(e){}};img.onerror=()=>{if(img.src.indexOf("data:")!==0)img.src=LOGO};img.src="logo-kartu.svg"})();
+  logoRaster={bw,h:W,data:out};
+  const S=+cfg.paper===48?160:120,c2=document.createElement("canvas");c2.width=S;c2.height=S;const x2=c2.getContext("2d");x2.fillStyle="#fff";x2.fillRect(0,0,S,S);x2.imageSmoothingQuality="high";x2.drawImage(img,0,0,S,S);
+  const p2=x2.getImageData(0,0,S,S).data,b2=S/8,o2=new Uint8Array(b2*S);
+  for(let y=0;y<S;y++)for(let i=0;i<S;i++){const k=(y*S+i)*4,lum=.299*p2[k]+.587*p2[k+1]+.114*p2[k+2];if(lum<175)o2[y*b2+(i>>3)]|=0x80>>(i&7)}
+  logoSmall={bw:b2,h:S,data:o2}}catch(e){}};img.onerror=()=>{if(img.src.indexOf("data:")!==0)img.src=LOGO};img.src="logo-kartu.svg"})();
 // QR keaslian untuk struk teks: dicetak sebagai gambar GS v 0 (semua printer thermal bisa), ±45% lebar kertas
-function qrRaster(text){if(typeof qrcode!=="function"||!text)return null;const q=qrcode(0,"M");q.addData(text);q.make();const n=q.getModuleCount(),W=+cfg.paper===48?576:384,
-  cell=Math.max(3,Math.floor(W*.45/(n+2))),sz=cell*(n+2),bw=Math.ceil(sz/8),out=new Uint8Array(bw*sz);
+function qrRaster(text,small){if(typeof qrcode!=="function"||!text)return null;const q=qrcode(0,"M");q.addData(text);q.make();const n=q.getModuleCount(),W=+cfg.paper===48?576:384,
+  cell=Math.max(3,Math.floor(W*(small?.34:.45)/(n+2))),sz=cell*(n+2),bw=Math.ceil(sz/8),out=new Uint8Array(bw*sz);
   for(let y=0;y<sz;y++)for(let x=0;x<sz;x++){const r=Math.floor(y/cell)-1,c=Math.floor(x/cell)-1;if(r>=0&&c>=0&&r<n&&c<n&&q.isDark(r,c))out[y*bw+(x>>3)]|=0x80>>(x&7)}
   return {bw,h:sz,data:out,n,cell}}
-function escpos(lines,withLogo,qr){
+// QR di struk cetak: teks biasa = QR keaslian; objek {t,pre,cap} = QR lain (mis. ulasan Google) dengan ajakan di atasnya
+const qrParts=(qr,small)=>typeof qr==="string"?{t:qr,pre:[],cap:small?"Pindai untuk cek keaslian":"Pindai di kasir untuk cek keaslian"}:qr;
+// Ajakan memberi ulasan Google: QR di struk cetak mengarah ke halaman ulasan Batang Garing (bisa diubah di Atur → Printer struk)
+const REVIEW_URL="https://share.google/cjUpsgazER5OlnjmJ",REVIEW_MSG="Suka kopinya? Beri ulasan bintang 5 untuk Batang Garing di Google ya!";
+const qrReview=()=>(cfg.rcptQr||"review")==="review"&&(cfg.reviewUrl??REVIEW_URL);
+function reviewQr(){const W=+cfg.paper;return {t:cfg.reviewUrl??REVIEW_URL,pre:wrap(cfg.reviewMsg??REVIEW_MSG,W),cap:"Pindai untuk beri ulasan Google"}}
+const rcptQr=tr=>tr.sample?"":qrReview()?reviewQr():sealOf(tr)?sealQr(tr):"";
+function escpos(lines,withLogo,qr,small){
   const enc=s=>Array.from(s.normalize("NFD").replace(/[̀-ͯ]/g,""),c=>{const k=c.charCodeAt(0);return k<128?k:63});
   const b=[0x1b,0x40];
-  if(withLogo&&logoRaster){const r=logoRaster;b.push(0x1b,0x61,1,0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,r.h&255,r.h>>8,...r.data,0x0a,0x1b,0x61,0)}
+  const lg=small&&logoSmall||logoRaster;
+  if(withLogo&&lg){const r=lg;b.push(0x1b,0x61,1,0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,r.h&255,r.h>>8,...r.data,0x0a,0x1b,0x61,0)}
   lines.forEach((l,i)=>{
+    const big=l[0]===BIG;if(big)l=l.slice(1);
     if(i===0)b.push(0x1b,0x61,1,0x1b,0x45,1,0x1d,0x21,0x01); // tengah, tebal, tinggi 2x
+    else if(big)b.push(0x1b,0x45,1,0x1d,0x21,0x01); // baris penting (struk barista): tebal, tinggi 2x
     b.push(...enc(l.trim()&&i===0?l.trim():l),0x0a);
     if(i===0)b.push(0x1d,0x21,0x00,0x1b,0x45,0,0x1b,0x61,0);
+    else if(big)b.push(0x1d,0x21,0x00,0x1b,0x45,0);
   });
-  if(qr){const r=qrRaster(qr);if(r){b.push(0x0a,0x1b,0x61,1,0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,r.h&255,r.h>>8);for(let i=0;i<r.data.length;i++)b.push(r.data[i]);
-    b.push(0x0a,...enc("Pindai di kasir untuk cek keaslian"),0x0a,0x1b,0x61,0)}}
+  if(qr){const Q=qrParts(qr,small),r=qrRaster(Q.t,small);if(r){b.push(0x0a,0x1b,0x61,1);Q.pre.forEach(l=>b.push(...enc(l),0x0a));
+    b.push(0x1d,0x76,0x30,0,r.bw&255,r.bw>>8,r.h&255,r.h>>8);for(let i=0;i<r.data.length;i++)b.push(r.data[i]);
+    b.push(0x0a,...enc(Q.cap),0x0a,0x1b,0x61,0)}}
   b.push(0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00); // potong kertas (kalau printer punya cutter)
   return new Uint8Array(b);
 }
 const useLogo=()=>+(cfg.receiptLogo??1)===1;
 const rlogo=()=>useLogo()?`<img class="rlogo" src="logo-kartu.svg" alt="">`:"";
 const printImg=()=>cfg.printMode==="img"; // bawaan: teks biasa (huruf printer besar); gambar hanya bila dipilih
-async function printReceipt(tr,copy){const qr=!tr.sample&&sealOf(tr)?sealQr(tr):"";if(!printImg()||tr.sample)return printLines(receiptText(tr,copy),useLogo(),qr);
-  let r;try{r=await receiptRaster(tr,copy)}catch(e){console.warn(e);return printLines(receiptText(tr,copy),useLogo(),qr)}
+// antrean cetak: tiap kiriman ke printer menunggu kiriman sebelumnya selesai (mis. struk barista lalu struk pelanggan)
+let printQ=Promise.resolve();
+const pwrite=data=>{const p=printQ.catch(()=>{}).then(()=>{if(!printer)throw new Error("Printer terputus");return printer.write(data)});printQ=p;return p};
+async function printReceipt(tr,copy){const qr=rcptQr(tr),sh=compactRcpt();if(!printImg()||tr.sample)return printLines(receiptText(tr,copy,sh),useLogo(),qr,sh);
+  let r;try{r=await receiptRaster(tr,copy)}catch(e){console.warn(e);return printLines(receiptText(tr,copy,sh),useLogo(),qr,sh)}
   if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
   if(!printer&&APP&&appBtSaved())await appBtAttach(appBtSaved(),true).catch(()=>{});
-  if(printer){try{await printer.write(escposImage(r));toast("Struk dicetak");return}catch(e){
-    if(btDev)try{await btAttach(btDev,true);await printer.write(escposImage(r));toast("Struk dicetak");return}catch(e2){}
+  if(printer){try{await pwrite(escposImage(r));toast("Struk dicetak");return}catch(e){
+    if(btDev)try{await btAttach(btDev,true);await pwrite(escposImage(r));toast("Struk dicetak");return}catch(e2){}
     toast("Printer terputus, cetak lewat browser");printer=null;setPrinterUi()}}
   $("#printArea").innerHTML=`<img src="${r.url}" alt="" style="width:100%;max-width:80mm;image-rendering:pixelated">`;
   if(APP)return APP.print();try{window.print()}catch(e){}setTimeout(()=>{$("#printArea").innerHTML=""},1500)}
-async function printLines(lines,withLogo,qr){
+async function printLines(lines,withLogo,qr,small){
   if(!printer&&btDev)await btAttach(btDev,true).catch(()=>{});
   if(!printer&&APP&&appBtSaved())await appBtAttach(appBtSaved(),true).catch(()=>{});
-  if(printer){try{await printer.write(escpos(lines,withLogo,qr));toast("Struk dicetak");return}catch(e){
+  if(printer){try{await pwrite(escpos(lines,withLogo,qr,small));toast("Struk dicetak");return}catch(e){
     // koneksi Bluetooth sering putus saat printer/tablet hemat daya: sambung ulang sekali lalu coba lagi
-    if(btDev)try{await btAttach(btDev,true);await printer.write(escpos(lines,withLogo,qr));toast("Struk dicetak");return}catch(e2){}
+    if(btDev)try{await btAttach(btDev,true);await pwrite(escpos(lines,withLogo,qr,small));toast("Struk dicetak");return}catch(e2){}
     toast("Printer terputus, cetak lewat browser");printer=null;setPrinterUi()}}
-  let qi="";if(qr){const q=qrRaster(qr);if(q){const c=document.createElement("canvas");c.width=c.height=q.h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,q.h,q.h);x.fillStyle="#000";
-    for(let y=0;y<q.h;y++)for(let i=0;i<q.h;i++)if(q.data[y*q.bw+(i>>3)]&(0x80>>(i&7)))x.fillRect(i,y,1,1);qi=`<div style="text-align:center;margin-top:6px"><img src="${c.toDataURL()}" alt="" style="width:45%;image-rendering:pixelated"><br>Pindai di kasir untuk cek keaslian</div>`}}
-  $("#printArea").innerHTML=(withLogo?`<img src="logo-kartu.svg" alt="">`:"")+esc(lines.join("\n"))+qi;
+  let qi="";if(qr){const Q=qrParts(qr,small),q=qrRaster(Q.t);if(q){const c=document.createElement("canvas");c.width=c.height=q.h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,q.h,q.h);x.fillStyle="#000";
+    for(let y=0;y<q.h;y++)for(let i=0;i<q.h;i++)if(q.data[y*q.bw+(i>>3)]&(0x80>>(i&7)))x.fillRect(i,y,1,1);qi=`<div style="text-align:center;margin-top:6px;white-space:normal">${Q.pre.filter(Boolean).map(esc).join(" ")}<br><img src="${c.toDataURL()}" alt="" style="width:45%;image-rendering:pixelated"><br>${esc(Q.cap)}</div>`}}
+  $("#printArea").innerHTML=(withLogo?`<img src="logo-kartu.svg" alt=""${small?' style="width:16mm"':""}>`:"")+esc(lines.map(unBig).join("\n"))+qi;
   if(APP)return APP.print(); // dialog cetak Android membaca halaman belakangan, jadi isi struk tidak dihapus
   try{window.print()}catch(e){}
   setTimeout(()=>{$("#printArea").innerHTML=""},1500);
@@ -1306,8 +1403,8 @@ function renderReport(){
 }
 
 // ---------- pengaturan ----------
-function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAfterPay").value=cfg.afterPay||"pick";$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=cfg.printMode==="img"?"img":"text";$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
-$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,afterPay:$("#sAfterPay").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printMode:$("#sPrintImg").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
+function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAfterPay").value=cfg.afterPay||"pick";$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=cfg.printMode==="img"?"img":"text";$("#sRcpt").value=cfg.rcpt||"short";$("#sRcptQr").value=cfg.rcptQr||"review";$("#sReviewUrl").value=cfg.reviewUrl??REVIEW_URL;$("#sReviewMsg").value=cfg.reviewMsg??REVIEW_MSG;$("#sBarista").value=cfg.barista||"auto";$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
+$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,afterPay:$("#sAfterPay").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printMode:$("#sPrintImg").value,rcpt:$("#sRcpt").value,rcptQr:$("#sRcptQr").value,reviewUrl:$("#sReviewUrl").value.trim(),reviewMsg:$("#sReviewMsg").value.trim()||REVIEW_MSG,barista:$("#sBarista").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
 $("#sDev").onchange=()=>{const v=$("#sDev").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2);if(v){store.set("devcode",v);toast("Kode perangkat: "+v)}$("#sDev").value=devCode();renderPos()};
 $("#testSheet").onclick=async()=>{const url=$("#sSheet").value.trim(),key=$("#sKey").value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(url))return shUi("URL Web App harus seperti https://script.google.com/macros/s/…/exec");
   shUi("Mengetes…");$("#shDot").classList.remove("bad");
@@ -1766,8 +1863,9 @@ function holdOrder(){
   if(!cart.length)return;
   if(!openShift())return toast("Buka shift dulu sebelum menerima pesanan");
   if(!cur.table)return tablePicker(holdOrder);
-  const items=cart.map(l=>({...l})),now=new Date().toISOString();
+  const now=new Date().toISOString(),tk=baristaNew(cart),items=cart.map(l=>({...l}));
   const o=cur.id&&orders.find(x=>x.id===cur.id);
+  if(tk.length)autoBarista({table:cur.table,customer:cur.name,time:now,cashier:me?.name||"",items:tk,add:!!o});
   if(o)Object.assign(o,{items,table:cur.table,name:cur.name,member:cur.member||null,updated:now});
   else orders.push({id:uid(),table:cur.table,name:cur.name,member:cur.member||null,items,time:now,by:me?.name||""});
   saveOrders();const lbl=tableLabel(cur.table);cart=[];cur={id:null,table:"",name:""};$("#cart").classList.remove("open");renderPos();
@@ -1795,11 +1893,12 @@ function ordersList(){
       <div class="top"><b style="font-size:17px">${esc(tableLabel(o.table))}${o.name?" · "+esc(o.name):""}</b><span class="pill unpaid">BELUM BAYAR</span></div>
       <div class="its">${o.items.map(i=>`${i.qty}× ${esc(i.name)}`).join(", ")}</div>
       <div class="top"><span class="hint">${ago(o.updated||o.time)}${o.by?" · "+esc(o.by):""}</span><b class="num">${rp(orderTotal(o))}</b></div>
-      <div class="row"><button class="btn ghost sm" data-bill="${o.id}">Cetak tagihan</button><button class="btn ghost sm" data-open="${o.id}">Buka / tambah</button><button class="btn primary sm" data-pay="${o.id}">Bayar</button>${owner?`<button class="btn danger sm" data-del="${o.id}">Batalkan</button>`:""}</div>
+      <div class="row"><button class="btn ghost sm" data-bar="${o.id}">Struk barista</button><button class="btn ghost sm" data-bill="${o.id}">Cetak tagihan</button><button class="btn ghost sm" data-open="${o.id}">Buka / tambah</button><button class="btn primary sm" data-pay="${o.id}">Bayar</button>${owner?`<button class="btn danger sm" data-del="${o.id}">Batalkan</button>`:""}</div>
     </div>`).join("")||`<p class="empty">Semua pesanan sudah dibayar.</p>`}</div>
     <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>loadOrder(b.dataset.open));
   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>loadOrder(b.dataset.pay,true));
+  document.querySelectorAll("[data-bar]").forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.bar);printLines(baristaLines({table:o.table,customer:o.name,time:o.time,cashier:o.by,items:o.items,re:true}))});
   document.querySelectorAll("[data-bill]").forEach(b=>b.onclick=()=>printLines(billLines(orders.find(o=>o.id===b.dataset.bill))));
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin batalkan?";return}
     orders=orders.filter(o=>o.id!==b.dataset.del);saveOrders();if(cur.id===b.dataset.del){cart=[];cur={id:null,table:"",name:""}}renderPos();ordersList();toast("Pesanan dibatalkan")});
