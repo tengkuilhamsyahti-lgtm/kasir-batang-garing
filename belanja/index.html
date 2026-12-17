@@ -69,7 +69,7 @@ input.f{width:100%;border:1px solid var(--line);background:var(--bg);border-radi
 </style>
 </head>
 <body>
-<header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>Belanja &amp; Pengeluaran</b><small id="who">Batang Garing Coffee</small></div><button id="swap" hidden>Ganti</button></header>
+<header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>Belanja &amp; Pengeluaran</b><small id="who">Batang Garing Coffee</small></div><button id="swap" hidden>Keluar</button></header>
 <main id="app"></main>
 <div class="toast" id="toast" hidden></div>
 <script>
@@ -87,7 +87,11 @@ function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTim
 const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 
 // ---------- cloud ----------
-let sess=store.get("session",null),person=store.get("person",null),pending=store.get("pending",[]);
+let sess=store.get("session",null),pending=store.get("pending",[]);
+// staf yang mencatat: wajib masuk (nama + PIN) setiap membuka halaman; keluar otomatis setelah 15 menit tidak dipakai
+const IDLE=15*60*1000;let person=null;try{const p=JSON.parse(sessionStorage.getItem("bgbel.staf")||"null");if(p&&Date.now()-p.at<IDLE)person=p}catch(e){}
+const setPerson=p=>{person=p;try{p?sessionStorage.setItem("bgbel.staf",JSON.stringify(p)):sessionStorage.removeItem("bgbel.staf")}catch(e){}};
+const touch=()=>{if(person){person.at=Date.now();setPerson(person)}};
 async function api(path,opt={},retry=true){
   const r=await fetch(CLOUD.url+path,{...opt,headers:{apikey:CLOUD.key,"Content-Type":"application/json",...(sess?{Authorization:"Bearer "+sess.access_token}:{}),...(opt.headers||{})}});
   if(r.status===401&&retry&&sess?.refresh_token&&await refresh())return api(path,opt,false);
@@ -116,6 +120,7 @@ async function load(){if(!sess)return;loading=true;loadErr="";renderList();
     openShift=sh.map(r=>r.data).find(s=>s&&!s.end)||null}
   catch(e){loadErr=e.message}
   loading=false;renderList();renderSrc()}
+const staffId=u=>String(u.id||"").slice(-5).toUpperCase();
 async function loadUsers(){const r=await api("/rest/v1/kasir_data?select=id,data&coll=eq.users&deleted=eq.false");users=r.map(x=>x.data).filter(u=>u&&u.active!==false)}
 // belanja yang gagal terkirim (sinyal lemah) disimpan di HP lalu dikirim ulang
 async function flush(){if(!pending.length||!sess||!navigator.onLine)return;
@@ -124,37 +129,42 @@ async function flush(){if(!pending.length||!sess||!navigator.onLine)return;
 // ---------- tampilan ----------
 const app=$("#app");
 function screen(){
-  $("#swap").hidden=!sess||!person;$("#who").textContent=person?"Dicatat oleh "+person.name:"Batang Garing Coffee";
+  $("#swap").hidden=!sess||!person;$("#who").textContent=person?`👤 ${person.name} · ${person.role==="owner"?"Pemilik":"Staf"}`:"Batang Garing Coffee";
   if(!sess)return loginView();if(!person)return whoView();formView()}
 function loginView(){
-  app.innerHTML=`<section class="card"><h2>Masuk</h2><p class="hint" style="margin-top:0">Pakai email dan kata sandi <b>akun cloud kasir</b> (sama dengan aplikasi Monitor). Cukup sekali di HP ini.</p>
+  app.innerHTML=`<section class="card"><h2>Sambungkan HP ini</h2><p class="hint" style="margin-top:0">Dilakukan <b>sekali oleh pemilik</b>: email dan kata sandi akun cloud kasir (sama dengan aplikasi Monitor). Setelah itu staf cukup masuk dengan nama dan PIN masing-masing.</p>
     <label class="l" for="em">Email</label><input class="f" id="em" type="email" autocomplete="username" value="${esc(store.get("email",""))}">
     <label class="l" for="pw">Kata sandi</label><input class="f" id="pw" type="password" autocomplete="current-password">
-    <p class="err" id="er"></p><button class="btn p" id="go">Masuk</button></section>`;
+    <p class="err" id="er"></p><button class="btn p" id="go">Sambungkan</button></section>`;
   $("#go").onclick=async()=>{const b=$("#go");b.disabled=true;$("#er").textContent="";
     try{const em=$("#em").value.trim();if(!await auth({email:em,password:$("#pw").value},"password"))throw new Error("Email atau kata sandi salah");store.set("email",em);screen();load()}
     catch(e){$("#er").textContent=/invalid/i.test(e.message)?"Email atau kata sandi salah":"Gagal masuk: "+e.message}b.disabled=false}}
 async function whoView(){
-  app.innerHTML=`<section class="card"><h2>Siapa yang belanja?</h2><div class="users" id="us"><p class="hint">Memuat daftar kasir…</p></div></section><button class="btn g" id="out">Keluar dari akun cloud</button>`;
+  app.innerHTML=`<section class="card"><h2>Masuk staf</h2><p class="hint" style="margin-top:0">Pilih nama Anda lalu ketik PIN kasir. Nama Anda tercatat di setiap belanja dan ikut ke laporan.</p><div class="users" id="us"><p class="hint">Memuat daftar staf…</p></div></section><button class="btn g" id="out">Putuskan HP ini dari akun cloud</button>`;
   $("#out").onclick=()=>{sess=null;store.set("session",null);exps=[];screen()};
   try{await loadUsers()}catch(e){$("#us").innerHTML=`<p class="err">Gagal memuat: ${esc(e.message)}</p><button class="btn g" onclick="screen()">Coba lagi</button>`;return}
   if(!users.length){$("#us").innerHTML=`<p class="hint">Belum ada akun kasir di cloud. Sambungkan tablet kasir ke cloud dulu (Atur → Simpan data di cloud).</p>`;return}
-  $("#us").innerHTML=users.map(u=>`<button data-u="${esc(u.id)}">${esc(u.name)}<small>${u.role==="owner"?"Pemilik":"Kasir"}</small></button>`).join("");
+  $("#us").innerHTML=users.map(u=>`<button data-u="${esc(u.id)}">${esc(u.name)}<small>${u.role==="owner"?"Pemilik":"Staf"} · ID ${esc(staffId(u))}</small></button>`).join("");
   $("#us").querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>pinView(users.find(u=>u.id===b.dataset.u)))}
 function pinView(u){
-  app.innerHTML=`<section class="card"><h2>PIN ${esc(u.name)}</h2><p class="hint" style="margin-top:0">PIN yang sama dengan PIN masuk kasir. Hanya diminta sekali di HP ini.</p>
+  app.innerHTML=`<section class="card"><h2>PIN ${esc(u.name)}</h2><p class="hint" style="margin-top:0">ID staf ${esc(staffId(u))}. PIN sama dengan PIN masuk kasir.</p>
     <input class="f pin" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p class="err" id="er"></p>
     <div class="seg"><button class="btn g" id="back">Kembali</button><button class="btn p" id="ok">Lanjut</button></div></section>`;
   $("#pin").focus();const go=async()=>{const v=$("#pin").value;if(!v)return;$("#ok").disabled=true;
-    if(await hashPw(v,u.salt)===u.hash){person={id:u.id,name:u.name};store.set("person",person);screen();load();return}$("#er").textContent="PIN salah";$("#pin").value="";$("#pin").focus();$("#ok").disabled=false};
+    if(await hashPw(v,u.salt)===u.hash){setPerson({id:u.id,sid:staffId(u),name:u.name,role:u.role,at:Date.now()});screen();load();return}$("#er").textContent="PIN salah";$("#pin").value="";$("#pin").focus();$("#ok").disabled=false};
   $("#ok").onclick=go;$("#pin").oninput=()=>{if($("#pin").value.length===6&&u.pin)go()};$("#back").onclick=whoView}
 
 let f={amt:"",cat:"",note:"",date:"",src:"Lain"};
+// 1-3 angka dianggap ribuan (35 -> 35.000); koma untuk ratusan (35,5 -> 35.500); 4 angka atau lebih dipakai apa adanya (35250 -> 35.250)
+function parseAmt(t){t=String(t||"").trim();if(!t)return 0;
+  if(t.includes(",")){const [a,b]=t.split(",");const ia=(a||"").replace(/\D/g,""),fb=(b||"").replace(/\D/g,"").slice(0,3);
+    if(ia.length<=3)return Math.round(parseFloat((ia||"0")+"."+(fb||"0"))*1000);return +ia}
+  const d=t.replace(/\D/g,"");if(!d)return 0;return d.length<=3?+d*1000:+d}
 function formView(){
   const today=ymd(new Date()),yest=ymd(new Date(Date.now()-864e5));if(!f.date)f.date=today;
   app.innerHTML=`<div class="pend" id="pend" hidden></div>
   <section class="card"><h2>🛒 Catat belanja</h2>
-    <label class="l" for="amt">Jumlah uang</label><div class="amt"><span>Rp</span><input id="amt" class="num" inputmode="numeric" placeholder="0" autocomplete="off" value="${f.amt?(+f.amt).toLocaleString("id-ID"):""}"></div>
+    <label class="l" for="amt">Jumlah uang</label><div class="amt"><span>Rp</span><input id="amt" class="num" inputmode="decimal" placeholder="0" autocomplete="off" value="${f.amt?(+f.amt).toLocaleString("id-ID"):""}"></div><p class="hint" id="amtHint"></p>
     <label class="l">Untuk apa?</label><div class="chips" id="cats">${CATS.map(c=>`<button class="chip" data-c="${esc(c)}" aria-pressed="${f.cat===c}">${esc(c)}</button>`).join("")}</div>
     <label class="l" for="note">Keterangan <span style="text-transform:none;font-weight:500">(boleh kosong)</span></label><input class="f" id="note" list="notes" placeholder="mis. 2 kantong es batu, toko Sinar" value="${esc(f.note)}"><datalist id="notes"></datalist>
     <label class="l">Tanggal</label><div class="chips"><button class="chip sm" data-d="${today}">Hari ini</button><button class="chip sm" data-d="${yest}">Kemarin</button><input type="date" id="dt" class="f" style="width:auto;padding:7px 10px" max="${today}" value="${f.date}"></div>
@@ -162,7 +172,10 @@ function formView(){
     <p class="err" id="er"></p><button class="btn p" id="save">Simpan pengeluaran</button>
     <p class="hint">Masuk ke laporan kasir (laporan bulanan & pengeluaran) setelah tablet kasir sinkron, biasanya kurang dari 1 menit.</p></section>
   <section class="card" id="rekap"></section>`;
-  const amt=$("#amt");amt.oninput=()=>{const d=amt.value.replace(/\D/g,"").slice(0,10);f.amt=d;amt.value=d?(+d).toLocaleString("id-ID"):""};
+  const amt=$("#amt"),show=()=>{const v=parseAmt(amt.value);$("#amtHint").innerHTML=v?`Disimpan <b>${rp(v)}</b>`:"Ketik <b>35</b> untuk Rp35.000, <b>35,5</b> untuk Rp35.500. Angka tidak bulat ketik lengkap, mis. <b>35250</b>."};
+  amt.oninput=()=>{let t=amt.value.replace(/[^\d,]/g,"").replace(/,(?=.*,)/g,"");if(!t.includes(","))t=t.replace(/^0+/,"").slice(0,10);if(!t.includes(",")&&t.length>=4)t=(+t).toLocaleString("id-ID");amt.value=t;f.amt=String(parseAmt(t)||"");show()};
+  amt.onblur=()=>{const v=parseAmt(amt.value);f.amt=v?String(v):"";amt.value=v?v.toLocaleString("id-ID"):""};
+  amt.onkeydown=e=>{if(e.key==="Enter"){amt.blur()}};show();
   $("#cats").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;f.cat=b.dataset.c;$("#cats").querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x===b))};
   $("#note").oninput=e=>f.note=e.target.value;
   const setD=v=>{f.date=v;$("#dt").value=v;document.querySelectorAll("[data-d]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.d===v))};
@@ -175,11 +188,11 @@ function renderSrc(){const box=$("#src");if(!box)return;const laci=box.querySele
   box.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===f.src))}
 function renderPend(){const el=$("#pend");if(!el)return;el.hidden=!pending.length;el.textContent=`⏳ ${pending.length} catatan belum terkirim (sinyal lemah). Dikirim otomatis saat online.`}
 async function save(){
-  const er=$("#er"),amount=+f.amt;er.textContent="";
+  const er=$("#er"),amount=parseAmt($("#amt").value);er.textContent="";touch();
   if(!amount)return er.textContent="Isi jumlah uangnya dulu";if(!f.cat)return er.textContent="Pilih untuk apa (kategori)";
   const now=new Date(),[y,m,d]=f.date.split("-").map(Number),t=f.date===ymd(now)?now:new Date(y,m-1,d,12,0);
   const laci=f.src==="Laci"&&openShift;
-  const x={id:uid(),shift:laci?openShift.id:"",cashier:person.name,time:t.toISOString(),amount,cat:f.cat,note:f.note.trim(),src:laci?"Laci":"Lain",via:"web"};
+  const x={id:uid(),shift:laci?openShift.id:"",cashier:person.name,cashierId:person.id,staffId:person.sid,time:t.toISOString(),amount,cat:f.cat,note:f.note.trim(),src:laci?"Laci":"Lain",via:"web"};
   const row={coll:"exps",id:x.id,data:x,deleted:false};$("#save").disabled=true;
   try{await upsert([row]);ping();toast(`Tersimpan: ${f.cat} ${rp(amount)}`)}
   catch(e){if(e.status===401||e.status===403){$("#save").disabled=false;return er.textContent="Sesi habis, silakan masuk lagi"}
@@ -196,13 +209,15 @@ function renderList(){
     <div class="bars">${cats.map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><b class="num">${rp(v)}</b><i><u style="width:${v/max*100}%"></u></i></div>`).join("")}</div>
     <div class="list">${all.slice(0,100).map(x=>{const dt=new Date(x.time).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
       return`<div class="it"><b>${esc(x.cat||"Lainnya")}${x.via==="web"?"":` <span class="ok">kasir</span>`}</b><b class="r num">${rp(x.amount)}</b>
-        <small>${esc(x.note||"-")} · ${dt} · ${esc(x.cashier||"-")}${x.src==="Laci"?" · laci":""}${x._p?" · ⏳ belum terkirim":""}</small>
+        <small>${esc(x.note||"-")} · ${dt} · 👤 ${esc(x.cashier||"-")}${x.src==="Laci"?" · laci":""}${x._p?" · ⏳ belum terkirim":""}</small>
         <span class="r">${x.via==="web"&&!x._p?`<button data-del="${esc(x.id)}">Hapus</button>`:""}</span></div>`}).join("")||`<p class="hint">Belum ada pengeluaran di bulan ini.</p>`}</div>`;
   el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{month=+b.dataset.m;exps=[];load()});
   el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin hapus?";return}
     try{await upsert([{coll:"exps",id:b.dataset.del,data:{},deleted:true}]);ping();exps=exps.filter(x=>x.id!==b.dataset.del);renderList();toast("Dihapus")}catch(e){toast("Gagal menghapus: "+e.message)}})}
 
-$("#swap").onclick=()=>{person=null;store.set("person",null);screen()};
+$("#swap").onclick=()=>{setPerson(null);screen();toast("Sudah keluar")};
+["pointerdown","keydown"].forEach(ev=>addEventListener(ev,touch,{passive:true}));
+setInterval(()=>{if(person&&Date.now()-person.at>IDLE){setPerson(null);screen();toast("Keluar otomatis karena lama tidak dipakai")}},30000);
 addEventListener("online",flush);setInterval(flush,20000);setInterval(()=>{if(sess&&person&&!document.hidden)load()},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess&&person)load()});
 screen();if(sess&&person){load();flush()}

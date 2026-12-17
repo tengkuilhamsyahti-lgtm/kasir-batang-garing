@@ -175,7 +175,9 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 ## Belanja & pengeluaran dari HP
 
 - Halaman web **`belanja/`** (https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/belanja/) untuk mencatat belanja dari HP, misalnya saat di pasar atau toko. Bisa dipasang ke layar utama HP.
-- **Pertama kali:** masuk dengan email dan kata sandi **akun cloud kasir** (sama dengan Monitor), lalu pilih nama dan ketik **PIN kasir**. Setelah itu HP ini langsung membuka formulir.
+- **Sambungkan HP (sekali, oleh pemilik):** email dan kata sandi **akun cloud kasir** (sama dengan Monitor).
+- **Masuk staf:** setiap membuka halaman, staf memilih namanya (tampil dengan ID staf) dan mengetik **PIN kasir**. Nama dan ID staf tercatat di setiap belanja dan ikut ke laporan (Excel kolom *Dicatat oleh*). Keluar dengan tombol **Keluar**, atau otomatis setelah 15 menit tidak dipakai.
+- **Ketik cepat:** 1 sampai 3 angka dianggap ribuan (`35` → Rp35.000), koma untuk ratusan (`35,5` → Rp35.500), dan 4 angka atau lebih dipakai apa adanya untuk angka tidak bulat (`35250` → Rp35.250). Hasilnya tampil di bawah kolom sebelum disimpan.
 - **Catat:** isi jumlah uang, ketuk kategori (sama dengan kategori pengeluaran kasir), keterangan boleh kosong, tanggal (hari ini / kemarin / pilih), lalu **Simpan pengeluaran**. Pilih **Laci kasir** kalau uangnya diambil dari laci saat shift sedang buka: pengeluaran itu ikut dihitung di tutup shift. Selain itu pakai **Uang lain**.
 - Data masuk ke cloud (`kasir_data`, coll `exps`, ditandai `via: "web"`) dan ditarik tablet kasir saat sinkron (paling lambat 30 detik). Belanja ini otomatis masuk ke Laporan → Pendapatan per hari (kolom Pengeluaran) dan **Laporan bulanan** Excel/PDF; di Excel kolom *Sumber uang* menulis *HP belanja*.
 - Halaman menampilkan total pengeluaran bulan ini / bulan lalu per kategori beserta daftarnya. Catatan dari HP bisa dihapus dari HP; catatan dari kasir hanya bisa dihapus di kasir.

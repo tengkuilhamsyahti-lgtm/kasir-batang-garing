@@ -2352,7 +2352,7 @@ function buildMonthXlsx(d){
   const P=[[C(shop,"title"),...Array(6).fill(C("","title"))],[C("Pengeluaran · "+d.label,"sub"),...Array(6).fill(C("","sub"))],
     [C("Baris putih = dicatat kasir di aplikasi. Baris kuning di bawah boleh diisi untuk pengeluaran lain (tanggal, kategori, jumlah); ringkasan ikut berubah otomatis.","note")],
     ["Tanggal","Jam","Kategori","Keterangan","Sumber uang","Dicatat oleh","Jumlah"].map(h=>C(h,"head"))];
-  d.ex.forEach(x=>{const t=new Date(x.time);P.push([C(xSerial(t),"date"),C(t.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),"rowC"),C(x.cat||"Lainnya","row"),C(x.note||"-","row"),C((x.via==="web"?"HP belanja · ":"")+(x.src==="Laci"?"Laci kasir":"Uang lain"),"row"),C(x.cashier||"-","row"),C(Math.round(x.amount),"rp")])});
+  d.ex.forEach(x=>{const t=new Date(x.time);P.push([C(xSerial(t),"date"),C(t.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),"rowC"),C(x.cat||"Lainnya","row"),C(x.note||"-","row"),C((x.via==="web"?"HP belanja · ":"")+(x.src==="Laci"?"Laci kasir":"Uang lain"),"row"),C((x.cashier||"-")+(x.staffId?" · ID "+x.staffId:""),"row"),C(Math.round(x.amount),"rp")])});
   const exStart=5+d.ex.length;for(let i=0;i<15;i++)P.push([C("","dateIn"),C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","rpIn")]);
   const exEnd=exStart+14;P.push([C("TOTAL PENGELUARAN","totL"),...Array(5).fill(C("","totL")),F(`SUM(G5:G${exEnd})`,"totR")]);
   const dv=`<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="C${exStart}:C${exEnd}"><formula1>"${xEsc(EXP_CATS.join(","))}"</formula1></dataValidation></dataValidations>`;
