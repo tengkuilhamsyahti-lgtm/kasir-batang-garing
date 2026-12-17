@@ -104,7 +104,7 @@ button{cursor:pointer}
 .cart-meta{display:flex;gap:8px;align-items:center;padding:0 18px 10px;flex-wrap:wrap}
 .tablebtn{border:1.5px dashed var(--brand);background:var(--brand-soft);color:var(--brand);border-radius:10px;padding:8px 12px;font-weight:700}
 .tablebtn.set{border-style:solid}
-.konsbtn{margin-left:auto}
+
 .pill.kons{background:var(--brand-soft);color:var(--brand)}
 .pill.refund{background:var(--surface-2);color:var(--chili);border:1px solid var(--chili)}
 .pill.unpaid{background:var(--chili);color:#fff;letter-spacing:.04em}
@@ -200,7 +200,8 @@ td.r,th.r{text-align:right}
   .app{grid-template-columns:1fr;grid-template-rows:1fr auto}
   .rail{order:2;flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
   .logo{display:none}
-  .nav{width:auto;flex:1;min-width:0;padding-inline:2px}
+  .nav{width:auto;flex:1 0 50px;min-width:0;padding-inline:2px;font-size:10px;white-space:nowrap}
+  .rail{overflow-x:auto;scrollbar-width:none;gap:2px}.rail::-webkit-scrollbar{display:none}
   #meName{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pos{grid-template-columns:1fr}
   .menu-pane{padding:14px 16px 0}
@@ -267,6 +268,7 @@ td.r,th.r{text-align:right}
 .rail{background:var(--rail);border-color:transparent}
 .rail .nav{color:var(--rail-fg)}
 .rail .nav[aria-current="page"]{background:var(--gold);color:var(--gold-ink)}
+.rail .nav.navkons{background:#fde68a;color:#3a2a00;box-shadow:inset 0 0 0 2px var(--gold)}.rail .nav.navkons:active{background:var(--gold)}
 .rail .logo{box-shadow:0 0 0 3px var(--gold)}
 .rail .avatar{background:var(--gold);color:var(--gold-ink)}
 .chip[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
@@ -409,6 +411,7 @@ td.r,th.r{text-align:right}
     <button class="nav" data-view="cust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Pelanggan</button>
     <button class="nav" data-view="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>Stok</button>
     <button class="nav" data-view="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Laporan</button>
+    <button class="nav navkons" id="konsBtn" title="Konsumsi staf: menu untuk owner atau pegawai, tidak dibayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v3M10 2v3M14 2v3"/></svg>Konsumsi</button>
     <button class="nav" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Atur</button>
     <button class="nav" id="meBtn" aria-label="Akun dan shift"><span class="avatar sm" id="meAv">?</span><span id="meName">Shift</span></button>
   </nav>
@@ -432,7 +435,7 @@ td.r,th.r{text-align:right}
       </div>
       <aside class="cart" id="cart" aria-label="Pesanan">
         <div class="cart-h"><h2>Pesanan</h2><div class="row" style="align-items:center"><span class="order-no" id="orderNo"></span><button class="btn ghost sm close-cart" id="closeCart">Tutup</button></div></div>
-        <div class="cart-meta"><button class="tablebtn" id="tableBtn">Pilih meja</button><span class="pill unpaid" id="unpaidTag" hidden>BELUM BAYAR</span><button class="memberbtn" id="memberBtn" title="Scan kartu member">Member</button><button class="btn ghost sm konsbtn" id="konsBtn" disabled title="Menu untuk owner atau pegawai, tidak dibayar">Konsumsi staf</button></div>
+        <div class="cart-meta"><button class="tablebtn" id="tableBtn">Pilih meja</button><span class="pill unpaid" id="unpaidTag" hidden>BELUM BAYAR</span><button class="memberbtn" id="memberBtn" title="Scan kartu member">Member</button></div>
         <div class="lines" id="lines"></div>
         <div class="sum">
           <div><span>Subtotal</span><span class="num" id="subtotal">Rp0</span></div>
@@ -926,7 +929,7 @@ function renderCart(){
   if(cur.member&&!t.m)cur.member=null; // member dihapus/nonaktif
   $("#memberBtn").innerHTML=t.m?`<span class="tier ${tierCls(t.m.tier)}">${t.m.tier}</span> ${esc(t.m.name.split(" ")[0].slice(0,12))}`:"+ Member";$("#memberBtn").classList.toggle("set",!!t.m);$("#total").textContent=rp(t.total);
   $("#taxRow").hidden=!(+cfg.tax);$("#taxLabel").textContent=`Pajak ${cfg.tax}%`;
-  $("#payBtn").disabled=!cart.length;$("#holdBtn").disabled=!cart.length;$("#konsBtn").disabled=false;
+  $("#payBtn").disabled=!cart.length;$("#holdBtn").disabled=!cart.length;
   $("#tableBtn").innerHTML=cur.table?esc(tableLabel(cur.table)+(cur.name?" · "+cur.name:"")):"Pilih meja &amp; nama";$("#tableBtn").classList.toggle("set",!!cur.table);
   $("#unpaidTag").hidden=!cur.id;$("#holdBtn").textContent=cur.id?"Simpan ubahan":"Simpan";
   updateNet();$("#ordersCount").hidden=!orders.length;$("#ordersBtn").classList.toggle("danger",!!orders.length);$("#ordersBtn").classList.toggle("ghost",!orders.length);$("#ordersCount").textContent=orders.length;
