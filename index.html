@@ -2681,9 +2681,11 @@ const audMed=a=>{if(!a.length)return 0;const s=a.slice().sort((x,y)=>x-y),m=s.le
 // exps & trx: semua data yang ada (minimal 30 hari sebelum periode untuk pembanding). Hasil hanya untuk catatan di [from,to).
 function auditExps(exps,trx,from,to){
   const inP=x=>{const t=Date.parse(x.time);return t>=+from&&t<+to},E=exps.filter(x=>x&&x.amount>0&&x.time).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
-  const sales={};trx.forEach(t=>{if(!t||t.sample||!t.time)return;const k=audDay(t.time),o=sales[k]=sales[k]||{n:0,v:0};o.n++;o.v+=+t.total||0});
+  const mod=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()},today=audDay(Date.now()),cutNow=mod(Date.now());
+  const sales={};trx.forEach(t=>{if(!t||t.sample||!t.time)return;const k=audDay(t.time),o=sales[k]=sales[k]||{n:0,v:0,m:[]};o.n++;o.v+=+t.total||0;o.m.push([mod(t.time),+t.total||0])});
   const dayStart=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
-  const base=(k,days=30)=>{const d0=dayStart(k);let n=0,v=0,p=0,open=0;for(let i=1;i<=days;i++){const dk=audDay(new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-i));const s=sales[dk];if(s&&s.n){open++;n+=s.n;v+=s.v}}
+  // pembanding = rata-rata hari buka sebelumnya; untuk hari ini dihitung sampai jam yang sama (pagi hari pesanan memang masih sedikit)
+  const base=(k,days=30,cut=1440)=>{const d0=dayStart(k);let n=0,v=0,p=0,open=0;for(let i=1;i<=days;i++){const dk=audDay(new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-i));const s=sales[dk];if(s&&s.n){open++;s.m.forEach(([mm,a])=>{if(mm<=cut){n++;v+=a}})}}
     E.forEach(x=>{const t=Date.parse(x.time);if(t<+d0&&t>=+d0-days*864e5&&AUD_PROD.includes(x.cat))p+=x.amount});return{n:open?n/open:0,v:open?v/open:0,ratio:v?p/v:0,open}};
   const out=[],seen=new Set(),add=(o)=>{const id=o.type+"|"+o.ids.join(",");if(seen.has(id))return;seen.add(id);out.push(o)};
   const P=E.filter(inP);
@@ -2692,17 +2694,18 @@ function auditExps(exps,trx,from,to){
     if(d)add({type:"dobel",level:"tinggi",day:audDay(x.time),time:x.time,ids:[d.id,x.id],amount:x.amount,title:`Kemungkinan dicatat dua kali: ${x.item||x.cat}`,detail:`${audRp(x.amount)} dicatat lagi dalam ${Math.max(1,Math.round((t-Date.parse(d.time))/6e4))} menit (${d.cashier||"-"} lalu ${x.cashier||"-"}).`})});
   // 2) berulang
   const byDayKey={};P.forEach(x=>{if(AUD_SKIP.includes(x.cat))return;const k=audDay(x.time)+"|"+audKey(x);(byDayKey[k]=byDayKey[k]||[]).push(x)});
-  Object.values(byDayKey).forEach(a=>{if(a.length<3)return;const tot=a.reduce((s,x)=>s+x.amount,0),k=audDay(a[0].time),s=sales[k]||{n:0},b=base(k);
-    add({type:"berulang",level:b.n&&s.n<b.n*0.8?"tinggi":"sedang",day:k,time:a[a.length-1].time,ids:a.map(x=>x.id),amount:tot,title:`${a[0].item||a[0].cat} dibeli ${a.length}x dalam sehari`,detail:`Total ${audRp(tot)}. Pesanan hari itu ${s.n}${b.n?` (biasanya ±${Math.round(b.n)} per hari)`:""}.`})});
+  Object.values(byDayKey).forEach(a=>{if(a.length<3)return;const tot=a.reduce((s,x)=>s+x.amount,0),k=audDay(a[0].time),s=sales[k]||{n:0},b=base(k,30,k===today?cutNow:1440);
+    add({type:"berulang",level:b.n&&s.n<b.n*0.8?"tinggi":"sedang",day:k,time:a[a.length-1].time,ids:a.map(x=>x.id),amount:tot,title:`${a[0].item||a[0].cat} dibeli ${a.length}x dalam sehari`,detail:`Total ${audRp(tot)}. Pesanan ${k===today?"hari ini sampai sekarang":"hari itu"} ${s.n}${b.n?` (biasanya ±${Math.round(b.n)}${k===today?" sampai jam ini":" per hari"})`:""}.`})});
   const lastByKey={};P.forEach(x=>{if(AUD_SKIP.includes(x.cat)||!AUD_PROD.includes(x.cat))return;lastByKey[audKey(x)]=x});
   Object.values(lastByKey).forEach(x=>{const k=audDay(x.time),d0=dayStart(k),w0=+d0-6*864e5,key=audKey(x),days=new Set(),ids=[];let tot=0;
     E.forEach(y=>{const t=Date.parse(y.time);if(t>=w0&&t<+d0+864e5&&audKey(y)===key){days.add(audDay(y.time));ids.push(y.id);tot+=y.amount}});
     if(days.size<4)return;let wn=0;for(let i=0;i<7;i++){const s=sales[audDay(new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-i))];if(s)wn+=s.n}
-    const b=base(audDay(new Date(w0)),30);if(!b.n||wn>=b.n*7*0.8)return;
-    add({type:"berulang",level:"sedang",day:k,time:x.time,ids,amount:tot,title:`${x.item||x.cat} dibeli ${days.size} hari dari 7 hari terakhir`,detail:`Total ${audRp(tot)} dalam 7 hari, padahal pesanan 7 hari ${wn} (biasanya ±${Math.round(b.n*7)}).`})});
+    const b=base(audDay(new Date(w0)),30),exp7=b.n*6+(k===today?base(k,30,cutNow).n:b.n);if(!b.n||wn>=exp7*0.8)return;
+    add({type:"berulang",level:"sedang",day:k,time:x.time,ids,amount:tot,title:`${x.item||x.cat} dibeli ${days.size} hari dari 7 hari terakhir`,detail:`Total ${audRp(tot)} dalam 7 hari, padahal pesanan 7 hari ${wn} (biasanya ±${Math.round(exp7)}).`})});
   // 3) belanja bahan vs pesanan per hari
   const prodDay={};P.forEach(x=>{if(AUD_PROD.includes(x.cat)){const k=audDay(x.time);(prodDay[k]=prodDay[k]||[]).push(x)}});
-  Object.entries(prodDay).forEach(([k,a])=>{const p=a.reduce((s,x)=>s+x.amount,0);if(p<100000)return;const s=sales[k]||{n:0,v:0},b=base(k);
+  // dinilai setelah hari selesai (hari ini mulai jam 20.00), karena belanja pagi memang untuk penjualan sepanjang hari
+  Object.entries(prodDay).forEach(([k,a])=>{const p=a.reduce((s,x)=>s+x.amount,0);if(p<100000||(k===today&&cutNow<20*60))return;const s=sales[k]||{n:0,v:0},b=base(k);
     const lim=Math.max(0.6,(b.ratio||0.3)*2.5),r=s.v?p/s.v:Infinity;
     if(r<=lim&&!(b.n&&s.n<b.n*0.5&&p>(b.ratio||0.3)*b.v*2))return;
     add({type:"rasio",level:!s.n||r>lim*1.5?"tinggi":"sedang",day:k,time:a[a.length-1].time,ids:a.map(x=>x.id),amount:p,title:`Belanja bahan ${audRp(p)} tidak sebanding dengan pesanan`,
