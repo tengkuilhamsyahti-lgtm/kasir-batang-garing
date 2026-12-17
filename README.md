@@ -199,6 +199,27 @@ Daftarnya ada di `EXP_GROUPS` (`src/app.html`) dan `GROUPS` (`belanja/index.html
 - Data masuk ke cloud (`kasir_data`, coll `exps`, ditandai `via: "web"`) dan ditarik tablet kasir saat sinkron (paling lambat 30 detik). Belanja ini otomatis masuk ke Laporan → Pendapatan per hari (kolom Pengeluaran) dan **Laporan bulanan** Excel/PDF; di Excel kolom *Sumber uang* menulis *HP belanja*.
 - Halaman menampilkan total pengeluaran bulan ini / bulan lalu per kategori beserta daftarnya. Catatan dari HP bisa dihapus dari HP; catatan dari kasir hanya bisa dihapus di kasir.
 - Sinyal lemah: catatan disimpan dulu di HP lalu dikirim otomatis saat online.
+- **Laporan harian ke WhatsApp owner:** kartu *📲 Laporan harian ke owner* (hari ini / kemarin) menyusun total belanja, Bar vs Dapur, per kelompok, rincian barang beserta staf dan jam, serta uang laci vs uang lain, lalu membuka WhatsApp ke nomor owner dengan pesan siap kirim. Nomor diambil dari pengaturan kasir (Atur → Laporan WhatsApp); kalau belum diisi, nomor bisa diketik sekali di HP itu.
+
+## Deteksi belanja tidak wajar
+
+Setiap belanja dibandingkan otomatis dengan kebiasaan 30 hari sebelumnya dan jumlah pesanan. Ada 4 aturan:
+
+| Temuan | Kapan muncul |
+|---|---|
+| **Dobel** | Barang & nominal yang sama dicatat lagi dalam 3 jam |
+| **Berulang** | Barang yang sama dibeli 3x atau lebih dalam sehari, atau 4 hari dari 7 hari terakhir padahal pesanan di bawah 80% biasanya (hari ini dibandingkan sampai jam yang sama) |
+| **Tidak sebanding pesanan** | Belanja bahan & kemasan hari itu ≥ Rp100.000 dan terlalu besar dibanding penjualan, atau pesanan kurang dari separuh biasanya. Untuk hari ini baru dinilai mulai jam 20.00, karena belanja pagi memang untuk sepanjang hari |
+| **Nominal tidak biasa** | Satu belanja ≥ Rp100.000 dan lebih dari 3x nilai tengah kategori yang sama (60 hari terakhir) |
+
+Gaji, listrik, air, internet, iuran dan pajak tidak ikut diperiksa. Temuan hanya tanda untuk dicek (cocokkan nota, tanyakan ke staf), bukan tuduhan.
+
+Muncul di:
+- **Halaman Belanja**: peringatan langsung setelah staf menyimpan, tanda ⚠️ di rekap, dan bagian "Belanja perlu dicek" di laporan WA harian ke owner.
+- **Monitor pemilik**: pemberitahuan (toast + getar, dan notifikasi HP bila diizinkan lewat tombol 🔔 di tab Pengeluaran) saat ada temuan baru, panel di Ringkasan dan tab Pengeluaran.
+- **Kasir**: bagian "⚠️ Belanja perlu dicek" di laporan WA tutup shift, baris di lembar Ringkasan dan lembar **Perlu dicek** di Excel bulanan, serta kotak peringatan dan halaman rincian di PDF bulanan.
+
+Kode aturannya sama persis di `src/app.html`, `belanja/index.html` dan `monitor/index.html` (blok "deteksi belanja tidak wajar"); kalau diubah, salin ke ketiganya.
 
 ## Refund
 

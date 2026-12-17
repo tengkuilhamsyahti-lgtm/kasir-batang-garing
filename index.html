@@ -495,7 +495,7 @@ td.r,th.r{text-align:right}
   #printArea.a4rep .rp-hd *{color:#fff!important}
   #printArea.a4rep .rp-hd b{font-size:15pt;display:block}#printArea.a4rep .rp-hd span{font-size:9pt}
   #printArea.a4rep table{width:100%;border-collapse:collapse;margin-bottom:4mm}
-  #printArea.a4rep th,#printArea.a4rep td{padding:.8mm 2mm;border-bottom:.2mm solid #ddd;text-align:left}
+  #printArea.a4rep th,#printArea.a4rep td{padding:.45mm 2mm;border-bottom:.2mm solid #ddd;text-align:left}
   #printArea.a4rep td.r,#printArea.a4rep th.r{text-align:right;font-variant-numeric:tabular-nums}
   #printArea.a4rep thead th{background:#7b1e2b!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printArea.a4rep tr.sec td{background:#f3e3e5!important;font-weight:700;color:#7b1e2b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -506,14 +506,15 @@ td.r,th.r{text-align:right}
   #printArea.a4rep .rp-kpi div{border:.3mm solid #e4d3ce;border-radius:2mm;padding:2.5mm 3mm;background:#f6eee8!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printArea.a4rep .rp-kpi small{display:block;font-size:8pt;color:#6c5558}#printArea.a4rep .rp-kpi b{font-size:13pt;color:#7b1e2b}#printArea.a4rep .rp-kpi b.neg{color:#b91c1c!important}
   #printArea.a4rep .rp-kpi div.laba{background:#7b1e2b!important}#printArea.a4rep .rp-kpi div.laba *{color:#fff!important}
-  #printArea.a4rep .rp-chart{margin-bottom:3mm}#printArea.a4rep .rp-chart svg{width:100%;height:30mm;display:block}
+  #printArea.a4rep .rp-chart{margin-bottom:2mm}#printArea.a4rep .rp-chart svg{width:100%;height:30mm;display:block}
+  #printArea.a4rep .rp-warn{margin:0 0 1.5mm;padding:1mm 3mm;border:.3mm solid #c8501e;border-radius:2mm;color:#7a2e0e;font-size:8.5pt}#printArea.a4rep .rp-warn~.rp-chart svg{height:15mm}
   #printArea.a4rep .rp-chart p{margin:0 0 1mm;font-size:8pt;font-weight:700;color:#7b1e2b}
   #printArea.a4rep .rp-bar{display:inline-block;height:2.2mm;background:#c8501e!important;border-radius:1mm;vertical-align:middle;margin-right:1.5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printArea.a4rep .rp-info{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm 4mm;font-size:8.5pt;margin-bottom:3mm}
   #printArea.a4rep .rp-info small{display:block;color:#6c5558;font-size:7.5pt}
-  #printArea.a4rep tr.grp td{font-weight:700}#printArea.a4rep tr.sub td{color:#555;font-size:8.5pt;padding-top:.4mm;padding-bottom:.4mm}
-  #printArea.a4rep .rp-sign{display:grid;grid-template-columns:1fr 1fr;gap:20mm;margin-top:10mm;text-align:center}
-  #printArea.a4rep .rp-sign div{padding-top:18mm;border-bottom:.2mm solid #333}
+  #printArea.a4rep tr.grp td{font-weight:700}#printArea.a4rep tr.sub td{color:#555;font-size:7.5pt;padding-top:.15mm;padding-bottom:.15mm;border-bottom-color:#f0f0f0}
+  #printArea.a4rep .rp-sign{display:grid;grid-template-columns:1fr 1fr;gap:20mm;margin-top:2mm;text-align:center}
+  #printArea.a4rep .rp-sign div{padding-top:9mm;border-bottom:.2mm solid #333}
   #printArea.a4rep .rp-pg.wide{font-size:8.5pt}#printArea.a4rep .rp-pg.wide td,#printArea.a4rep .rp-pg.wide th{white-space:nowrap;padding:.7mm 1.5mm}
 }
 </style>
@@ -2292,6 +2293,7 @@ function monthData(ym){
     n:sum(days,"n"),net:sum(days,"net"),refund:sum(days,"refund"),kafe:sum(days,"kafe"),ice:sum(days,"ice"),tax:sum(days,"tax"),hpp:sum(days,"hpp"),
     pay:Object.fromEntries(PAY_COLS.map(k=>[k,sum(days,o=>o.pay[k]||0)])),opex:sum(ex,"amount"),open:days.filter(o=>o.n).length,
     topup:sum(deps.filter(x=>x.type==="Isi"&&inR(x)),"amount")};
+  d.audit=auditExps(exps,trx,from,to);
   d.bag={Bar:sum(ex.filter(x=>x._bag==="Bar"),"amount"),Dapur:sum(ex.filter(x=>x._bag==="Dapur"),"amount")};
   d.shared={Bar:sum(ex.filter(x=>x._shared&&x._bag==="Bar"),"amount"),Dapur:sum(ex.filter(x=>x._shared&&x._bag==="Dapur"),"amount")};
   d.fx=FIXED_COSTS.reduce((a,[k])=>a+(+d.fixed[k]||0),0);d.cost=d.opex+d.fx;d.laba=d.net-d.cost;return d}
@@ -2398,6 +2400,7 @@ function buildMonthXlsx(d){
   add([C("Pajak yang termasuk di pendapatan","row"),C(Math.round(d.tax),"rp"),null]);
   add([C("Perkiraan modal bahan (HPP dari resep)","row"),C(Math.round(d.hpp),"rp"),null]);
   add([C("Topup saldo member masuk (titipan, bukan pendapatan)","row"),C(Math.round(d.topup),"rp"),null]);
+  add([C(`⚠️ Belanja perlu dicek (lihat lembar Perlu dicek)`,d.audit.length?"grpL":"row"),C(d.audit.length,"int"),C(d.audit.length?d.audit.filter(o=>o.level==="tinggi").length+" tinggi":"aman","row")]);
   add(null);
   const n1=add([C("Sel kuning boleh diisi atau diubah. Angka lain dihitung otomatis dari lembar Harian dan Pengeluaran.","note")]),n2=add([C("Ubah ke PDF: File → Simpan sebagai / Ekspor → PDF (Excel, WPS, Google Sheets). Tata letak sudah diatur untuk kertas A4.","note")]);
   add(null);add([C("Dibuat oleh,","sign"),C("","sign"),C("Disetujui,","sign")]);add(null);add(null);add(null);
@@ -2408,13 +2411,18 @@ function buildMonthXlsx(d){
     {name:"Ringkasan",xml:xSheet({rows:S,cols:[52,20,15],merge,ht,foot,first:1,onePage:1,cf:xBar(catR.map(r=>"C"+r).join(" "),"FFC8501E")+xBar(bagR.map(r=>"C"+r).join(" "),"FF7B1E2B",2)})},
     {name:"Harian",xml:xSheet({cf:xBar(`J5:J${L}`,"FFF2B705")+xBar(`K5:K${L}`,"FFC8501E",2),rows:H,cols:[14,11,10,15,15,15,15,13,13,17,15,15],merge:["A1:L1","A2:L2","A3:L3"],ht:hH,freeze:4,land:1,foot})},
     {name:"Pengeluaran",xml:xSheet({rows:P,cols:[13,7,9,20,24,32,18,16,14],merge:["A1:I1","A2:I2","A3:I3",`A${exEnd+1}:H${exEnd+1}`],ht:hP,freeze:4,land:1,foot,dv})},
+    {name:"Perlu dicek",xml:xSheet({rows:[[C(shop,"title"),...Array(5).fill(C("","title"))],[C("Belanja perlu dicek · "+d.label,"sub"),...Array(5).fill(C("","sub"))],
+      [C("Temuan otomatis: dobel (sama dalam 3 jam), berulang (3x sehari / 4 dari 7 hari saat pesanan sepi), tidak sebanding pesanan (belanja bahan terlalu besar dibanding penjualan hari itu), nominal tidak biasa (lebih dari 3x biasanya). Bukan tuduhan: cek nota dan tanyakan ke staf.","note")],
+      ["Tanggal","Tingkat","Jenis","Temuan","Penjelasan","Nominal"].map(h=>C(h,"head")),
+      ...(d.audit.length?d.audit.map(o=>[C(xSerial(new Date(o.time)),"date"),C(o.level==="tinggi"?"🔴 Tinggi":"🟠 Sedang","rowC"),C(AUD_TYPE[o.type]||o.type,"row"),C(o.title,"row"),C(o.detail,"note"),C(Math.round(o.amount),"rp")]):[[C("Tidak ada belanja yang perlu dicek bulan ini.","row")]])],
+      cols:[13,11,20,40,60,15],merge:["A1:F1","A2:F2","A3:F3"],ht:{0:28,1:20,2:40,3:22},freeze:4,land:1,foot})},
     {name:"Kategori",xml:xSheet({rows:K,cols:[26,34],foot,freeze:1})}];
   const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
   const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`;
   const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${s.name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="1">Harian!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="2">Pengeluaran!$4:$4</definedName><definedName name="_xlnm.Print_Area" localSheetId="3">Kategori!$A$1:$B$${KN}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${s.name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="1">Harian!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="2">Pengeluaran!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="3">'Perlu dicek'!$4:$4</definedName><definedName name="_xlnm.Print_Area" localSheetId="4">Kategori!$A$1:$B$${KN}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
   const wbRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
   const core=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -2438,7 +2446,7 @@ function monthReportHtml(d){
   const chart=`<div class="rp-chart"><p>Pendapatan bersih per hari</p><svg viewBox="0 0 100 32" preserveAspectRatio="none">${d.days.map((o,i)=>{const h=Math.max(0,o.net)/mx*26;return`<rect x="${(i*bw+bw*.15).toFixed(2)}" y="${(28-h).toFixed(2)}" width="${(bw*.7).toFixed(2)}" height="${h.toFixed(2)}" fill="#7b1e2b"/>`}).join("")}<line x1="0" y1="28" x2="100" y2="28" stroke="#999" stroke-width=".15"/>${d.days.map((o,i)=>i%5===0||i===d.days.length-1?`<text x="${(i*bw+bw/2).toFixed(2)}" y="31.5" font-size="2.4" text-anchor="middle" fill="#555">${o.date.getDate()}</text>`:"").join("")}</svg></div>`;
   const kpi=`<div class="rp-kpi"><div><small>Pendapatan bersih</small><b>${rp(d.net)}</b></div><div><small>Total pengeluaran</small><b>${rp(d.cost)}</b></div><div class="laba"><small>Laba bersih${d.net?" · margin "+(d.laba/d.net*100).toLocaleString("id-ID",{maximumFractionDigits:1})+"%":""}</small><b>${rp(d.laba)}</b></div></div>`;
   const info=[["Transaksi",d.n.toLocaleString("id-ID")],["Rata-rata/transaksi",rp(d.n?d.net/d.n:0)],["Hari buka",d.open],["Topup member (bukan pendapatan)",rp(d.topup)],["Penjualan Kafe",rp(d.kafe)],["Penjualan Ice Cream",rp(d.ice)],["Perkiraan HPP bahan",rp(d.hpp)],["Pajak termasuk",rp(d.tax)]];
-  const p1=`<div class="rp-pg">${hd("Laporan Pendapatan &amp; Pengeluaran Bulanan")}${kpi}${chart}<table>
+  const p1=`<div class="rp-pg">${hd("Laporan Pendapatan &amp; Pengeluaran Bulanan")}${d.audit.length?`<p class="rp-warn"><b>⚠️ ${d.audit.length} belanja perlu dicek</b> (${d.audit.filter(o=>o.level==="tinggi").length} tinggi). Rinciannya di halaman terakhir.</p>`:""}${kpi}${chart}<table>
     ${sec("PENDAPATAN")}${PAY_COLS.filter(k=>k!=="Lainnya"||d.pay[k]).map(k=>row(k==="Tunai"?"Penjualan tunai":k===SALDO?"Dibayar saldo member":"Penjualan "+k,d.pay[k])).join("")}
     ${row("Total penjualan",sales)}${row("Dikurangi refund",-d.refund)}${row("PENDAPATAN BERSIH",d.net,true,"tot")}
     ${sec("PENGELUARAN")}${d.groups.filter(o=>o.total).map(o=>row(o.e+" "+o.g,o.total,true,"grp",o.total/Math.max(1,...d.groups.map(x=>x.total)))+o.cats.map(([c,v])=>row("\u00a0\u00a0\u00a0\u00a0"+c,v,false,"sub")).join("")).join("")||`<tr><td colspan="3" class="rp-note">Tidak ada pengeluaran operasional tercatat.</td></tr>`}
@@ -2454,7 +2462,9 @@ function monthReportHtml(d){
   const p3=d.ex.length?`<div class="rp-pg">${hd("Rincian pengeluaran")}<table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Oleh</th><th class="r">Jumlah</th></tr></thead><tbody>
     ${d.ex.map(x=>`<tr><td>${new Date(x.time).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(x.cat||"Lainnya")}<br><small style="color:#777">${esc(expGroup(x.cat||"Lainnya"))} · ${x._bag}${x._shared?" (bersama)":""}</small></td><td>${esc([x.item,x.note].filter(Boolean).join(" · ")||"-")}</td><td>${esc(x.cashier||"-")}${x.via==="web"?"<br><small style=\"color:#777\">HP belanja</small>":""}</td>${r(x.amount)}</tr>`).join("")}
     <tr class="tot"><td colspan="4">Total pengeluaran operasional</td>${r(d.opex)}</tr></tbody></table></div>`:"";
-  return p1+p2+p3}
+  const p4=d.audit.length?`<div class="rp-pg">${hd("⚠️ Belanja perlu dicek")}<p class="rp-note" style="margin:0 0 3mm">Temuan otomatis dari pola belanja dan pesanan. Bukan tuduhan: cocokkan dengan nota dan tanyakan ke staf yang mencatat.</p><table><thead><tr><th>Tanggal</th><th>Tingkat</th><th>Temuan</th><th class="r">Nominal</th></tr></thead><tbody>
+    ${d.audit.map(o=>`<tr><td>${new Date(o.time).toLocaleDateString("id-ID",{day:"2-digit",month:"short"})}</td><td>${o.level==="tinggi"?"🔴 Tinggi":"🟠 Sedang"}</td><td><b>${esc(o.title)}</b><br><small style="color:#555">${esc(o.detail)}</small></td>${r(o.amount)}</tr>`).join("")}</tbody></table></div>`:"";
+  return p1+p2+p3+p4}
 function printMonthReport(d){const pa=$("#printArea");pa.className="a4rep";pa.innerHTML=monthReportHtml(d);
   const done=()=>{pa.className="";pa.innerHTML=""};if(APP){APP.print();setTimeout(done,60000);return}try{window.print()}catch(e){}setTimeout(done,1500)}
 
@@ -2462,13 +2472,13 @@ $("#monthRep").onclick=()=>{
   const months=repMonths();let ym=months[0];
   modal(`<h3>📊 Laporan bulanan</h3><p class="hint">Pendapatan dan pengeluaran satu bulan dari data kasir di perangkat ini, termasuk belanja yang dicatat lewat HP di halaman <b>Belanja</b> (${esc(location.origin+location.pathname.replace(/[^/]*$/,""))}belanja/). Unduh sebagai Excel (ada rumus otomatis) atau cetak / simpan sebagai PDF A4.</p>
     <div class="field"><label for="mrMonth">Bulan</label><select id="mrMonth">${months.map(m=>{const [y,mm]=m.split("-");return`<option value="${m}">${new Date(+y,+mm-1,1).toLocaleDateString("id-ID",{month:"long",year:"numeric"})}</option>`}).join("")}</select></div>
-    <div class="kpis" id="mrKpi" style="margin:4px 0 12px"></div>
+    <div class="kpis" id="mrKpi" style="margin:4px 0 8px"></div><p class="hint" id="mrAud" style="margin:0 0 12px"></p>
     <details><summary style="cursor:pointer;font-weight:700;margin-bottom:8px">Biaya tetap bulan ini (gaji, sewa, listrik…)</summary><p class="hint" style="margin-top:0">Biaya yang tidak dicatat kasir per shift. Disimpan per bulan dan ikut dikurangkan dari laba. Boleh dikosongkan.</p>
       <div class="form-grid">${FIXED_COSTS.map(([k,l])=>`<div class="field"><label for="mrF_${k}">${esc(l)}</label><input id="mrF_${k}" class="money" inputmode="numeric" placeholder="0"></div>`).join("")}</div></details>
     <div class="row" style="margin-top:12px"><button class="btn ghost" data-close>Tutup</button><button class="btn ghost" id="mrPdf">🖨️ Cetak / PDF</button><button class="btn primary" id="mrXlsx">⬇️ Unduh Excel</button></div>`);
   const fx=()=>{const o={};FIXED_COSTS.forEach(([k])=>{const v=+String($("#mrF_"+k).value).replace(/\D/g,"");if(v)o[k]=v});return o};
   const save=()=>{const all=store.get("biayaTetap",{})||{},o=fx();if(Object.keys(o).length)all[ym]=o;else delete all[ym];store.set("biayaTetap",all)};
-  const kpi=()=>{const d=monthData(ym);$("#mrKpi").innerHTML=[["Pendapatan bersih",d.net],["Pengeluaran",d.cost],["Laba bersih",d.laba],["🍹 Belanja bar",d.bag.Bar],["🍳 Belanja dapur",d.bag.Dapur]].map(([l,v])=>`<div class="kpi"><div class="l">${l}</div><div class="v num" style="font-size:17px;font-family:inherit;font-weight:800;white-space:nowrap${v<0?";color:#dc2626":""}">${rp(v)}</div></div>`).join("");return d};
+  const kpi=()=>{const d=monthData(ym);$("#mrAud").innerHTML=d.audit.length?`⚠️ <b>${d.audit.length} belanja perlu dicek</b> bulan ini (${d.audit.filter(o=>o.level==="tinggi").length} tinggi): ${esc(d.audit.slice(-3).map(o=>o.title).join(" · "))}. Rincian ada di Excel / PDF.`:"✅ Tidak ada belanja yang mencurigakan bulan ini.";$("#mrKpi").innerHTML=[["Pendapatan bersih",d.net],["Pengeluaran",d.cost],["Laba bersih",d.laba],["🍹 Belanja bar",d.bag.Bar],["🍳 Belanja dapur",d.bag.Dapur]].map(([l,v])=>`<div class="kpi"><div class="l">${l}</div><div class="v num" style="font-size:17px;font-family:inherit;font-weight:800;white-space:nowrap${v<0?";color:#dc2626":""}">${rp(v)}</div></div>`).join("");return d};
   const load=()=>{const f=((store.get("biayaTetap",{})||{})[ym])||{};FIXED_COSTS.forEach(([k])=>{$("#mrF_"+k).value=f[k]?Number(f[k]).toLocaleString("id-ID"):""});kpi()};
   $("#mrMonth").onchange=()=>{ym=$("#mrMonth").value;load()};
   FIXED_COSTS.forEach(([k])=>$("#mrF_"+k).oninput=()=>{save();kpi()});
@@ -2656,6 +2666,59 @@ function allocBag(list){const day={},all={Bar:0,Dapur:0},k=x=>{const d=new Date(
   return list.map(x=>{const b=expBag(x);if(b!=="Bersama")return{...x,_bag:b,_shared:false};const d=day[k(x)],pick=o=>o.Bar>=o.Dapur?"Bar":"Dapur";
     return{...x,_bag:d&&(d.Bar||d.Dapur)?pick(d):pick(all),_shared:true}})}
 const BAG_LABEL={Bar:"🍹 Bar (minuman)",Dapur:"🍳 Dapur (makanan)"};
+// ---------- deteksi belanja tidak wajar (sama persis di src/app.html, belanja/index.html, monitor/index.html) ----------
+// Aturan sederhana yang bisa dijelaskan, dibandingkan dengan kebiasaan 30 hari sebelumnya:
+//  1) dobel   : barang & nominal sama dicatat lagi dalam 3 jam
+//  2) berulang: barang yang sama dibeli 3x atau lebih dalam sehari, atau 4 hari dari 7 hari terakhir saat pesanan sepi
+//  3) rasio   : belanja bahan & kemasan hari itu terlalu besar dibanding penjualan / jumlah pesanan
+//  4) nominal : satu belanja jauh di atas biasanya untuk kategori yang sama
+const AUD_PROD=["Bahan baku","Susu & sirup","Bahan ice cream","Buah & bahan segar","Makanan & roti","Es batu","Gas & air galon","Cup, tutup & sedotan","Kantong & kemasan bawa pulang","Tisu & serbet"];
+const AUD_SKIP=["Gaji harian","Gaji mingguan","Gaji bulanan","Lembur","Uang makan / harian","Bonus & THR","Listrik / token","Air PDAM","Internet & pulsa","Iuran keamanan & sampah","Pajak & retribusi"];
+const audKey=x=>String(x.item||x.note||x.cat||"").toLowerCase().replace(/\d+([.,]\d+)?\s*(kg|gr|g|ml|l|liter|pcs|dus|pak|pack|bks|kantong|botol|rak|buah|biji|x)?\b/g," ").replace(/[^a-z\u00C0-\u024F ]+/g," ").replace(/\s+/g," ").trim()||String(x.cat||"lainnya").toLowerCase();
+const audDay=t=>{const d=new Date(t);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const audRp=n=>"Rp"+Math.round(+n||0).toLocaleString("id-ID");
+const audMed=a=>{if(!a.length)return 0;const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+// exps & trx: semua data yang ada (minimal 30 hari sebelum periode untuk pembanding). Hasil hanya untuk catatan di [from,to).
+function auditExps(exps,trx,from,to){
+  const inP=x=>{const t=Date.parse(x.time);return t>=+from&&t<+to},E=exps.filter(x=>x&&x.amount>0&&x.time).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+  const mod=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()},today=audDay(Date.now()),cutNow=mod(Date.now());
+  const sales={};trx.forEach(t=>{if(!t||t.sample||!t.time)return;const k=audDay(t.time),o=sales[k]=sales[k]||{n:0,v:0,m:[]};o.n++;o.v+=+t.total||0;o.m.push([mod(t.time),+t.total||0])});
+  const dayStart=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
+  // pembanding = rata-rata hari buka sebelumnya; untuk hari ini dihitung sampai jam yang sama (pagi hari pesanan memang masih sedikit)
+  const base=(k,days=30,cut=1440)=>{const d0=dayStart(k);let n=0,v=0,p=0,open=0;for(let i=1;i<=days;i++){const dk=audDay(new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-i));const s=sales[dk];if(s&&s.n){open++;s.m.forEach(([mm,a])=>{if(mm<=cut){n++;v+=a}})}}
+    E.forEach(x=>{const t=Date.parse(x.time);if(t<+d0&&t>=+d0-days*864e5&&AUD_PROD.includes(x.cat))p+=x.amount});return{n:open?n/open:0,v:open?v/open:0,ratio:v?p/v:0,open}};
+  const out=[],seen=new Set(),add=(o)=>{const id=o.type+"|"+o.ids.join(",");if(seen.has(id))return;seen.add(id);out.push(o)};
+  const P=E.filter(inP);
+  // 1) dobel
+  P.forEach(x=>{if(AUD_SKIP.includes(x.cat))return;const t=Date.parse(x.time),d=E.find(y=>y!==x&&y.amount===x.amount&&audKey(y)===audKey(x)&&Date.parse(y.time)<t&&t-Date.parse(y.time)<3*36e5);
+    if(d)add({type:"dobel",level:"tinggi",day:audDay(x.time),time:x.time,ids:[d.id,x.id],amount:x.amount,title:`Kemungkinan dicatat dua kali: ${x.item||x.cat}`,detail:`${audRp(x.amount)} dicatat lagi dalam ${Math.max(1,Math.round((t-Date.parse(d.time))/6e4))} menit (${d.cashier||"-"} lalu ${x.cashier||"-"}).`})});
+  // 2) berulang
+  const byDayKey={};P.forEach(x=>{if(AUD_SKIP.includes(x.cat))return;const k=audDay(x.time)+"|"+audKey(x);(byDayKey[k]=byDayKey[k]||[]).push(x)});
+  Object.values(byDayKey).forEach(a=>{if(a.length<3)return;const tot=a.reduce((s,x)=>s+x.amount,0),k=audDay(a[0].time),s=sales[k]||{n:0},b=base(k,30,k===today?cutNow:1440);
+    add({type:"berulang",level:b.n&&s.n<b.n*0.8?"tinggi":"sedang",day:k,time:a[a.length-1].time,ids:a.map(x=>x.id),amount:tot,title:`${a[0].item||a[0].cat} dibeli ${a.length}x dalam sehari`,detail:`Total ${audRp(tot)}. Pesanan ${k===today?"hari ini sampai sekarang":"hari itu"} ${s.n}${b.n?` (biasanya ±${Math.round(b.n)}${k===today?" sampai jam ini":" per hari"})`:""}.`})});
+  const lastByKey={};P.forEach(x=>{if(AUD_SKIP.includes(x.cat)||!AUD_PROD.includes(x.cat))return;lastByKey[audKey(x)]=x});
+  Object.values(lastByKey).forEach(x=>{const k=audDay(x.time),d0=dayStart(k),w0=+d0-6*864e5,key=audKey(x),days=new Set(),ids=[];let tot=0;
+    E.forEach(y=>{const t=Date.parse(y.time);if(t>=w0&&t<+d0+864e5&&audKey(y)===key){days.add(audDay(y.time));ids.push(y.id);tot+=y.amount}});
+    if(days.size<4)return;let wn=0;for(let i=0;i<7;i++){const s=sales[audDay(new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-i))];if(s)wn+=s.n}
+    const b=base(audDay(new Date(w0)),30),exp7=b.n*6+(k===today?base(k,30,cutNow).n:b.n);if(!b.n||wn>=exp7*0.8)return;
+    add({type:"berulang",level:"sedang",day:k,time:x.time,ids,amount:tot,title:`${x.item||x.cat} dibeli ${days.size} hari dari 7 hari terakhir`,detail:`Total ${audRp(tot)} dalam 7 hari, padahal pesanan 7 hari ${wn} (biasanya ±${Math.round(exp7)}).`})});
+  // 3) belanja bahan vs pesanan per hari
+  const prodDay={};P.forEach(x=>{if(AUD_PROD.includes(x.cat)){const k=audDay(x.time);(prodDay[k]=prodDay[k]||[]).push(x)}});
+  // dinilai setelah hari selesai (hari ini mulai jam 20.00), karena belanja pagi memang untuk penjualan sepanjang hari
+  Object.entries(prodDay).forEach(([k,a])=>{const p=a.reduce((s,x)=>s+x.amount,0);if(p<100000||(k===today&&cutNow<20*60))return;const s=sales[k]||{n:0,v:0},b=base(k);
+    const lim=Math.max(0.6,(b.ratio||0.3)*2.5),r=s.v?p/s.v:Infinity;
+    if(r<=lim&&!(b.n&&s.n<b.n*0.5&&p>(b.ratio||0.3)*b.v*2))return;
+    add({type:"rasio",level:!s.n||r>lim*1.5?"tinggi":"sedang",day:k,time:a[a.length-1].time,ids:a.map(x=>x.id),amount:p,title:`Belanja bahan ${audRp(p)} tidak sebanding dengan pesanan`,
+      detail:`Penjualan hari itu ${audRp(s.v)} dari ${s.n} pesanan${s.v?` (belanja = ${Math.round(r*100)}% penjualan`:" ("}${b.open?`, biasanya ${Math.round((b.ratio||0)*100)}% dan ±${Math.round(b.n)} pesanan per hari`:""}).`})});
+  // 4) nominal jauh di atas biasanya
+  P.forEach(x=>{if(AUD_SKIP.includes(x.cat)||x.amount<100000)return;const t=Date.parse(x.time),prev=E.filter(y=>y.cat===x.cat&&Date.parse(y.time)<t&&Date.parse(y.time)>=t-60*864e5).map(y=>y.amount);
+    if(prev.length<3)return;const m=audMed(prev);if(x.amount<=m*3)return;
+    add({type:"nominal",level:x.amount>m*6?"tinggi":"sedang",day:audDay(x.time),time:x.time,ids:[x.id],amount:x.amount,title:`${x.item||x.cat} ${audRp(x.amount)} jauh di atas biasanya`,detail:`Biasanya sekitar ${audRp(m)} untuk ${x.cat} (${Math.round(x.amount/m)}x lipat). Dicatat oleh ${x.cashier||"-"}.`})});
+  // dobel yang sudah tercakup temuan "berulang" di hari yang sama tidak ditulis dua kali
+  const rep=new Set();out.forEach(o=>{if(o.type==="berulang")o.ids.forEach(i=>rep.add(i))});
+  return out.filter(o=>o.type!=="dobel"||!o.ids.every(i=>rep.has(i))).sort((a,b)=>String(a.time).localeCompare(String(b.time)))}
+const AUD_TYPE={dobel:"Dobel",berulang:"Berulang",rasio:"Tidak sebanding pesanan",nominal:"Nominal tidak biasa"};
+const audLines=(list,max=8)=>list.slice(0,max).map(o=>`- ${o.level==="tinggi"?"🔴":"🟠"} ${o.title}: ${o.detail}`).concat(list.length>max?[`- …dan ${list.length-max} temuan lain`]:[]);
 const shiftExps=s=>exps.filter(x=>x.shift===s.id);
 function renderExps(){
   const s=openShift();$("#expPanel").hidden=!s;if(!s)return;
@@ -3094,6 +3157,7 @@ function waText(s){
     ...(s.kons&&s.kons.qty?[`*Konsumsi owner & pegawai* (${s.kons.qty} item)`,...s.kons.people.map(p=>`- ${p.who}: ${p.items} (${rp(p.value)})`),`Nilai jual: ${rp(s.kons.value)} · HPP: ${rp(s.kons.hpp)}`,``]:[]),
     ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?[`*Topup member* (laporan terpisah, bukan pendapatan)`,...(s.deposit.isi?[`- ${s.deposit.n}x topup: ${rp(s.deposit.isi)}`]:[]),...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>`  · via ${m}: ${rp(v)}`),...(s.deposit.tarik?[`- Tarik saldo: -${rp(s.deposit.tarik)}`]:[]),...(s.deposit.hangus?[`- Saldo hangus (member dihapus): -${rp(s.deposit.hangus)}`]:[]),``]:[]),
     ...(s.unpaid&&s.unpaid.n?[`*Pesanan belum dibayar:* ${s.unpaid.n} (${rp(s.unpaid.total)})`,``]:[]),
+    ...(()=>{const e=new Date(s.end||Date.now()),f=new Date(e.getFullYear(),e.getMonth(),e.getDate()),au=auditExps(exps,trx,f,new Date(+f+864e5));return au.length?[`*⚠️ Belanja perlu dicek* (${au.length})`,...audLines(au),``]:[]})(),
     `*Kas laci*`,`Modal awal: ${rp(s.openCash)}`,`+ Penjualan tunai: ${rp(s.cashSales)}`,`- Pengeluaran dari laci: ${rp(s.expCash||0)}`,...(s.refund&&s.refund.cash?[`- Refund tunai: ${rp(s.refund.cash)}`]:[]),...(s.deposit&&s.deposit.cash?[`${s.deposit.cash<0?"-":"+"} Topup member tunai: ${rp(Math.abs(s.deposit.cash))}`]:[]),`= Seharusnya: ${rp(s.expected)}`,`Dihitung kasir: ${rp(s.counted)}`,
     `Selisih: *${d===0?"PAS":(d>0?"LEBIH ":"KURANG ")+rp(Math.abs(d))}*`,``,`Bersih shift (pendapatan - pengeluaran): *${omzet<(s.expTotal||0)?"-":""}${rp(Math.abs(omzet-(s.expTotal||0)))}*`].join("\n");
 }
