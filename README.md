@@ -199,6 +199,7 @@ Daftarnya ada di `EXP_GROUPS` (`src/app.html`) dan `GROUPS` (`belanja/index.html
 - Data masuk ke cloud (`kasir_data`, coll `exps`, ditandai `via: "web"`) dan ditarik tablet kasir saat sinkron (paling lambat 30 detik). Belanja ini otomatis masuk ke Laporan → Pendapatan per hari (kolom Pengeluaran) dan **Laporan bulanan** Excel/PDF; di Excel kolom *Sumber uang* menulis *HP belanja*.
 - Halaman menampilkan total pengeluaran bulan ini / bulan lalu per kategori beserta daftarnya. Catatan dari HP bisa dihapus dari HP; catatan dari kasir hanya bisa dihapus di kasir.
 - Sinyal lemah: catatan disimpan dulu di HP lalu dikirim otomatis saat online.
+- **Laporan harian ke WhatsApp owner:** kartu *📲 Laporan harian ke owner* (hari ini / kemarin) menyusun total belanja, Bar vs Dapur, per kelompok, rincian barang beserta staf dan jam, serta uang laci vs uang lain, lalu membuka WhatsApp ke nomor owner dengan pesan siap kirim. Nomor diambil dari pengaturan kasir (Atur → Laporan WhatsApp); kalau belum diisi, nomor bisa diketik sekali di HP itu.
 
 ## Refund
 
