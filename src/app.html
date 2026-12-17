@@ -340,7 +340,7 @@ td.r,th.r{text-align:right}
 .sum .disc{color:var(--ok);font-weight:700}
 .rhead{display:flex;align-items:center;gap:12px}.rhead>div{flex:1;min-width:0}.rok{flex:none;width:40px;height:40px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:800}.rtot{font-family:var(--f-mono);font-size:20px}
 .rdig{display:grid;gap:10px;padding:14px;border-radius:16px;background:#e7f8ee;border:2px solid #25d366}.rdig-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px}
-.rdig,.rhead,.ralt,.rprev{min-width:0}.rdig .wabox{flex-wrap:wrap}.rdig .wabox input{flex:1 1 100%;background:#fff;font-size:17px;padding:13px 12px}.rdig .wabox #rWa{flex:1;font-size:16px;padding:13px 16px;font-weight:700}
+.rdig,.rhead,.ralt,.rprev{min-width:0}.rdig .wabox{flex-wrap:wrap}.rdig .wabox input{flex:1 1 100%;background:#fff;font-size:17px;padding:13px 12px}.rdig .wabox .wa-nm{order:-1}.rdig .wabox #rWa{flex:1;font-size:16px;padding:13px 16px;font-weight:700}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rdig{background:#0f2a1b}:root:not([data-theme="light"]) .rdig .wabox input{background:var(--bg)}}:root[data-theme="dark"] .rdig{background:#0f2a1b}:root[data-theme="dark"] .rdig .wabox input{background:var(--bg)}
 .rdig .pill{background:#25d366;color:#05310f}
 .ralt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.ralt:empty{display:none}.ralt .btn{padding:12px}
@@ -641,16 +641,14 @@ td.r,th.r{text-align:right}
         <p class="hint">Printer Bluetooth mini 58 mm. Nyalakan printer dan Bluetooth tablet, ketuk Sambung Bluetooth lalu pilih printernya. Ulangi setiap kali aplikasi dibuka ulang, bisa juga lewat tombol "Sambung printer" di layar kasir. Kalau tidak bisa, struk tetap bisa dicetak lewat dialog cetak browser.</p>
         <div class="form-grid">
           <div class="field"><label for="sPaper">Lebar kertas</label><select id="sPaper"><option value="32">58 mm (32 karakter)</option><option value="48">80 mm (48 karakter)</option></select></div>
-          <div class="field"><label for="sAfterPay">Setelah kasir menekan Bayar</label><select id="sAfterPay"><option value="pick">Tampilkan pilihan: cetak struk fisik atau kirim struk digital</option><option value="print">Langsung cetak struk fisik</option><option value="none">Tidak melakukan apa-apa</option></select></div>
-          <div class="field"><label for="sAutoPrint">Cetak otomatis bukti deposit</label><select id="sAutoPrint"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
+          <div class="field"><label for="sAfterPay">Setelah kasir menekan Bayar</label><select id="sAfterPay"><option value="pick">Tampilkan pilihan: cetak struk fisik atau kirim struk digital</option><option value="none">Tidak melakukan apa-apa</option></select></div>
           <div class="field"><label for="sRcpt">Struk pelanggan dicetak</label><select id="sRcpt"><option value="full">Lengkap (bawaan)</option><option value="short">Ringkas (hemat kertas)</option></select></div>
           <div class="field"><label for="sRcptQr">QR di struk</label><select id="sRcptQr"><option value="review">Ajakan ulasan Google</option><option value="seal">Cek keaslian struk</option></select><span class="hint">Berlaku untuk struk cetak dan struk digital WhatsApp. Kode keaslian tetap tercetak sebagai teks.</span></div>
           <div class="field"><label for="sReviewUrl">Link ulasan Google</label><input id="sReviewUrl" autocomplete="off" inputmode="url"></div>
           <div class="field"><label for="sReviewMsg">Kalimat ajakan ulasan</label><input id="sReviewMsg" autocomplete="off"></div>
-          <div class="field"><label for="sBarista">Struk barista &amp; dapur (minuman dan makanan dicetak terpisah, tanpa harga)</label><select id="sBarista"><option value="auto">Cetak otomatis saat Simpan / Bayar</option><option value="off">Tidak (cetak manual dari layar struk)</option></select></div>
+          <p class="hint" style="grid-column:1/-1;margin:0">🖨️ Semua struk dicetak <b>manual</b>: struk pelanggan, barista, dapur, bukti deposit, bukti konsumsi staf, dan struk total shift hanya keluar saat tombol cetaknya diketuk.</p>
           <div class="field"><label for="sPrintImg">Model struk cetak</label><select id="sPrintImg"><option value="text">Teks biasa (huruf besar, logo, kode keaslian)</option><option value="img">Gambar modern (watermark &amp; QR, huruf lebih kecil)</option></select></div>
           <div class="field"><label for="sLogo">Logo di atas struk</label><select id="sLogo"><option value="1">Tampilkan</option><option value="0">Tidak</option></select></div>
-          <div class="field"><label for="sAutoShift">Cetak otomatis struk total saat tutup shift</label><select id="sAutoShift"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
         </div>
         <div class="row"><button class="btn primary" id="connBt">Sambung Bluetooth</button><button class="btn ghost" id="connUsb">Sambung USB</button><button class="btn ghost" id="testPrint">Tes cetak</button></div>
         <p class="hint" id="prStatus">Belum ada printer tersambung.</p>
@@ -1122,7 +1120,7 @@ function baristaLines(o,st){
 }
 // menu yang belum dikirim ke barista (pesanan disimpan lalu ditambah): l.tk = jumlah yang sudah dicetak di struk barista
 function baristaNew(lines){const out=[];lines.forEach(l=>{const q=l.qty-(l.tk||0);if(q>0)out.push({...l,qty:q});l.tk=l.qty});return out}
-const baristaAuto=()=>(cfg.barista||"auto")==="auto";
+const baristaAuto=()=>false; // semua struk dicetak manual (permintaan owner): tidak ada cetak otomatis
 // struk pesanan dipisah: minuman ke barista, makanan ke dapur (hanya yang ada isinya). Antrean printer menjaga urutannya.
 const hasSt=(items,st)=>items.some(i=>i.qty>0&&stOf(i)===st);
 function printPrep(o){["bar","dapur"].forEach(st=>{if(o.items.some(i=>i.qty>0&&stOf(i)===st))printLines(baristaLines(o,st))})}
@@ -1131,7 +1129,7 @@ function wrap(s,W){const words=String(s).split(" ");const res=[];let cur="";word
 
 // struk yang dibuka lagi dari laporan dicetak dengan tanda SALINAN (bukan struk asli), supaya tidak dipakai dua kali
 function showReceipt(tr,fresh){
-  const ap=cfg.afterPay||"pick",pick=fresh&&!tr.sample&&ap==="pick";
+  const ap=cfg.afterPay==="none"?"none":"pick",pick=fresh&&!tr.sample&&ap==="pick";
   const txt=receiptText(tr,!fresh).join("\n");
   // Setelah bayar: struk digital WhatsApp diutamakan (kotak hijau di atas), cetak fisik & struk barista jadi tombol kecil di bawahnya,
   // pratinjau struk dilipat supaya layar ringkas. Dibuka lagi dari laporan: pratinjau langsung terbuka.
@@ -1139,15 +1137,17 @@ function showReceipt(tr,fresh){
       <p class="hint" style="margin:2px 0 0">${fresh?esc(tr.no)+" · ":""}${esc(tr.table?tableLabel(tr.table)+(tr.customer?" · "+tr.customer:""):tr.customer||"")}</p></div><b class="num rtot">${rp(tr.total)}</b></div>
     ${fresh&&cashOf(tr)?`<div class="change"><span>Kembalian</span><b class="num">${rp(tr.change)}</b></div>`:""}
     ${tr.sample?"":`<div class="rdig"><div class="rdig-h"><b>💬 Kirim struk digital</b>${fresh?`<span class="pill ok">Disarankan</span>`:""}</div>
-      <p class="hint" style="margin:0">Struk gambar ke WhatsApp pelanggan, hemat kertas &amp; tidak hilang.</p>${waBox("rWa",trxPhone(tr),1)}</div>`}
+      <p class="hint" style="margin:0">Struk gambar ke WhatsApp pelanggan, hemat kertas &amp; tidak hilang.</p>${waBox("rWa",trxPhone(tr),1,trxName(tr))}</div>`}
     <div class="ralt">${tr.sample?"":`<button class="btn ghost" id="rPrint">🖨️ ${pick?"Cetak struk fisik":"Cetak struk"}</button>${hasSt(tr.items,"bar")?`<button class="btn ghost" id="rBar">☕ Struk barista</button>`:""}${hasSt(tr.items,"dapur")?`<button class="btn ghost" id="rKit">🍳 Struk dapur</button>`:""}`}${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}</div>
     <details class="rprev"${fresh?"":" open"}><summary>Lihat struk</summary><div class="receipt">${rlogo()}${esc(txt)}</div></details>
     <button class="btn primary rnext" data-close>${fresh?"Pesanan baru":"Tutup"}</button>`);
   if($("#rPrint"))$("#rPrint").onclick=()=>{printReceipt(tr,!fresh);if(pick)$("#rPrint").textContent="🖨️ Dicetak · cetak lagi"};
   if($("#rBar"))$("#rBar").onclick=()=>printLines(baristaLines({...tr,re:true},"bar"));if($("#rKit"))$("#rKit").onclick=()=>printLines(baristaLines({...tr,re:true},"dapur"));if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
-  waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr)},(n,text)=>sendReceiptImg(tr,!fresh,n,text));
+  // nama pelanggan dari kolom nama: ikut ke struk (kalau meja belum diberi nama) dan ke daftar Pelanggan
+  const nmIn=$("#rWaNm"),setNm=()=>{const v=nmIn?nmIn.value.trim().replace(/\s+/g," "):"";if(v&&!tr.member&&tr.customer!==v&&!tr.sample){tr.customer=v;saveTrx()}return v};
+  if(nmIn&&$("#rWaN"))$("#rWaN").addEventListener("input",()=>{if(nmIn.value.trim())return;const c=(contacts||[]).find(x=>x.id===waNum($("#rWaN").value));if(c&&c.name)nmIn.value=c.name});
+  waBoxBind("rWa",()=>{setNm();return receiptWa(tr,!fresh)},n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr,setNm())},(n,text)=>{setNm();return sendReceiptImg(tr,!fresh,n,text)});
   if(pick&&!waNum(trxPhone(tr))&&$("#rWaN"))setTimeout(()=>$("#rWaN").focus(),80);
-  if(fresh&&ap==="print"&&printer)printReceipt(tr);
   if(fresh&&+cfg.waAuto&&tr.member&&waNum(trxPhone(tr)))setTimeout(()=>{const n=waNum(trxPhone(tr));
     saveContact(n,tr);if(APP&&APP.shareImage)sendReceiptImg(tr,false,n,()=>receiptWa(tr,false));else openWa(waLink(n,receiptWa(tr,false)))},600);
 }
@@ -1453,8 +1453,8 @@ function renderReport(){
 }
 
 // ---------- pengaturan ----------
-function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAutoPrint").value=cfg.autoPrint;$("#sAfterPay").value=cfg.afterPay||"pick";$("#sAutoShift").value=String(cfg.autoShift??1);$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=cfg.printMode==="img"?"img":"text";$("#sRcpt").value=cfg.rcpt||"full";$("#sRcptQr").value=cfg.rcptQr||"review";$("#sReviewUrl").value=cfg.reviewUrl??REVIEW_URL;$("#sReviewMsg").value=cfg.reviewMsg??REVIEW_MSG;$("#sBarista").value=cfg.barista||"auto";$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
-$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,autoPrint:+$("#sAutoPrint").value,afterPay:$("#sAfterPay").value,autoShift:+$("#sAutoShift").value,receiptLogo:+$("#sLogo").value,printMode:$("#sPrintImg").value,rcpt:$("#sRcpt").value,rcptQr:$("#sRcptQr").value,reviewUrl:$("#sReviewUrl").value.trim(),reviewMsg:$("#sReviewMsg").value.trim()||REVIEW_MSG,barista:$("#sBarista").value,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
+function fillSettings(){renderUsers();fillCloud();autoBackupInfo();storeInfo();$("#sIdle").value=String(cfg.idle||5);$("#sUi").value=cfg.ui||"auto";$("#sTables").value=cfg.tables??12;$("#sDev").value=devCode();$("#sName").value=cfg.name;$("#sAddr").value=cfg.addr;$("#sTax").value=cfg.tax;$("#sFooter").value=cfg.footer;$("#sPaper").value=cfg.paper;$("#sAfterPay").value=cfg.afterPay==="none"?"none":"pick";$("#sLogo").value=String(cfg.receiptLogo??1);$("#sPrintImg").value=cfg.printMode==="img"?"img":"text";$("#sRcpt").value=cfg.rcpt||"full";$("#sRcptQr").value=cfg.rcptQr||"review";$("#sReviewUrl").value=cfg.reviewUrl??REVIEW_URL;$("#sReviewMsg").value=cfg.reviewMsg??REVIEW_MSG;$("#sSheet").value=cfg.sheet;$("#sKey").value=cfg.key;$("#sWa").value=cfg.wa||"";$("#sWaNote").value=cfg.waNote??"";$("#sMsgOpen").value=shiftMsg("shiftOpenMsg");$("#sMsgClose").value=shiftMsg("shiftCloseMsg");$("#sWaAuto").checked=!!+cfg.waAuto;$("#waDot").classList.toggle("on",!!cfg.wa);$("#shDot").classList.toggle("on",!!cfg.sheet);setPrinterUi()}
+$("#saveSettings").onclick=()=>{cfg={...cfg,name:$("#sName").value.trim()||"Batang Garing Coffee",addr:$("#sAddr").value.trim(),tax:+$("#sTax").value||0,footer:$("#sFooter").value,paper:+$("#sPaper").value,afterPay:$("#sAfterPay").value,receiptLogo:+$("#sLogo").value,printMode:$("#sPrintImg").value,rcpt:$("#sRcpt").value,rcptQr:$("#sRcptQr").value,reviewUrl:$("#sReviewUrl").value.trim(),reviewMsg:$("#sReviewMsg").value.trim()||REVIEW_MSG,sheet:$("#sSheet").value.trim(),key:$("#sKey").value.trim()};saveCfg();fillSettings();toast("Pengaturan disimpan");syncPending(false)};
 $("#sDev").onchange=()=>{const v=$("#sDev").value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2);if(v){store.set("devcode",v);toast("Kode perangkat: "+v)}$("#sDev").value=devCode();renderPos()};
 $("#testSheet").onclick=async()=>{const url=$("#sSheet").value.trim(),key=$("#sKey").value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(url))return shUi("URL Web App harus seperti https://script.google.com/macros/s/…/exec");
   shUi("Mengetes…");$("#shDot").classList.remove("bad");
@@ -1825,7 +1825,6 @@ function closeShiftForm(){
     // di browser biasa WhatsApp dibuka langsung (supaya tidak diblokir sebagai popup); di aplikasi Android dibuka setelah animasi selesai
     const wa=waNum(cfg.wa),waNow=wa&&!APP;if(waNow)window.open(waLink(wa,waText(s)),"_blank","noopener");
     shiftSplash("close",s.name,()=>{showShiftRecap(s);autoBackup(true);
-      if(+(cfg.autoShift??1)){if(printer)printLines(shiftLines(s));else setTimeout(()=>toast("Printer belum tersambung. Ketuk Cetak struk total setelah printer disambung."),1200)}
       if(wa&&!waNow)window.open(waLink(wa,waText(s)),"_blank","noopener")})};
 }
 // rekap menu terjual per shift (dikurangi refund), urut terbanyak
@@ -2027,7 +2026,7 @@ function konsRender(){
       <div class="kp-lines">${kc.map(l=>`<div class="kp-line"><span>${esc(l.name)}${staffOk(menu.find(x=>x.id===l.id))?"":` <span class="kp-st no">bukan menu staf</span>`}</span><div class="step"><button data-kd="-1" data-id="${l.id}" aria-label="Kurangi">−</button><span>${l.qty}</span><button data-kd="1" data-id="${l.id}" aria-label="Tambah">+</button></div><b class="num">${rp(l.price*l.qty)}</b></div>`).join("")||`<p class="empty" style="margin:8px 0">Ketuk menu di kiri untuk menambahkan.</p>`}</div>
       <div class="recap"><div><b>Nilai harga jual</b><b>${rp(value)}</b></div></div>
       <div class="field"><label for="kNote">Keterangan (opsional)</label><input id="kNote" placeholder="mis. makan siang, tes resep"></div>
-      <label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="kPrint" style="width:auto" ${+(cfg.konsPrint??1)?"checked":""}> Cetak bukti konsumsi staf</label>
+
       <p class="err" id="kErr"></p>
       <button class="btn primary" id="kSave" ${kc.length?"":"disabled"} style="width:100%;padding:14px">Catat konsumsi${kc.length?" · "+kc.reduce((a,l)=>a+l.qty,0)+" item":""}</button>
       ${kWho?`<p class="hint" style="margin:0">Hari ini ${esc(kWho)}: ${todayList.length?esc(todayList.flatMap(k=>k.items.map(i=>i.qty+"× "+i.name)).join(", "))+" ("+rp(todayList.reduce((a,k)=>a+k.value,0))+")":"belum ada konsumsi"}</p>`:""}</div>`;
@@ -2040,11 +2039,17 @@ function konsRender(){
     const value=kc.reduce((a,l)=>a+l.price*l.qty,0);
     const k={id:uid(),time:new Date().toISOString(),shift:openShift().id,who:w,note:$("#kNote").value.trim(),by:me.name,cashier:me.name,items:kc.map(l=>({...l})),value,synced:false};
     applySale(k,"Konsumsi","Konsumsi "+w+(k.note?" · "+k.note:""));kons.push(k);saveKons();
-    const pb=$("#kPrint").checked;if(+(cfg.konsPrint??1)!==+pb){cfg.konsPrint=pb?1:0;saveCfg()}
-    autoBarista({customer:"STAF "+w,time:k.time,cashier:me.name,items:k.items,kons:w});if(pb&&printer)printLines(konsLines(k));else if(pb)toast("Bukti konsumsi belum dicetak: printer belum tersambung");
-    kc=[];closeModal();$("#cart").classList.remove("open");renderPos();toast(`Konsumsi ${w} dicatat (${rp(value)})`)};
+    kc=[];closeModal();$("#cart").classList.remove("open");renderPos();konsDone(k)};
 }
 $("#konsBtn").onclick=konsPage;
+// setelah konsumsi dicatat: tidak ada yang tercetak otomatis, kasir mengetuk sendiri struk yang perlu dicetak
+function konsDone(k){const o={customer:"STAF "+k.who,time:k.time,cashier:k.by,items:k.items,kons:k.who};
+  modal(`<div class="rhead"><span class="rok" aria-hidden="true">✓</span><div><h3>Konsumsi dicatat</h3><p class="hint" style="margin:2px 0 0">${esc(k.who)} · ${k.items.reduce((a,i)=>a+i.qty,0)} item · ${rp(k.value)}</p></div></div>
+    <p class="hint" style="margin:0">Struk tidak dicetak otomatis. Ketuk struk yang perlu dicetak.</p>
+    <div class="ralt">${hasSt(k.items,"bar")?`<button class="btn ghost" id="kdBar">☕ Struk barista</button>`:""}${hasSt(k.items,"dapur")?`<button class="btn ghost" id="kdKit">🍳 Struk dapur</button>`:""}<button class="btn ghost" id="kdProof">🧾 Bukti konsumsi</button></div>
+    <button class="btn primary rnext" data-close>Selesai</button>`);
+  const pr=(id,f)=>{const b=$(id);if(b)b.onclick=()=>{f();b.textContent="✓ "+b.textContent.replace(/^✓ /,"")}};
+  pr("#kdBar",()=>printLines(baristaLines(o,"bar")));pr("#kdKit",()=>printLines(baristaLines(o,"dapur")));pr("#kdProof",()=>printLines(konsLines(k)))}
 function konsRange(){const v=$("#konsRange").value,d=new Date(),day=new Date(d.toDateString());
   if(v==="7")return[new Date(day-6*864e5),null];if(v==="month")return[new Date(d.getFullYear(),d.getMonth(),1),null];
   if(v==="lastmonth")return[new Date(d.getFullYear(),d.getMonth()-1,1),new Date(d.getFullYear(),d.getMonth(),1)];return[day,null]}
@@ -2291,10 +2296,11 @@ function expForm(){
 // ---------- struk digital lewat WhatsApp ----------
 // Teks struk dikirim dalam blok ``` supaya kolom angka tetap rata di WhatsApp. Nomor diambil dari data member, atau diketik kasir.
 const openWa=u=>window.open(u,"_blank","noopener");
+const trxName=tr=>tr.customer||(tr.member&&tr.member.name)||((contacts||[]).find(c=>c.id===waNum(trxPhone(tr)))||{}).name||"";
 const trxPhone=tr=>{const m=tr.member&&members.find(x=>x.id===tr.member.id);return (m&&m.phone)||tr.wa||""};
 function receiptWa(tr,copy){const rv=!tr.sample&&qrReview();return [`*Struk belanja ${cfg.name}*`,"```",...receiptText(tr,copy),"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[]),...(rv?["",`⭐ ${cfg.reviewMsg??REVIEW_MSG}`,rv]:[])].join("\n")}
 // img: struk dikirim sebagai gambar JPEG (tombol utama), teks tetap ada sebagai pilihan cadangan
-const waBox=(id,phone,img)=>`<div class="wabox"><input id="${id}N" inputmode="tel" placeholder="No WhatsApp pelanggan (08…)" value="${esc(phone||"")}" autocomplete="off"><button class="btn ghost" id="${id}">${img?"Kirim struk (gambar)":"Kirim ke WhatsApp"}</button>${img?`<button class="btn ghost wa-txt" id="${id}T">Teks</button>`:""}</div>`;
+const waBox=(id,phone,img,name)=>`<div class="wabox">${name!=null?`<input id="${id}Nm" class="wa-nm" placeholder="Nama pelanggan (tersimpan di daftar Pelanggan)" value="${esc(name)}" autocomplete="off" autocapitalize="words" maxlength="40">`:""}<input id="${id}N" inputmode="tel" placeholder="No WhatsApp pelanggan (08…)" value="${esc(phone||"")}" autocomplete="off"><button class="btn ghost" id="${id}">${img?"Kirim struk (gambar)":"Kirim ke WhatsApp"}</button>${img?`<button class="btn ghost wa-txt" id="${id}T">Teks</button>`:""}</div>`;
 function waBoxBind(id,text,onSent,img){const b=$("#"+id);if(!b)return;
   const num=()=>{const n=waNum($("#"+id+"N").value);if(!n){toast("Isi no WhatsApp pelanggan yang benar, mis. 0812…");$("#"+id+"N").focus()}return n};
   const sendText=()=>{const n=num();if(!n)return;openWa(waLink(n,text()));if(onSent)onSent(n)};
@@ -2305,10 +2311,10 @@ function waNum(v){let d=String(v||"").replace(/\D/g,"");if(d.startsWith("0"))d="
 const waLink=(n,t)=>`https://wa.me/${n}?text=${encodeURIComponent(t)}`;
 // ---------- kontak WhatsApp pelanggan (untuk broadcast) ----------
 // Nomor disimpan setiap kali struk digital dikirim. Transaksi lama yang sudah punya nomor ikut dimasukkan sekali.
-function saveContact(n,tr){n=waNum(n);if(!n)return;contacts=contacts||[];
-  const now=new Date().toISOString(),name=(tr&&(tr.customer||(tr.member&&tr.member.name)))||"";let c=contacts.find(x=>x.id===n);
+function saveContact(n,tr,typed){n=waNum(n);if(!n)return;contacts=contacts||[];
+  const now=new Date().toISOString(),name=typed||(tr&&(tr.customer||(tr.member&&tr.member.name)))||"";let c=contacts.find(x=>x.id===n);
   if(!c){c={id:n,name:"",first:now,last:now,sends:0,trxs:[],total:0};contacts.push(c)}
-  if(name&&!c.name)c.name=name;c.last=now;c.sends=(c.sends||0)+1;
+  if(name&&(typed||!c.name))c.name=name;c.last=now;c.sends=(c.sends||0)+1;
   if(tr&&tr.no&&!(c.trxs||[]).includes(tr.no)){c.trxs=[...(c.trxs||[]),tr.no].slice(-50);c.total=(c.total||0)+(+tr.total||0)}
   saveContacts();if(!$("#v-cust").hidden)renderContacts()}
 if(!contacts){contacts=[];trx.forEach(tr=>{const n=waNum(tr.wa);if(!n)return;let c=contacts.find(x=>x.id===n);
@@ -2918,7 +2924,7 @@ function memberForm(id,manual){
     if(id)m.active=$("#mfAct").checked;else{Object.assign(m,{id:uid(),code:memberCode(),since:new Date().toISOString(),by:me?.name||""});if(!owner)m.ownerPending=true;members.push(m)}
     saveMembers();let d=null;if(dep)d=addDep(m,"Isi",dep,{method:pm()});const pf=d?proof():null;if(pf)await proofSave(m,d,pf);
     closeModal();renderMembers();renderPosSoft();toast(id?"Member disimpan":`Member ${m.tier} ${m.name} terdaftar${dep?" · saldo "+rp(dep):""}`);
-    if(!id){if(d&&printer)printLines(depLines(d),useLogo());cardModal(m.id,{dep:d,proof:pf,isNew:true})}});
+    if(!id){cardModal(m.id,{dep:d,proof:pf,isNew:true})}});
 }
 // ---- kabari owner: member baru / isi deposit, dengan foto bukti transfer
 // Nomor owner = nomor WhatsApp laporan shift (Atur). Foto bukti hanya dikirim, tidak disimpan di tablet (supaya data tetap ringan).
@@ -3044,7 +3050,7 @@ function depForm(m,type,back){
       <div class="row"><button class="btn ghost" id="dPrint">Cetak bukti</button>${tarik?"":ownerBtn("dOwner")}<button class="btn primary" id="dDone">Selesai</button></div>`);
     if($("#dOwner"))$("#dOwner").onclick=once(async()=>{if(await notifyOwner(m,d,false,pf)){$("#dOwner").textContent="Owner sudah dikabari ✓";saveDeps()}});
     $("#dPrint").onclick=()=>printLines(depLines(d),useLogo());waBoxBind("dWa",()=>[`*Bukti ${tarik?"tarik saldo":"isi deposit"} ${cfg.name}*`,"```",...depLines(d),"```"].join("\n"),null,(n,text)=>sendLinesImg(depLines(d),{tag:maskCode(d.code),bold:/^SALDO SEKARANG\b|BUKTI (ISI DEPOSIT|TARIK SALDO)/},n,text,`${tarik?"tarik":"deposit"}-${String(m.name||"member").replace(/[^\w-]/g,"-")}.jpg`,`Bukti ${tarik?"tarik saldo":"isi deposit"} ${cfg.name} · ${m.name}`+waNoteTail()));$("#dDone").onclick=()=>back?back():closeModal();
-    if(+cfg.autoPrint&&printer)printLines(depLines(d),useLogo())});
+    });
 }
 const istInfo=()=>({kp:kodePrice(),max:kodeMax(),d:istDaily()});
 const cardOpt=(side)=>({side,logo:"logo-kartu.svg",store:cfg.name,addr:cfg.addr,pct:0,k:istInfo()});
