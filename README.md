@@ -164,6 +164,42 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - Tabel per tanggal: jumlah transaksi, penjualan, refund, pendapatan bersih, pengeluaran, dan laba kotor, dengan baris total.
 - Dashboard pemilik (Apps Script) juga menampilkan pendapatan 7 hari terakhir.
 
+## Laporan bulanan (Excel & PDF)
+
+- **Laporan → Pendapatan per hari → 📊 Laporan bulanan (Excel/PDF)** (khusus pemilik). Pilih bulan; ringkasan pendapatan bersih, pengeluaran, dan laba langsung tampil.
+- **Biaya tetap:** gaji, sewa, listrik & air, internet, dan biaya tetap lain bisa diisi per bulan (disimpan di perangkat) supaya laba bersih sudah dikurangi biaya yang tidak dicatat kasir per shift.
+- **⬇️ Unduh Excel** membuat file `laporan-bulanan-YYYY-MM.xlsx` dengan tiga lembar: *Ringkasan* (pendapatan per metode bayar, pengeluaran per kategori, biaya tetap, laba bersih, margin, tanda tangan), *Harian* (tunai/QRIS/transfer/saldo member, refund, pengeluaran, sisa per hari), dan *Pengeluaran* (rincian + baris kuning untuk pengeluaran tambahan). Semua total memakai rumus Excel, jadi ikut berubah kalau sel kuning diubah. Tata letak sudah A4: di Excel/WPS/Google Sheets pilih **Simpan sebagai / Ekspor → PDF**.
+- **🖨️ Cetak / PDF** membuka dialog cetak dengan laporan A4 (ringkasan, harian, rincian pengeluaran); pilih **Simpan sebagai PDF** untuk menyimpannya.
+- File dibuat langsung di perangkat, tanpa internet. Di APK, unduh Excel butuh APK versi terbaru; APK lama tetap bisa memakai Cetak / PDF.
+
+## Belanja & pengeluaran dari HP
+
+**Kategori pengeluaran** (sama di kasir, halaman Belanja, dan laporan), dikelompokkan supaya laporan mudah dibaca:
+
+| Kelompok | Kategori |
+|---|---|
+| ☕ Bahan & produksi | Bahan baku, Susu & sirup, Bahan ice cream, Buah & bahan segar, Makanan & roti, Es batu, Gas & air galon |
+| 🥤 Kemasan | Cup, tutup & sedotan; Kantong & kemasan bawa pulang; Tisu & serbet |
+| 🏪 Operasional toko | Kebersihan, Listrik / token, Air PDAM, Internet & pulsa, Kertas struk & ATK |
+| 🔧 Perawatan & perbaikan | Upah perawatan / servis, Suku cadang & alat, Perbaikan bangunan |
+| 🛵 Transport | Ongkos bensin, Parkir, Transport / ongkir, Ojek / kurir |
+| 👥 Gaji & pegawai | Gaji harian, Gaji mingguan, Gaji bulanan, Lembur, Uang makan / harian, Bonus & THR |
+| 📣 Pemasaran | Promosi & iklan, Hadiah & event member |
+| 📦 Lain-lain | Iuran keamanan & sampah, Pajak & retribusi, Sumbangan, Lainnya |
+
+**Nama barang & bagian Bar/Dapur:** setiap pengeluaran punya *Nama barang* (di HP belanja dan di form Catat pengeluaran kasir). Kalau kategori tidak dipilih, sistem menebak kategori dan bagian dari nama barang lewat kamus kata (`EXP_GUESS`), mis. *susu UHT* → Susu & sirup · Bar, *telur* → Makanan & roti · Dapur, *gas elpiji* → Dapur, *galon* → Bar. Bagian bisa juga dipilih manual (Bar / Dapur). Biaya yang tidak bisa ditentukan (parkir, bensin, tisu, kebersihan, servis, barang yang tidak dikenal) dicatat sebagai **biaya bersama**, lalu saat laporan dimasukkan ke bagian yang belanjanya paling besar di hari itu (kalau hari itu tidak ada belanja bar/dapur, pakai total bulan). Laporan bulanan menampilkan total belanja Bar dan Dapur beserta biaya bersama yang ikut di dalamnya.
+
+Daftarnya ada di `EXP_GROUPS` (`src/app.html`) dan `GROUPS` (`belanja/index.html`); ubah keduanya bersamaan. Di laporan Excel, lembar *Pengeluaran* punya kolom *Kelompok* (otomatis dari lembar *Kategori*) dan *Ringkasan* menampilkan total per kelompok beserta rincian kategorinya.
+
+- Halaman web **`belanja/`** (https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/belanja/) untuk mencatat belanja dari HP, misalnya saat di pasar atau toko. Bisa dipasang ke layar utama HP.
+- **Sambungkan HP (sekali, oleh pemilik):** email dan kata sandi **akun cloud kasir** (sama dengan Monitor).
+- **Masuk staf:** setiap membuka halaman, staf memilih namanya (tampil dengan ID staf) dan mengetik **PIN kasir**. Nama dan ID staf tercatat di setiap belanja dan ikut ke laporan (Excel kolom *Dicatat oleh*). Keluar dengan tombol **Keluar**, atau otomatis setelah 15 menit tidak dipakai.
+- **Ketik cepat:** 1 sampai 3 angka dianggap ribuan (`35` → Rp35.000), koma untuk ratusan (`35,5` → Rp35.500), dan 4 angka atau lebih dipakai apa adanya untuk angka tidak bulat (`35250` → Rp35.250). Hasilnya tampil di bawah kolom sebelum disimpan.
+- **Catat:** isi jumlah uang, ketuk kategori (sama dengan kategori pengeluaran kasir), keterangan boleh kosong, tanggal (hari ini / kemarin / pilih), lalu **Simpan pengeluaran**. Pilih **Laci kasir** kalau uangnya diambil dari laci saat shift sedang buka: pengeluaran itu ikut dihitung di tutup shift. Selain itu pakai **Uang lain**.
+- Data masuk ke cloud (`kasir_data`, coll `exps`, ditandai `via: "web"`) dan ditarik tablet kasir saat sinkron (paling lambat 30 detik). Belanja ini otomatis masuk ke Laporan → Pendapatan per hari (kolom Pengeluaran) dan **Laporan bulanan** Excel/PDF; di Excel kolom *Sumber uang* menulis *HP belanja*.
+- Halaman menampilkan total pengeluaran bulan ini / bulan lalu per kategori beserta daftarnya. Catatan dari HP bisa dihapus dari HP; catatan dari kasir hanya bisa dihapus di kasir.
+- Sinyal lemah: catatan disimpan dulu di HP lalu dikirim otomatis saat online.
+
 ## Refund
 
 - Buka dari **Laporan → Refund hari ini → + Refund**, tombol **Refund** di baris transaksi, tombol **Refund** saat membuka struk lama, atau menu nama kasir (pojok kiri bawah) → **Refund**.
