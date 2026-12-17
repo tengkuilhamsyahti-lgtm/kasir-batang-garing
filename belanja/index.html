@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#7b1e2b">
+<title>Belanja Batang Garing</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="../logo-192.png">
+<link rel="apple-touch-icon" href="../logo-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Catat belanja / pengeluaran dari HP. Data masuk ke cloud kasir (coll "exps") dan ditarik tablet kasir saat sinkron. */
+[hidden]{display:none!important}
+:root{--bg:#f8f3f1;--surface:#fff;--surface-2:#f1e5e2;--line:#e4d3ce;--fg:#241316;--muted:#6c5558;--brand:#7b1e2b;--brand-ink:#fff;--brand-soft:#f6e2e4;
+  --gold:#f2b705;--gold-ink:#2b2100;--ok:#157a46;--bad:#c0262d;--f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--r:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#160d0f;--surface:#21161a;--surface-2:#2c1e22;--line:#46302f;--fg:#f4e9e8;--muted:#bba2a3;--brand:#e8909c;--brand-ink:#2a0a10;--brand-soft:#3e1a21;--ok:#5fd18a;--bad:#ff7b7b;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f);font-size:16px;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.top{position:sticky;top:0;z-index:5;background:#7b1e2b;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+.top img{width:36px;height:36px;border-radius:50%;background:#fff;flex:none}
+.top .t{flex:1;min-width:0}.top b{display:block;font-size:16px}.top small{opacity:.85;font-size:12.5px}
+.top button{background:rgba(255,255,255,.16);border:0;border-radius:10px;padding:8px 12px;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
+main{max-width:560px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card h2{margin:0 0 12px;font-size:17px}
+label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px}
+input.f{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:13px 14px}
+.amt{display:flex;align-items:center;border:2px solid var(--brand);border-radius:14px;background:var(--bg);padding:4px 14px}
+.amt span{font-weight:800;font-size:22px;color:var(--muted)}
+.amt input{border:0;background:transparent;font-size:32px;font-weight:800;width:100%;padding:8px 8px;outline:none}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 14px;cursor:pointer;font-weight:600;font-size:14.5px}
+.chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.chip.sm{padding:6px 11px;font-size:13px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 10px;cursor:pointer;font-weight:700;font-size:14px;text-align:left}
+.seg button small{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}
+.seg button[aria-pressed="true"]{border:2px solid var(--brand);background:var(--brand-soft)}
+.seg button:disabled{opacity:.45}
+.btn{border:0;border-radius:14px;padding:15px 16px;font-weight:800;font-size:16px;cursor:pointer;width:100%}
+.btn.p{background:var(--brand);color:var(--brand-ink)}.btn.g{background:var(--surface-2);color:var(--fg)}
+.btn:disabled{opacity:.5}
+.err{color:var(--bad);font-weight:600;font-size:14px;min-height:1em;margin:10px 0 0}
+.hint{color:var(--muted);font-size:13.5px;margin:6px 0 0}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.tot b{font-size:26px}
+.bars{display:grid;gap:8px;margin-bottom:14px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}
+.bar i{grid-column:1/-1;height:8px;border-radius:9px;background:var(--surface-2);overflow:hidden}
+.bar i u{display:block;height:100%;background:var(--gold);border-radius:9px}
+.list{display:grid}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:11px 0;border-top:1px solid var(--line)}
+.it b{font-size:15px}.it small{color:var(--muted);font-size:12.5px}
+.it .r{text-align:right}
+.it button{border:0;background:none;color:var(--bad);font-weight:700;font-size:12.5px;padding:4px 0;cursor:pointer}
+.pend{background:#fff3cd;color:#5b4300;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
+.users{display:grid;gap:8px}
+.users button{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:14px;text-align:left;font-weight:700;cursor:pointer;display:flex;justify-content:space-between}
+.users button small{color:var(--muted);font-weight:500}
+.pin{letter-spacing:.5em;text-align:center;font-size:26px!important;font-weight:800}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#241316;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:20;max-width:92vw;text-align:center}
+.ok{display:inline-block;background:var(--ok);color:#fff;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;margin-left:4px}
+</style>
+</head>
+<body>
+<header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>Belanja &amp; Pengeluaran</b><small id="who">Batang Garing Coffee</small></div><button id="swap" hidden>Ganti</button></header>
+<main id="app"></main>
+<div class="toast" id="toast" hidden></div>
+<script>
+"use strict";
+// Supabase yang sama dengan aplikasi kasir (kunci publik; data dilindungi login + RLS per akun)
+const CLOUD={url:"https://fxcqmrkrmoyxpblhpnqz.supabase.co",key:"sb_publishable_C5VWXNx6cMD1oddjhOrWMg_Wo4or50q"};
+// sama dengan EXP_CATS di aplikasi kasir
+const CATS=["Bahan baku","Susu & sirup","Gas & air galon","Es batu","Kebersihan","Transport / ongkir","Uang makan / harian","Lainnya"];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const rp=n=>(n<0?"-":"")+"Rp"+Math.abs(Math.round(+n||0)).toLocaleString("id-ID");
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const store={get(k,d){try{const v=localStorage.getItem("bgbel."+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("bgbel."+k,JSON.stringify(v))}catch(e){}}};
+function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600)}
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+
+// ---------- cloud ----------
+let sess=store.get("session",null),person=store.get("person",null),pending=store.get("pending",[]);
+async function api(path,opt={},retry=true){
+  const r=await fetch(CLOUD.url+path,{...opt,headers:{apikey:CLOUD.key,"Content-Type":"application/json",...(sess?{Authorization:"Bearer "+sess.access_token}:{}),...(opt.headers||{})}});
+  if(r.status===401&&retry&&sess?.refresh_token&&await refresh())return api(path,opt,false);
+  if(!r.ok){let m=r.status+"";try{const j=await r.json();m=j.msg||j.message||j.error_description||j.error||m}catch(e){}const e=new Error(m);e.status=r.status;throw e}
+  return r.status===204?null:r.json().catch(()=>null)}
+async function auth(body,grant){const s=await api("/auth/v1/token?grant_type="+grant,{method:"POST",body:JSON.stringify(body)},false);
+  if(s&&s.access_token){sess={access_token:s.access_token,refresh_token:s.refresh_token};store.set("session",sess);return true}return false}
+async function refresh(){try{const t=sess.refresh_token;sess=null;return await auth({refresh_token:t},"refresh_token")}catch(e){store.set("session",null);return false}}
+const jwtSub=t=>{try{return JSON.parse(atob(String(t).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).sub||""}catch(e){return""}};
+// beri tahu tablet / monitor bahwa ada data baru (sinyal tanpa isi)
+function ping(){const sub=jwtSub(sess?.access_token);if(sub)api("/realtime/v1/api/broadcast",{method:"POST",body:JSON.stringify({messages:[{topic:"bg-"+sub,event:"sync",payload:{n:1,t:Date.now()}}]})}).catch(()=>{})}
+const upsert=rows=>api("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rows)});
+// PIN kasir di-hash PBKDF2 persis seperti di aplikasi kasir
+async function hashPw(pw,salt){const enc=new TextEncoder(),k=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:120000,hash:"SHA-256"},k,256))))}
+
+// ---------- data ----------
+let exps=[],users=[],openShift=null,month=0,loading=false,loadErr="";
+const monthRange=()=>{const n=new Date(),f=new Date(n.getFullYear(),n.getMonth()-month,1),t=new Date(n.getFullYear(),n.getMonth()-month+1,1);return[f,t]};
+async function load(){if(!sess)return;loading=true;loadErr="";renderList();
+  try{const [f,t]=monthRange();
+    const [ex,sh]=await Promise.all([
+      api(`/rest/v1/kasir_data?select=id,data&coll=eq.exps&deleted=eq.false&data->>time=gte.${encodeURIComponent(f.toISOString())}&data->>time=lt.${encodeURIComponent(t.toISOString())}&order=updated_at.desc&limit=2000`),
+      api(`/rest/v1/kasir_data?select=id,data&coll=eq.shifts&deleted=eq.false&data->>end=is.null&order=updated_at.desc&limit=5`)]);
+    exps=ex.map(r=>r.data).filter(x=>x&&x.amount).sort((a,b)=>String(b.time).localeCompare(String(a.time)));
+    openShift=sh.map(r=>r.data).find(s=>s&&!s.end)||null}
+  catch(e){loadErr=e.message}
+  loading=false;renderList();renderSrc()}
+async function loadUsers(){const r=await api("/rest/v1/kasir_data?select=id,data&coll=eq.users&deleted=eq.false");users=r.map(x=>x.data).filter(u=>u&&u.active!==false)}
+// belanja yang gagal terkirim (sinyal lemah) disimpan di HP lalu dikirim ulang
+async function flush(){if(!pending.length||!sess||!navigator.onLine)return;
+  try{await upsert(pending);pending=[];store.set("pending",[]);ping();load()}catch(e){}renderPend()}
+
+// ---------- tampilan ----------
+const app=$("#app");
+function screen(){
+  $("#swap").hidden=!sess||!person;$("#who").textContent=person?"Dicatat oleh "+person.name:"Batang Garing Coffee";
+  if(!sess)return loginView();if(!person)return whoView();formView()}
+function loginView(){
+  app.innerHTML=`<section class="card"><h2>Masuk</h2><p class="hint" style="margin-top:0">Pakai email dan kata sandi <b>akun cloud kasir</b> (sama dengan aplikasi Monitor). Cukup sekali di HP ini.</p>
+    <label class="l" for="em">Email</label><input class="f" id="em" type="email" autocomplete="username" value="${esc(store.get("email",""))}">
+    <label class="l" for="pw">Kata sandi</label><input class="f" id="pw" type="password" autocomplete="current-password">
+    <p class="err" id="er"></p><button class="btn p" id="go">Masuk</button></section>`;
+  $("#go").onclick=async()=>{const b=$("#go");b.disabled=true;$("#er").textContent="";
+    try{const em=$("#em").value.trim();if(!await auth({email:em,password:$("#pw").value},"password"))throw new Error("Email atau kata sandi salah");store.set("email",em);screen();load()}
+    catch(e){$("#er").textContent=/invalid/i.test(e.message)?"Email atau kata sandi salah":"Gagal masuk: "+e.message}b.disabled=false}}
+async function whoView(){
+  app.innerHTML=`<section class="card"><h2>Siapa yang belanja?</h2><div class="users" id="us"><p class="hint">Memuat daftar kasir…</p></div></section><button class="btn g" id="out">Keluar dari akun cloud</button>`;
+  $("#out").onclick=()=>{sess=null;store.set("session",null);exps=[];screen()};
+  try{await loadUsers()}catch(e){$("#us").innerHTML=`<p class="err">Gagal memuat: ${esc(e.message)}</p><button class="btn g" onclick="screen()">Coba lagi</button>`;return}
+  if(!users.length){$("#us").innerHTML=`<p class="hint">Belum ada akun kasir di cloud. Sambungkan tablet kasir ke cloud dulu (Atur → Simpan data di cloud).</p>`;return}
+  $("#us").innerHTML=users.map(u=>`<button data-u="${esc(u.id)}">${esc(u.name)}<small>${u.role==="owner"?"Pemilik":"Kasir"}</small></button>`).join("");
+  $("#us").querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>pinView(users.find(u=>u.id===b.dataset.u)))}
+function pinView(u){
+  app.innerHTML=`<section class="card"><h2>PIN ${esc(u.name)}</h2><p class="hint" style="margin-top:0">PIN yang sama dengan PIN masuk kasir. Hanya diminta sekali di HP ini.</p>
+    <input class="f pin" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p class="err" id="er"></p>
+    <div class="seg"><button class="btn g" id="back">Kembali</button><button class="btn p" id="ok">Lanjut</button></div></section>`;
+  $("#pin").focus();const go=async()=>{const v=$("#pin").value;if(!v)return;$("#ok").disabled=true;
+    if(await hashPw(v,u.salt)===u.hash){person={id:u.id,name:u.name};store.set("person",person);screen();load();return}$("#er").textContent="PIN salah";$("#pin").value="";$("#pin").focus();$("#ok").disabled=false};
+  $("#ok").onclick=go;$("#pin").oninput=()=>{if($("#pin").value.length===6&&u.pin)go()};$("#back").onclick=whoView}
+
+let f={amt:"",cat:"",note:"",date:"",src:"Lain"};
+function formView(){
+  const today=ymd(new Date()),yest=ymd(new Date(Date.now()-864e5));if(!f.date)f.date=today;
+  app.innerHTML=`<div class="pend" id="pend" hidden></div>
+  <section class="card"><h2>🛒 Catat belanja</h2>
+    <label class="l" for="amt">Jumlah uang</label><div class="amt"><span>Rp</span><input id="amt" class="num" inputmode="numeric" placeholder="0" autocomplete="off" value="${f.amt?(+f.amt).toLocaleString("id-ID"):""}"></div>
+    <label class="l">Untuk apa?</label><div class="chips" id="cats">${CATS.map(c=>`<button class="chip" data-c="${esc(c)}" aria-pressed="${f.cat===c}">${esc(c)}</button>`).join("")}</div>
+    <label class="l" for="note">Keterangan <span style="text-transform:none;font-weight:500">(boleh kosong)</span></label><input class="f" id="note" list="notes" placeholder="mis. 2 kantong es batu, toko Sinar" value="${esc(f.note)}"><datalist id="notes"></datalist>
+    <label class="l">Tanggal</label><div class="chips"><button class="chip sm" data-d="${today}">Hari ini</button><button class="chip sm" data-d="${yest}">Kemarin</button><input type="date" id="dt" class="f" style="width:auto;padding:7px 10px" max="${today}" value="${f.date}"></div>
+    <label class="l">Uangnya dari</label><div class="seg" id="src"><button data-s="Lain">Uang lain<small>Uang pribadi / transfer</small></button><button data-s="Laci">Laci kasir<small id="srcHint">Mengurangi uang laci shift</small></button></div>
+    <p class="err" id="er"></p><button class="btn p" id="save">Simpan pengeluaran</button>
+    <p class="hint">Masuk ke laporan kasir (laporan bulanan & pengeluaran) setelah tablet kasir sinkron, biasanya kurang dari 1 menit.</p></section>
+  <section class="card" id="rekap"></section>`;
+  const amt=$("#amt");amt.oninput=()=>{const d=amt.value.replace(/\D/g,"").slice(0,10);f.amt=d;amt.value=d?(+d).toLocaleString("id-ID"):""};
+  $("#cats").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;f.cat=b.dataset.c;$("#cats").querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x===b))};
+  $("#note").oninput=e=>f.note=e.target.value;
+  const setD=v=>{f.date=v;$("#dt").value=v;document.querySelectorAll("[data-d]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.d===v))};
+  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>setD(b.dataset.d));$("#dt").onchange=e=>setD(e.target.value||today);setD(f.date);
+  $("#src").onclick=e=>{const b=e.target.closest("[data-s]");if(!b||b.disabled)return;f.src=b.dataset.s;renderSrc()};
+  $("#save").onclick=save;renderSrc();renderList();renderPend()}
+function renderSrc(){const box=$("#src");if(!box)return;const laci=box.querySelector('[data-s="Laci"]'),today=f.date===ymd(new Date());
+  laci.disabled=!openShift||!today;if(laci.disabled&&f.src==="Laci")f.src="Lain";
+  $("#srcHint").textContent=openShift&&today?`Shift ${openShift.name||""} sedang buka`:"Hanya saat ada shift buka (hari ini)";
+  box.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===f.src))}
+function renderPend(){const el=$("#pend");if(!el)return;el.hidden=!pending.length;el.textContent=`⏳ ${pending.length} catatan belum terkirim (sinyal lemah). Dikirim otomatis saat online.`}
+async function save(){
+  const er=$("#er"),amount=+f.amt;er.textContent="";
+  if(!amount)return er.textContent="Isi jumlah uangnya dulu";if(!f.cat)return er.textContent="Pilih untuk apa (kategori)";
+  const now=new Date(),[y,m,d]=f.date.split("-").map(Number),t=f.date===ymd(now)?now:new Date(y,m-1,d,12,0);
+  const laci=f.src==="Laci"&&openShift;
+  const x={id:uid(),shift:laci?openShift.id:"",cashier:person.name,time:t.toISOString(),amount,cat:f.cat,note:f.note.trim(),src:laci?"Laci":"Lain",via:"web"};
+  const row={coll:"exps",id:x.id,data:x,deleted:false};$("#save").disabled=true;
+  try{await upsert([row]);ping();toast(`Tersimpan: ${f.cat} ${rp(amount)}`)}
+  catch(e){if(e.status===401||e.status===403){$("#save").disabled=false;return er.textContent="Sesi habis, silakan masuk lagi"}
+    pending.push(row);store.set("pending",pending);toast("Disimpan di HP, dikirim saat online")}
+  exps.unshift(x);f={amt:"",cat:"",note:"",date:f.date,src:"Lain"};formView()}
+function renderList(){
+  const el=$("#rekap");if(!el)return;const [fr]=monthRange(),lbl=fr.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+  const all=exps.concat(pending.map(r=>({...r.data,_p:1})).filter(x=>!exps.some(y=>y.id===x.id))),total=all.reduce((a,x)=>a+x.amount,0);
+  const by={};all.forEach(x=>by[x.cat||"Lainnya"]=(by[x.cat||"Lainnya"]||0)+x.amount);const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]),max=cats[0]?cats[0][1]:1;
+  const notes=[...new Set(exps.map(x=>x.note).filter(Boolean))].slice(0,30);if($("#notes"))$("#notes").innerHTML=notes.map(n=>`<option value="${esc(n)}">`).join("");
+  el.innerHTML=`<div class="chips" style="margin-bottom:12px"><button class="chip sm" data-m="0" aria-pressed="${month===0}">Bulan ini</button><button class="chip sm" data-m="1" aria-pressed="${month===1}">Bulan lalu</button></div>
+    <div class="tot"><span>Pengeluaran ${esc(lbl)}</span><b class="num">${rp(total)}</b></div>
+    ${loadErr?`<p class="err">Gagal memuat: ${esc(loadErr)}</p>`:loading&&!all.length?`<p class="hint">Memuat…</p>`:""}
+    <div class="bars">${cats.map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><b class="num">${rp(v)}</b><i><u style="width:${v/max*100}%"></u></i></div>`).join("")}</div>
+    <div class="list">${all.slice(0,100).map(x=>{const dt=new Date(x.time).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+      return`<div class="it"><b>${esc(x.cat||"Lainnya")}${x.via==="web"?"":` <span class="ok">kasir</span>`}</b><b class="r num">${rp(x.amount)}</b>
+        <small>${esc(x.note||"-")} · ${dt} · ${esc(x.cashier||"-")}${x.src==="Laci"?" · laci":""}${x._p?" · ⏳ belum terkirim":""}</small>
+        <span class="r">${x.via==="web"&&!x._p?`<button data-del="${esc(x.id)}">Hapus</button>`:""}</span></div>`}).join("")||`<p class="hint">Belum ada pengeluaran di bulan ini.</p>`}</div>`;
+  el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{month=+b.dataset.m;exps=[];load()});
+  el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin hapus?";return}
+    try{await upsert([{coll:"exps",id:b.dataset.del,data:{},deleted:true}]);ping();exps=exps.filter(x=>x.id!==b.dataset.del);renderList();toast("Dihapus")}catch(e){toast("Gagal menghapus: "+e.message)}})}
+
+$("#swap").onclick=()=>{person=null;store.set("person",null);screen()};
+addEventListener("online",flush);setInterval(flush,20000);setInterval(()=>{if(sess&&person&&!document.hidden)load()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess&&person)load()});
+screen();if(sess&&person){load();flush()}
+</script>
+</body>
+</html>

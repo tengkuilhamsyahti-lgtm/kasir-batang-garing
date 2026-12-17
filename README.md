@@ -172,6 +172,15 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **🖨️ Cetak / PDF** membuka dialog cetak dengan laporan A4 (ringkasan, harian, rincian pengeluaran); pilih **Simpan sebagai PDF** untuk menyimpannya.
 - File dibuat langsung di perangkat, tanpa internet. Di APK, unduh Excel butuh APK versi terbaru; APK lama tetap bisa memakai Cetak / PDF.
 
+## Belanja & pengeluaran dari HP
+
+- Halaman web **`belanja/`** (https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/belanja/) untuk mencatat belanja dari HP, misalnya saat di pasar atau toko. Bisa dipasang ke layar utama HP.
+- **Pertama kali:** masuk dengan email dan kata sandi **akun cloud kasir** (sama dengan Monitor), lalu pilih nama dan ketik **PIN kasir**. Setelah itu HP ini langsung membuka formulir.
+- **Catat:** isi jumlah uang, ketuk kategori (sama dengan kategori pengeluaran kasir), keterangan boleh kosong, tanggal (hari ini / kemarin / pilih), lalu **Simpan pengeluaran**. Pilih **Laci kasir** kalau uangnya diambil dari laci saat shift sedang buka: pengeluaran itu ikut dihitung di tutup shift. Selain itu pakai **Uang lain**.
+- Data masuk ke cloud (`kasir_data`, coll `exps`, ditandai `via: "web"`) dan ditarik tablet kasir saat sinkron (paling lambat 30 detik). Belanja ini otomatis masuk ke Laporan → Pendapatan per hari (kolom Pengeluaran) dan **Laporan bulanan** Excel/PDF; di Excel kolom *Sumber uang* menulis *HP belanja*.
+- Halaman menampilkan total pengeluaran bulan ini / bulan lalu per kategori beserta daftarnya. Catatan dari HP bisa dihapus dari HP; catatan dari kasir hanya bisa dihapus di kasir.
+- Sinyal lemah: catatan disimpan dulu di HP lalu dikirim otomatis saat online.
+
 ## Refund
 
 - Buka dari **Laporan → Refund hari ini → + Refund**, tombol **Refund** di baris transaksi, tombol **Refund** saat membuka struk lama, atau menu nama kasir (pojok kiri bawah) → **Refund**.
