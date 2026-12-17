@@ -274,3 +274,8 @@ Kalau dua perangkat mengubah catatan yang sama, perubahan terakhir yang menang.
 - Pemilik menontonnya di **aplikasi Monitor** di HP, buka tab **Kamera**. Monitor bergabung ke channel hanya saat tab Kamera dibuka (hemat data). Karena Monitor memuat halaman dari GitHub Pages, tab Kamera langsung muncul tanpa pasang ulang APK Monitor.
 - Pengaturan tersembunyi di tablet: **Atur → Data**, ketuk baris info penyimpanan **7 kali**, lalu masukkan kata sandi pemilik. Di panel itu kamera bisa diaktif/matikan, pilih kamera depan/belakang, dan atur jeda.
 - Syarat: akun cloud Supabase tersambung (sama antara tablet dan Monitor). Hanya aktif saat aplikasi kasir di depan dan layar tidak terkunci (hemat baterai saat tidak dipakai), dan tidak bentrok dengan pindai QR. Beri tahu karyawan bahwa area kasir dipantau kamera.
+
+## Keterangan "terakhir dihubungi" di tombol chat
+- Di **daftar member**, di bawah nomor WhatsApp muncul "💬 Dihubungi … lalu" bila member itu pernah dikirimi pesan (chat, ajakan datang, atau promo). Arahkan kursor untuk melihat tanggal & jam persisnya.
+- Di **Pelanggan**, kolom Pesan menampilkan waktu relatif terakhir dihubungi (mis. "✓ 3 hari lalu") atau "Belum dihubungi".
+- Catatan waktu diperbarui otomatis setiap kali pesan dikirim lewat tombol Chat.
