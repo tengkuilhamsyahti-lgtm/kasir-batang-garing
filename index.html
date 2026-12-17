@@ -428,7 +428,7 @@ td.r,th.r{text-align:right}
 .sum .disc{color:var(--ok);font-weight:700}
 .rhead{display:flex;align-items:center;gap:12px}.rhead>div{flex:1;min-width:0}.rok{flex:none;width:40px;height:40px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:800}.rtot{font-family:var(--f-mono);font-size:20px}
 .rdig{display:grid;gap:10px;padding:14px;border-radius:16px;background:#e7f8ee;border:2px solid #25d366}.rdig-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px}
-.rdig,.rhead,.ralt,.rprev{min-width:0}.rdig .wabox{flex-wrap:wrap}.rdig .wabox input{flex:1 1 100%;background:#fff;font-size:17px;padding:13px 12px}.rdig .wabox #rWa{flex:1;font-size:16px;padding:13px 16px;font-weight:700}
+.rdig,.rhead,.ralt,.rprev{min-width:0}.rdig .wabox{flex-wrap:wrap}.rdig .wabox input{flex:1 1 100%;background:#fff;font-size:17px;padding:13px 12px}.rdig .wabox .wa-nm{order:-1}.rdig .wabox #rWa{flex:1;font-size:16px;padding:13px 16px;font-weight:700}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rdig{background:#0f2a1b}:root:not([data-theme="light"]) .rdig .wabox input{background:var(--bg)}}:root[data-theme="dark"] .rdig{background:#0f2a1b}:root[data-theme="dark"] .rdig .wabox input{background:var(--bg)}
 .rdig .pill{background:#25d366;color:#05310f}
 .ralt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.ralt:empty{display:none}.ralt .btn{padding:12px}
@@ -1225,13 +1225,16 @@ function showReceipt(tr,fresh){
       <p class="hint" style="margin:2px 0 0">${fresh?esc(tr.no)+" · ":""}${esc(tr.table?tableLabel(tr.table)+(tr.customer?" · "+tr.customer:""):tr.customer||"")}</p></div><b class="num rtot">${rp(tr.total)}</b></div>
     ${fresh&&cashOf(tr)?`<div class="change"><span>Kembalian</span><b class="num">${rp(tr.change)}</b></div>`:""}
     ${tr.sample?"":`<div class="rdig"><div class="rdig-h"><b>💬 Kirim struk digital</b>${fresh?`<span class="pill ok">Disarankan</span>`:""}</div>
-      <p class="hint" style="margin:0">Struk gambar ke WhatsApp pelanggan, hemat kertas &amp; tidak hilang.</p>${waBox("rWa",trxPhone(tr),1)}</div>`}
+      <p class="hint" style="margin:0">Struk gambar ke WhatsApp pelanggan, hemat kertas &amp; tidak hilang.</p>${waBox("rWa",trxPhone(tr),1,trxName(tr))}</div>`}
     <div class="ralt">${tr.sample?"":`<button class="btn ghost" id="rPrint">🖨️ ${pick?"Cetak struk fisik":"Cetak struk"}</button>${hasSt(tr.items,"bar")?`<button class="btn ghost" id="rBar">☕ Struk barista</button>`:""}${hasSt(tr.items,"dapur")?`<button class="btn ghost" id="rKit">🍳 Struk dapur</button>`:""}`}${!fresh&&!tr.sample&&openShift()&&trxRefund(tr)<tr.total?`<button class="btn ghost" id="rRefund">Refund</button>`:""}</div>
     <details class="rprev"${fresh?"":" open"}><summary>Lihat struk</summary><div class="receipt">${rlogo()}${esc(txt)}</div></details>
     <button class="btn primary rnext" data-close>${fresh?"Pesanan baru":"Tutup"}</button>`);
   if($("#rPrint"))$("#rPrint").onclick=()=>{printReceipt(tr,!fresh);if(pick)$("#rPrint").textContent="🖨️ Dicetak · cetak lagi"};
   if($("#rBar"))$("#rBar").onclick=()=>printLines(baristaLines({...tr,re:true},"bar"));if($("#rKit"))$("#rKit").onclick=()=>printLines(baristaLines({...tr,re:true},"dapur"));if($("#rRefund"))$("#rRefund").onclick=()=>refundForm(tr);
-  waBoxBind("rWa",()=>receiptWa(tr,!fresh),n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr)},(n,text)=>sendReceiptImg(tr,!fresh,n,text));
+  // nama pelanggan dari kolom nama: ikut ke struk (kalau meja belum diberi nama) dan ke daftar Pelanggan
+  const nmIn=$("#rWaNm"),setNm=()=>{const v=nmIn?nmIn.value.trim().replace(/\s+/g," "):"";if(v&&!tr.member&&tr.customer!==v&&!tr.sample){tr.customer=v;saveTrx()}return v};
+  if(nmIn&&$("#rWaN"))$("#rWaN").addEventListener("input",()=>{if(nmIn.value.trim())return;const c=(contacts||[]).find(x=>x.id===waNum($("#rWaN").value));if(c&&c.name)nmIn.value=c.name});
+  waBoxBind("rWa",()=>{setNm();return receiptWa(tr,!fresh)},n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr,setNm())},(n,text)=>{setNm();return sendReceiptImg(tr,!fresh,n,text)});
   if(pick&&!waNum(trxPhone(tr))&&$("#rWaN"))setTimeout(()=>$("#rWaN").focus(),80);
   if(fresh&&+cfg.waAuto&&tr.member&&waNum(trxPhone(tr)))setTimeout(()=>{const n=waNum(trxPhone(tr));
     saveContact(n,tr);if(APP&&APP.shareImage)sendReceiptImg(tr,false,n,()=>receiptWa(tr,false));else openWa(waLink(n,receiptWa(tr,false)))},600);
@@ -2381,10 +2384,11 @@ function expForm(){
 // ---------- struk digital lewat WhatsApp ----------
 // Teks struk dikirim dalam blok ``` supaya kolom angka tetap rata di WhatsApp. Nomor diambil dari data member, atau diketik kasir.
 const openWa=u=>window.open(u,"_blank","noopener");
+const trxName=tr=>tr.customer||(tr.member&&tr.member.name)||((contacts||[]).find(c=>c.id===waNum(trxPhone(tr)))||{}).name||"";
 const trxPhone=tr=>{const m=tr.member&&members.find(x=>x.id===tr.member.id);return (m&&m.phone)||tr.wa||""};
 function receiptWa(tr,copy){const rv=!tr.sample&&qrReview();return [`*Struk belanja ${cfg.name}*`,"```",...receiptText(tr,copy),"```",...(String(cfg.waNote||"").trim()?["",String(cfg.waNote).trim()]:[]),...(rv?["",`⭐ ${cfg.reviewMsg??REVIEW_MSG}`,rv]:[])].join("\n")}
 // img: struk dikirim sebagai gambar JPEG (tombol utama), teks tetap ada sebagai pilihan cadangan
-const waBox=(id,phone,img)=>`<div class="wabox"><input id="${id}N" inputmode="tel" placeholder="No WhatsApp pelanggan (08…)" value="${esc(phone||"")}" autocomplete="off"><button class="btn ghost" id="${id}">${img?"Kirim struk (gambar)":"Kirim ke WhatsApp"}</button>${img?`<button class="btn ghost wa-txt" id="${id}T">Teks</button>`:""}</div>`;
+const waBox=(id,phone,img,name)=>`<div class="wabox">${name!=null?`<input id="${id}Nm" class="wa-nm" placeholder="Nama pelanggan (tersimpan di daftar Pelanggan)" value="${esc(name)}" autocomplete="off" autocapitalize="words" maxlength="40">`:""}<input id="${id}N" inputmode="tel" placeholder="No WhatsApp pelanggan (08…)" value="${esc(phone||"")}" autocomplete="off"><button class="btn ghost" id="${id}">${img?"Kirim struk (gambar)":"Kirim ke WhatsApp"}</button>${img?`<button class="btn ghost wa-txt" id="${id}T">Teks</button>`:""}</div>`;
 function waBoxBind(id,text,onSent,img){const b=$("#"+id);if(!b)return;
   const num=()=>{const n=waNum($("#"+id+"N").value);if(!n){toast("Isi no WhatsApp pelanggan yang benar, mis. 0812…");$("#"+id+"N").focus()}return n};
   const sendText=()=>{const n=num();if(!n)return;openWa(waLink(n,text()));if(onSent)onSent(n)};
@@ -2395,10 +2399,10 @@ function waNum(v){let d=String(v||"").replace(/\D/g,"");if(d.startsWith("0"))d="
 const waLink=(n,t)=>`https://wa.me/${n}?text=${encodeURIComponent(t)}`;
 // ---------- kontak WhatsApp pelanggan (untuk broadcast) ----------
 // Nomor disimpan setiap kali struk digital dikirim. Transaksi lama yang sudah punya nomor ikut dimasukkan sekali.
-function saveContact(n,tr){n=waNum(n);if(!n)return;contacts=contacts||[];
-  const now=new Date().toISOString(),name=(tr&&(tr.customer||(tr.member&&tr.member.name)))||"";let c=contacts.find(x=>x.id===n);
+function saveContact(n,tr,typed){n=waNum(n);if(!n)return;contacts=contacts||[];
+  const now=new Date().toISOString(),name=typed||(tr&&(tr.customer||(tr.member&&tr.member.name)))||"";let c=contacts.find(x=>x.id===n);
   if(!c){c={id:n,name:"",first:now,last:now,sends:0,trxs:[],total:0};contacts.push(c)}
-  if(name&&!c.name)c.name=name;c.last=now;c.sends=(c.sends||0)+1;
+  if(name&&(typed||!c.name))c.name=name;c.last=now;c.sends=(c.sends||0)+1;
   if(tr&&tr.no&&!(c.trxs||[]).includes(tr.no)){c.trxs=[...(c.trxs||[]),tr.no].slice(-50);c.total=(c.total||0)+(+tr.total||0)}
   saveContacts();if(!$("#v-cust").hidden)renderContacts()}
 if(!contacts){contacts=[];trx.forEach(tr=>{const n=waNum(tr.wa);if(!n)return;let c=contacts.find(x=>x.id===n);
