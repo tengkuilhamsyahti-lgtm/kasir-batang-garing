@@ -2418,6 +2418,7 @@ function exportContacts(kind){const list=waContacts();if(!list.length)return toa
   if(APP)return nat("saveFile",name,mime,txt).then(p=>toast("Disimpan: "+p),e=>toast(e.message));
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:mime}));a.download=name;document.body.append(a);a.click();a.remove();toast("Diunduh ke folder Download: "+name)}
 // waktu pesan WhatsApp terakhir per nomor (dari catatan kirim pesan: promo, ajakan, chat satu per satu)
+function agoText(t){if(!t)return"";const ms=Date.now()-new Date(t).getTime();if(ms<0||ms<60000)return"baru saja";const m=Math.floor(ms/60000);if(m<60)return m+" menit lalu";const h=Math.floor(m/60);if(h<24)return h+" jam lalu";const d=Math.floor(h/24);if(d===1)return"kemarin";if(d<30)return d+" hari lalu";const mo=Math.floor(d/30);if(mo<12)return mo+" bulan lalu";return Math.floor(mo/12)+" tahun lalu"}
 function waLastMsg(){const o={};for(const k in waLog){const n=k.slice(k.lastIndexOf(":")+1),t=waLog[k];if(t&&(!o[n]||t>o[n]))o[n]=t}return o}
 const WA_PER=10;let waPg=0;
 function renderContacts(){const box=$("#waContacts");if(!box)return;const list=waContacts(),owner=me&&me.role==="owner",sent=waLastMsg();
@@ -2427,7 +2428,7 @@ function renderContacts(){const box=$("#waContacts");if(!box)return;const list=w
   const pages=Math.max(1,Math.ceil(rows.length/WA_PER));waPg=Math.min(Math.max(0,waPg),pages-1);
   $("#waPager").hidden=rows.length<=WA_PER;$("#waPage").textContent=`Halaman ${waPg+1} dari ${pages} · ${rows.length} nomor`;$("#waPrev").disabled=waPg===0;$("#waNext").disabled=waPg>=pages-1;
   const dShort=t=>new Date(t).toLocaleDateString("id-ID",{day:"2-digit",month:"short"});
-  box.innerHTML=rows.slice(waPg*WA_PER,waPg*WA_PER+WA_PER).map(c=>`<tr><td>${esc(c.name||"-")}${c.member?` <span class="pill ok">${esc(c.member)}</span>`:""}</td><td class="num">${esc(fmtWa(c.id))}</td><td>${sent[c.id]?`<span class="pill sent" title="Pesan terakhir ${esc(new Date(sent[c.id]).toLocaleString("id-ID"))}">✓ Terkirim ${esc(dShort(sent[c.id]))}</span>`:`<span class="pill unsent">Belum</span>`}</td><td class="r num">${c.sends||0}</td><td class="r num">${rp(c.total||0)}</td><td>${c.last?esc(new Date(c.last).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})):"-"}</td><td class="r"><button class="btn sm wachat" data-wc="${c.id}">💬 Chat</button></td></tr>`).join("")
+  box.innerHTML=rows.slice(waPg*WA_PER,waPg*WA_PER+WA_PER).map(c=>`<tr><td>${esc(c.name||"-")}${c.member?` <span class="pill ok">${esc(c.member)}</span>`:""}</td><td class="num">${esc(fmtWa(c.id))}</td><td>${sent[c.id]?`<span class="pill sent" title="Terakhir dihubungi ${esc(new Date(sent[c.id]).toLocaleString("id-ID"))}">✓ ${esc(agoText(sent[c.id]))}</span>`:`<span class="pill unsent">Belum dihubungi</span>`}</td><td class="r num">${c.sends||0}</td><td class="r num">${rp(c.total||0)}</td><td>${c.last?esc(new Date(c.last).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})):"-"}</td><td class="r"><button class="btn sm wachat" data-wc="${c.id}">💬 Chat</button></td></tr>`).join("")
     ||`<tr><td colspan="7" class="hint" style="padding:18px 8px">${list.length?"Tidak ada yang cocok.":"Belum ada kontak. Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp pelanggan."}</td></tr>`;
   box.querySelectorAll("[data-wc]").forEach(b=>b.onclick=()=>{const c=list.find(x=>x.id===b.dataset.wc);openWa(waLink(c.id,`Halo Kak ${firstName(c.name)||""} 👋\n\n`.replace("Kak  ","Kak ")));waLog["chat:"+c.id]=new Date().toISOString();saveLog();renderContacts()});
   renderMsgCards()}
@@ -2554,7 +2555,7 @@ function chatMember(id){const m=members.find(x=>x.id===id),n=m&&waNum(m.phone);i
   let pic=()=>"";const pv=()=>{const t=$("#ctText").value;$("#ctPrev").innerHTML=waBubble(pic(),t)+capNote(pic(),t)};
   const setT=k=>{$("#ctText").value=fillMsg(T[k],r);document.querySelectorAll("[data-ct]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.ct===k));pv()};
   document.querySelectorAll("[data-ct]").forEach(b=>b.onclick=()=>setT(b.dataset.ct));$("#ctText").oninput=pv;setT("Saldo");pic=imgPickBind("ctPic","",pv);
-  $("#ctGo").onclick=once(async()=>{const t=$("#ctText").value.trim();if(!t)return toast("Isi pesannya dulu");if(capLong(pic(),t))return toast(`Dengan gambar, pesan maksimal ${CAP_MAX} karakter`);if(await waSend(n,t,pic())){waLog["chat:"+n]=new Date().toISOString();saveLog();closeModal();toast("WhatsApp dibuka, tekan Kirim di sana")}})}
+  $("#ctGo").onclick=once(async()=>{const t=$("#ctText").value.trim();if(!t)return toast("Isi pesannya dulu");if(capLong(pic(),t))return toast(`Dengan gambar, pesan maksimal ${CAP_MAX} karakter`);if(await waSend(n,t,pic())){waLog["chat:"+n]=new Date().toISOString();saveLog();closeModal();if(!$("#v-member").hidden)renderMembers();if(!$("#v-cust").hidden)renderContacts();toast("WhatsApp dibuka, tekan Kirim di sana")}})}
 function startQueue(q){if(!q.items.length)return toast("Tidak ada penerima");waQ={id:uid(),created:new Date().toISOString(),by:me?.name||"",idx:0,sent:0,...q};saveQ();queueModal()}
 function queueModal(){if(!waQ)return;const q=waQ;if(q.idx>=q.items.length){modal(`<h3>✅ Selesai</h3><p class="hint">${esc(q.title)}: <b>${q.sent}</b> pesan dibuka di WhatsApp dari ${q.items.length} penerima.</p><div class="row"><button class="btn primary" data-close>Tutup</button></div>`);waQ=null;saveQ();renderMsgCards();return}
   const it=q.items[q.idx],img=q.img||(it.img&&msgImg[it.img])||"";
@@ -2910,7 +2911,8 @@ function renderMembers(){
   const idleN=act.filter(m=>visitInfo(m,st).lamp==="r").length,idleSal=act.filter(m=>visitInfo(m,st).lamp==="r"&&saldoOf(m.id)>0).length;
   $("#idleNote").hidden=!idleN;$("#idleNote").innerHTML=`<span class="lamp r"></span><b>${idleN} member</b> sudah lebih dari ${IDLE_DAYS} hari tidak datang${idleSal?`, <b>${idleSal}</b> di antaranya masih punya saldo deposit`:""}. <button class="btn ghost sm" id="idleShow">Lihat &amp; ajak datang</button>`;
   if($("#idleShow"))$("#idleShow").onclick=()=>{$("#mTier").value="idle";renderMembers()};
-  $("#memberRows").innerHTML=list.map(m=>{const s=st[m.id]||{n:0,total:0};return `<tr><td><b>${esc(m.name)}</b>${m.ownerPending?` <button class="pill wait" data-on="${m.id}" style="border:0;cursor:pointer" title="Kirim info member baru ke WhatsApp owner">📣 Belum dikabari ke owner</button>`:""}${bdayPctOf(m)?` <span class="pill gold">Ultah bulan ini</span>`:""}${m.phone?`<div class="hint">${esc(m.phone)}</div>`:""}${m.email?`<div class="hint">${esc(m.email)}</div>`:""}</td>
+  const wl=waLastMsg();
+  $("#memberRows").innerHTML=list.map(m=>{const s=st[m.id]||{n:0,total:0};return `<tr><td><b>${esc(m.name)}</b>${m.ownerPending?` <button class="pill wait" data-on="${m.id}" style="border:0;cursor:pointer" title="Kirim info member baru ke WhatsApp owner">📣 Belum dikabari ke owner</button>`:""}${bdayPctOf(m)?` <span class="pill gold">Ultah bulan ini</span>`:""}${m.phone?`<div class="hint">${esc(m.phone)}</div>`:""}${m.email?`<div class="hint">${esc(m.email)}</div>`:""}${(()=>{const n=waNum(m.phone),lc=n&&wl[n];return lc?`<div class="hint" title="Terakhir dihubungi ${esc(new Date(lc).toLocaleString("id-ID"))}">💬 Dihubungi ${esc(agoText(lc))}</div>`:""})()}</td>
     <td>${m.active===false?`<span class="pill wait">Nonaktif</span>`:tierPill(m.tier)}</td><td class="r num"><b>${rp(saldoOf(m.id))}</b></td><td class="num">${esc(m.code)}</td><td>${(()=>{const v=visitInfo(m,st);const lbl=!v.ever?(v.days?`Daftar ${v.days} hari lalu, belum belanja`:"Baru daftar"):v.days===0?"Hari ini":v.days===1?"Kemarin":v.days+" hari lalu";
       const rem=m.remindAt?Math.floor((Date.now()-new Date(m.remindAt))/864e5):null;
       return `<span class="lamp ${v.lamp}" title="${v.lamp==="r"?"Lebih dari "+IDLE_DAYS+" hari tidak datang":v.lamp==="y"?"14 sampai 30 hari tidak datang":"Aktif datang"}"></span>${lbl}${v.lamp==="r"?`<div class="visit r">Lama tidak datang</div>`:""}${rem!=null?`<div class="visit">Diingatkan ${rem?rem+" hari lalu":"hari ini"}</div>`:""}`})()}</td><td class="r num">${s.n}</td><td class="r num">${rp(s.total)}</td>
@@ -3520,7 +3522,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-14-101";
+const BUILD="2026-12-17-102";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
