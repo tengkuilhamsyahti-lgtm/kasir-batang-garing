@@ -187,6 +187,8 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 | 📣 Pemasaran | Promosi & iklan, Hadiah & event member |
 | 📦 Lain-lain | Iuran keamanan & sampah, Pajak & retribusi, Sumbangan, Lainnya |
 
+**Nama barang & bagian Bar/Dapur:** setiap pengeluaran punya *Nama barang* (di HP belanja dan di form Catat pengeluaran kasir). Kalau kategori tidak dipilih, sistem menebak kategori dan bagian dari nama barang lewat kamus kata (`EXP_GUESS`), mis. *susu UHT* → Susu & sirup · Bar, *telur* → Makanan & roti · Dapur, *gas elpiji* → Dapur, *galon* → Bar. Bagian bisa juga dipilih manual (Bar / Dapur). Biaya yang tidak bisa ditentukan (parkir, bensin, tisu, kebersihan, servis, barang yang tidak dikenal) dicatat sebagai **biaya bersama**, lalu saat laporan dimasukkan ke bagian yang belanjanya paling besar di hari itu (kalau hari itu tidak ada belanja bar/dapur, pakai total bulan). Laporan bulanan menampilkan total belanja Bar dan Dapur beserta biaya bersama yang ikut di dalamnya.
+
 Daftarnya ada di `EXP_GROUPS` (`src/app.html`) dan `GROUPS` (`belanja/index.html`); ubah keduanya bersamaan. Di laporan Excel, lembar *Pengeluaran* punya kolom *Kelompok* (otomatis dari lembar *Kategori*) dan *Ringkasan* menampilkan total per kelompok beserta rincian kategorinya.
 
 - Halaman web **`belanja/`** (https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/belanja/) untuk mencatat belanja dari HP, misalnya saat di pasar atau toko. Bisa dipasang ke layar utama HP.
