@@ -183,7 +183,7 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 | 🏪 Operasional toko | Kebersihan, Listrik / token, Air PDAM, Internet & pulsa, Kertas struk & ATK |
 | 🔧 Perawatan & perbaikan | Upah perawatan / servis, Suku cadang & alat, Perbaikan bangunan |
 | 🛵 Transport | Ongkos bensin, Parkir, Transport / ongkir, Ojek / kurir |
-| 👥 Pegawai | Uang makan / harian, Upah harian / lembur, Bonus & THR |
+| 👥 Gaji & pegawai | Gaji harian, Gaji mingguan, Gaji bulanan, Lembur, Uang makan / harian, Bonus & THR |
 | 📣 Pemasaran | Promosi & iklan, Hadiah & event member |
 | 📦 Lain-lain | Iuran keamanan & sampah, Pajak & retribusi, Sumbangan, Lainnya |
 

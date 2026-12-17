@@ -1218,7 +1218,7 @@ const BIG="\u0001",unBig=l=>l.replace(BIG,"");
 // Tiap menu punya tujuan cetak: "bar" (minuman → struk barista) atau "dapur" (makanan → struk koki).
 // Diatur di form menu; kalau belum diatur ditebak dari kategori/nama (Makanan, Snack, Roti, Nasi, Mie… = dapur).
 const DRINK_RE=/kopi|coffee|minum|drink|teh\b|tea\b|jus|juice|susu|latte|espresso|smoothie|milkshake|soda|squash|mocktail|ice cream|es krim/i;
-const FOOD_RE=/makan|food|nasi|\bmie?\b|noodle|roti|toast|snack|camilan|cemilan|kudapan|kentang|fries|goreng|bakar|burger|sandwich|kue|cake|pastry|croissant|dimsum|ayam|pisang|cireng|tahu|tempe|sosis|nugget|dessert|waffle|pancake|martabak|indomie|bakso/i;
+const FOOD_RE=/makan|food|nasi|\bmie?\b|noodle|roti|toast|snack|camilan|cemilan|kudapan|kentang|fries|goreng|bakar|burger|sandwich|kue|cake|pastry|croissant|dimsum|ayam|pisang|cireng|\btahu\b|tempe|sosis|nugget|dessert|waffle|pancake|martabak|indomie|bakso/i;
 const guessSt=m=>!m?"bar":DRINK_RE.test(m.cat||"")?"bar":FOOD_RE.test(m.cat||"")||FOOD_RE.test(m.name||"")?"dapur":"bar";
 const menuSt=m=>m&&(m.st==="dapur"||m.st==="bar")?m.st:guessSt(m);
 const stOf=l=>menuSt(menu.find(m=>m.id===l.id)||{name:l.name});
@@ -2275,7 +2275,7 @@ $("#dayRange").onchange=renderDays;
 // File .xlsx dibuat langsung di tablet (tanpa internet/pustaka): ZIP tanpa kompresi berisi XML SpreadsheetML.
 // Isinya rumus Excel sungguhan, jadi angka ikut berubah kalau pemilik menambah baris atau mengisi biaya tetap.
 const XLSX_MIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const FIXED_COSTS=[["gaji","Gaji pegawai"],["sewa","Sewa tempat"],["listrik","Listrik & air PDAM"],["internet","Internet & pulsa"],["lain","Biaya tetap lain"]];
+const FIXED_COSTS=[["gaji","Gaji bulanan tetap (bila tidak dicatat sebagai pengeluaran)"],["sewa","Sewa tempat"],["listrik","Listrik & air PDAM"],["internet","Internet & pulsa"],["lain","Biaya tetap lain"]];
 const PAY_COLS=["Tunai","QRIS","Transfer",SALDO,"Lainnya"];
 const ymOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
 function monthData(ym){
@@ -2601,7 +2601,7 @@ const EXP_GROUPS=[
   ["Operasional toko","🏪",["Kebersihan","Listrik / token","Air PDAM","Internet & pulsa","Kertas struk & ATK"]],
   ["Perawatan & perbaikan","🔧",["Upah perawatan / servis","Suku cadang & alat","Perbaikan bangunan"]],
   ["Transport","🛵",["Ongkos bensin","Parkir","Transport / ongkir","Ojek / kurir"]],
-  ["Pegawai","👥",["Uang makan / harian","Upah harian / lembur","Bonus & THR"]],
+  ["Gaji & pegawai","👥",["Gaji harian","Gaji mingguan","Gaji bulanan","Lembur","Uang makan / harian","Bonus & THR"]],
   ["Pemasaran","📣",["Promosi & iklan","Hadiah & event member"]],
   ["Lain-lain","📦",["Iuran keamanan & sampah","Pajak & retribusi","Sumbangan","Lainnya"]]];
 const EXP_CATS=EXP_GROUPS.flatMap(g=>g[2]);
@@ -2609,6 +2609,12 @@ const expGroup=c=>(EXP_GROUPS.find(g=>g[2].includes(c))||EXP_GROUPS[EXP_GROUPS.l
 // Tebakan otomatis dari nama barang: kategori + bagian (Bar = minuman, Dapur = makanan, Bersama = tidak bisa ditentukan).
 // Urutan penting: pola yang lebih khusus di atas. Sama persis di src/app.html dan belanja/index.html.
 const EXP_GUESS=[
+  [/uang\s*makan|makan\s*(siang|malam|staf|pegawai)|nasi\s*bungkus\s*staf/i,"Uang makan / harian","Bersama"],
+  [/gaji\s*(harian|per\s*hari)|upah\s*harian|\bharian\b|freelance|\bdw\b|daily\s*worker/i,"Gaji harian","Bersama"],
+  [/gaji\s*(mingguan|per\s*minggu)|upah\s*mingguan|mingguan|weekly/i,"Gaji mingguan","Bersama"],
+  [/gaji|upah\s*bulanan|salary|honor/i,"Gaji bulanan","Bersama"],
+  [/lembur|overtime/i,"Lembur","Bersama"],
+  [/bonus|\bthr\b|insentif/i,"Bonus & THR","Bersama"],
   [/es\s*krim|ice\s*cream|gelato|\bcone\b|wafer|topping|sprinkle|meses/i,"Bahan ice cream","Dapur"],
   [/es\s*(batu|kristal|balok|tube)/i,"Es batu","Bar"],
   [/\bgas\b|elpiji|lpg|tabung/i,"Gas & air galon","Dapur"],
@@ -2617,7 +2623,7 @@ const EXP_GUESS=[
   [/susu|\buht\b|krimer|creamer|kental\s*manis|\bskm\b|evaporasi|whip|sirup|syrup|perisa|flavou?r|monin|denali/i,"Susu & sirup","Bar"],
   [/pisang\s*goreng|roti\s*bakar|cireng|risol|lumpia|dimsum|kentang\s*goreng/i,"Makanan & roti","Dapur"],
   [/jeruk|lemon|lime|nipis|alpukat|pisang|stroberi|strawberry|mangga|melon|semangka|leci|lychee|markisa|anggur|apel|buah|mint|sereh|jahe/i,"Buah & bahan segar","Bar"],
-  [/roti|tepung|terigu|telur|mentega|butter|margarin|keju|cheese|mie|\bmi\b|indomie|nasi|beras|ayam|daging|sapi|ikan|udang|sosis|nugget|kentang|fries|minyak\s*goreng|minyak|bumbu|cabe|cabai|bawang|tomat|sayur|selada|timun|garam|kecap|saus|sambal|mayo|penyedap|micin|santan|kelapa|pisang\s*goreng|cireng|tahu|tempe|snack|kue|pastry|frozen/i,"Makanan & roti","Dapur"],
+  [/roti|tepung|terigu|telur|mentega|butter|margarin|keju|cheese|mie|\bmi\b|indomie|nasi|beras|ayam|daging|sapi|ikan|udang|sosis|nugget|kentang|fries|minyak\s*goreng|minyak|bumbu|cabe|cabai|bawang|tomat|sayur|selada|timun|garam|kecap|saus|sambal|mayo|penyedap|micin|santan|kelapa|pisang\s*goreng|cireng|\btahu\b|tempe|snack|kue|pastry|frozen/i,"Makanan & roti","Dapur"],
   [/\bcup\b|gelas\s*plastik|sedotan|straw|tutup\s*(cup|gelas)|sealer|lid/i,"Cup, tutup & sedotan","Bar"],
   [/paper\s*bag|kantong|kresek|plastik|\bbox\b|kotak\s*makan|styrofoam|thinwall|mika|bungkus|kemasan/i,"Kantong & kemasan bawa pulang","Bersama"],
   [/tisu|tissue|serbet|lap\b/i,"Tisu & serbet","Bersama"],
@@ -2635,9 +2641,6 @@ const EXP_GUESS=[
   [/parkir/i,"Parkir","Bersama"],
   [/ojek|gojek|grab|maxim|kurir/i,"Ojek / kurir","Bersama"],
   [/ongkir|ongkos\s*kirim|ekspedisi|\bjne\b|\bj&t\b|antar/i,"Transport / ongkir","Bersama"],
-  [/uang\s*makan|makan\s*(siang|malam|staf|pegawai)|nasi\s*bungkus\s*staf/i,"Uang makan / harian","Bersama"],
-  [/lembur|upah\s*harian|gaji\s*harian|freelance|\bdw\b/i,"Upah harian / lembur","Bersama"],
-  [/bonus|\bthr\b|insentif/i,"Bonus & THR","Bersama"],
   [/promosi|promo|iklan|\bads\b|banner|spanduk|brosur|stiker|endorse|cetak\s*menu/i,"Promosi & iklan","Bersama"],
   [/hadiah|doorprize|event|giveaway/i,"Hadiah & event member","Bersama"],
   [/iuran|keamanan|satpam|sampah|kebersihan\s*lingkungan|\brt\b/i,"Iuran keamanan & sampah","Bersama"],

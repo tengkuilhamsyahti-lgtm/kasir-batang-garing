@@ -94,13 +94,19 @@ const GROUPS=[
   ["Operasional toko","🏪",["Kebersihan","Listrik / token","Air PDAM","Internet & pulsa","Kertas struk & ATK"]],
   ["Perawatan & perbaikan","🔧",["Upah perawatan / servis","Suku cadang & alat","Perbaikan bangunan"]],
   ["Transport","🛵",["Ongkos bensin","Parkir","Transport / ongkir","Ojek / kurir"]],
-  ["Pegawai","👥",["Uang makan / harian","Upah harian / lembur","Bonus & THR"]],
+  ["Gaji & pegawai","👥",["Gaji harian","Gaji mingguan","Gaji bulanan","Lembur","Uang makan / harian","Bonus & THR"]],
   ["Pemasaran","📣",["Promosi & iklan","Hadiah & event member"]],
   ["Lain-lain","📦",["Iuran keamanan & sampah","Pajak & retribusi","Sumbangan","Lainnya"]]];
 const groupOf=c=>GROUPS.find(g=>g[2].includes(c))||GROUPS[GROUPS.length-1];
 // Tebakan otomatis dari nama barang: kategori + bagian (Bar = minuman, Dapur = makanan, Bersama = tidak bisa ditentukan).
 // Urutan penting: pola yang lebih khusus di atas. Sama persis di src/app.html dan belanja/index.html.
 const EXP_GUESS=[
+  [/uang\s*makan|makan\s*(siang|malam|staf|pegawai)|nasi\s*bungkus\s*staf/i,"Uang makan / harian","Bersama"],
+  [/gaji\s*(harian|per\s*hari)|upah\s*harian|\bharian\b|freelance|\bdw\b|daily\s*worker/i,"Gaji harian","Bersama"],
+  [/gaji\s*(mingguan|per\s*minggu)|upah\s*mingguan|mingguan|weekly/i,"Gaji mingguan","Bersama"],
+  [/gaji|upah\s*bulanan|salary|honor/i,"Gaji bulanan","Bersama"],
+  [/lembur|overtime/i,"Lembur","Bersama"],
+  [/bonus|\bthr\b|insentif/i,"Bonus & THR","Bersama"],
   [/es\s*krim|ice\s*cream|gelato|\bcone\b|wafer|topping|sprinkle|meses/i,"Bahan ice cream","Dapur"],
   [/es\s*(batu|kristal|balok|tube)/i,"Es batu","Bar"],
   [/\bgas\b|elpiji|lpg|tabung/i,"Gas & air galon","Dapur"],
@@ -109,7 +115,7 @@ const EXP_GUESS=[
   [/susu|\buht\b|krimer|creamer|kental\s*manis|\bskm\b|evaporasi|whip|sirup|syrup|perisa|flavou?r|monin|denali/i,"Susu & sirup","Bar"],
   [/pisang\s*goreng|roti\s*bakar|cireng|risol|lumpia|dimsum|kentang\s*goreng/i,"Makanan & roti","Dapur"],
   [/jeruk|lemon|lime|nipis|alpukat|pisang|stroberi|strawberry|mangga|melon|semangka|leci|lychee|markisa|anggur|apel|buah|mint|sereh|jahe/i,"Buah & bahan segar","Bar"],
-  [/roti|tepung|terigu|telur|mentega|butter|margarin|keju|cheese|mie|\bmi\b|indomie|nasi|beras|ayam|daging|sapi|ikan|udang|sosis|nugget|kentang|fries|minyak\s*goreng|minyak|bumbu|cabe|cabai|bawang|tomat|sayur|selada|timun|garam|kecap|saus|sambal|mayo|penyedap|micin|santan|kelapa|pisang\s*goreng|cireng|tahu|tempe|snack|kue|pastry|frozen/i,"Makanan & roti","Dapur"],
+  [/roti|tepung|terigu|telur|mentega|butter|margarin|keju|cheese|mie|\bmi\b|indomie|nasi|beras|ayam|daging|sapi|ikan|udang|sosis|nugget|kentang|fries|minyak\s*goreng|minyak|bumbu|cabe|cabai|bawang|tomat|sayur|selada|timun|garam|kecap|saus|sambal|mayo|penyedap|micin|santan|kelapa|pisang\s*goreng|cireng|\btahu\b|tempe|snack|kue|pastry|frozen/i,"Makanan & roti","Dapur"],
   [/\bcup\b|gelas\s*plastik|sedotan|straw|tutup\s*(cup|gelas)|sealer|lid/i,"Cup, tutup & sedotan","Bar"],
   [/paper\s*bag|kantong|kresek|plastik|\bbox\b|kotak\s*makan|styrofoam|thinwall|mika|bungkus|kemasan/i,"Kantong & kemasan bawa pulang","Bersama"],
   [/tisu|tissue|serbet|lap\b/i,"Tisu & serbet","Bersama"],
@@ -127,9 +133,6 @@ const EXP_GUESS=[
   [/parkir/i,"Parkir","Bersama"],
   [/ojek|gojek|grab|maxim|kurir/i,"Ojek / kurir","Bersama"],
   [/ongkir|ongkos\s*kirim|ekspedisi|\bjne\b|\bj&t\b|antar/i,"Transport / ongkir","Bersama"],
-  [/uang\s*makan|makan\s*(siang|malam|staf|pegawai)|nasi\s*bungkus\s*staf/i,"Uang makan / harian","Bersama"],
-  [/lembur|upah\s*harian|gaji\s*harian|freelance|\bdw\b/i,"Upah harian / lembur","Bersama"],
-  [/bonus|\bthr\b|insentif/i,"Bonus & THR","Bersama"],
   [/promosi|promo|iklan|\bads\b|banner|spanduk|brosur|stiker|endorse|cetak\s*menu/i,"Promosi & iklan","Bersama"],
   [/hadiah|doorprize|event|giveaway/i,"Hadiah & event member","Bersama"],
   [/iuran|keamanan|satpam|sampah|kebersihan\s*lingkungan|\brt\b/i,"Iuran keamanan & sampah","Bersama"],
