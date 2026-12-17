@@ -136,9 +136,19 @@ public class NativeBridge {
     // simpan teks (cadangan data) ke folder Download tablet; gambar (image/...) dikirim sebagai base64
     @JavascriptInterface
     public void saveFile(String name, String mime, String text, String id) {
+        writeDownload(name, mime, text, mime.startsWith("image/"), id);
+    }
+
+    // file biner apa pun (mis. laporan Excel .xlsx) dikirim sebagai base64
+    @JavascriptInterface
+    public void saveBytes(String name, String mime, String b64, String id) {
+        writeDownload(name, mime, b64, true, id);
+    }
+
+    private void writeDownload(String name, String mime, String text, boolean base64, String id) {
         bt.execute(() -> {
             try {
-                byte[] data = mime.startsWith("image/") ? Base64.decode(text, Base64.DEFAULT) : text.getBytes(StandardCharsets.UTF_8);
+                byte[] data = base64 ? Base64.decode(text, Base64.DEFAULT) : text.getBytes(StandardCharsets.UTF_8);
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues v = new ContentValues();
                     v.put(MediaStore.Downloads.DISPLAY_NAME, name);

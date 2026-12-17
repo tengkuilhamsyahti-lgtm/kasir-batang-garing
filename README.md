@@ -164,6 +164,14 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - Tabel per tanggal: jumlah transaksi, penjualan, refund, pendapatan bersih, pengeluaran, dan laba kotor, dengan baris total.
 - Dashboard pemilik (Apps Script) juga menampilkan pendapatan 7 hari terakhir.
 
+## Laporan bulanan (Excel & PDF)
+
+- **Laporan → Pendapatan per hari → 📊 Laporan bulanan (Excel/PDF)** (khusus pemilik). Pilih bulan; ringkasan pendapatan bersih, pengeluaran, dan laba langsung tampil.
+- **Biaya tetap:** gaji, sewa, listrik & air, internet, dan biaya tetap lain bisa diisi per bulan (disimpan di perangkat) supaya laba bersih sudah dikurangi biaya yang tidak dicatat kasir per shift.
+- **⬇️ Unduh Excel** membuat file `laporan-bulanan-YYYY-MM.xlsx` dengan tiga lembar: *Ringkasan* (pendapatan per metode bayar, pengeluaran per kategori, biaya tetap, laba bersih, margin, tanda tangan), *Harian* (tunai/QRIS/transfer/saldo member, refund, pengeluaran, sisa per hari), dan *Pengeluaran* (rincian + baris kuning untuk pengeluaran tambahan). Semua total memakai rumus Excel, jadi ikut berubah kalau sel kuning diubah. Tata letak sudah A4: di Excel/WPS/Google Sheets pilih **Simpan sebagai / Ekspor → PDF**.
+- **🖨️ Cetak / PDF** membuka dialog cetak dengan laporan A4 (ringkasan, harian, rincian pengeluaran); pilih **Simpan sebagai PDF** untuk menyimpannya.
+- File dibuat langsung di perangkat, tanpa internet. Di APK, unduh Excel butuh APK versi terbaru; APK lama tetap bisa memakai Cetak / PDF.
+
 ## Refund
 
 - Buka dari **Laporan → Refund hari ini → + Refund**, tombol **Refund** di baris transaksi, tombol **Refund** saat membuka struk lama, atau menu nama kasir (pojok kiri bawah) → **Refund**.
