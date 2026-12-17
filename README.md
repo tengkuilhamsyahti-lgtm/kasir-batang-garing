@@ -174,6 +174,21 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 
 ## Belanja & pengeluaran dari HP
 
+**Kategori pengeluaran** (sama di kasir, halaman Belanja, dan laporan), dikelompokkan supaya laporan mudah dibaca:
+
+| Kelompok | Kategori |
+|---|---|
+| ☕ Bahan & produksi | Bahan baku, Susu & sirup, Bahan ice cream, Buah & bahan segar, Makanan & roti, Es batu, Gas & air galon |
+| 🥤 Kemasan | Cup, tutup & sedotan; Kantong & kemasan bawa pulang; Tisu & serbet |
+| 🏪 Operasional toko | Kebersihan, Listrik / token, Air PDAM, Internet & pulsa, Kertas struk & ATK |
+| 🔧 Perawatan & perbaikan | Upah perawatan / servis, Suku cadang & alat, Perbaikan bangunan |
+| 🛵 Transport | Ongkos bensin, Parkir, Transport / ongkir, Ojek / kurir |
+| 👥 Pegawai | Uang makan / harian, Upah harian / lembur, Bonus & THR |
+| 📣 Pemasaran | Promosi & iklan, Hadiah & event member |
+| 📦 Lain-lain | Iuran keamanan & sampah, Pajak & retribusi, Sumbangan, Lainnya |
+
+Daftarnya ada di `EXP_GROUPS` (`src/app.html`) dan `GROUPS` (`belanja/index.html`); ubah keduanya bersamaan. Di laporan Excel, lembar *Pengeluaran* punya kolom *Kelompok* (otomatis dari lembar *Kategori*) dan *Ringkasan* menampilkan total per kelompok beserta rincian kategorinya.
+
 - Halaman web **`belanja/`** (https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/belanja/) untuk mencatat belanja dari HP, misalnya saat di pasar atau toko. Bisa dipasang ke layar utama HP.
 - **Sambungkan HP (sekali, oleh pemilik):** email dan kata sandi **akun cloud kasir** (sama dengan Monitor).
 - **Masuk staf:** setiap membuka halaman, staf memilih namanya (tampil dengan ID staf) dan mengetik **PIN kasir**. Nama dan ID staf tercatat di setiap belanja dan ikut ke laporan (Excel kolom *Dicatat oleh*). Keluar dengan tombol **Keluar**, atau otomatis setelah 15 menit tidak dipakai.

@@ -511,6 +511,7 @@ td.r,th.r{text-align:right}
   #printArea.a4rep .rp-bar{display:inline-block;height:2.2mm;background:#c8501e!important;border-radius:1mm;vertical-align:middle;margin-right:1.5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printArea.a4rep .rp-info{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm 4mm;font-size:8.5pt;margin-bottom:3mm}
   #printArea.a4rep .rp-info small{display:block;color:#6c5558;font-size:7.5pt}
+  #printArea.a4rep tr.grp td{font-weight:700}#printArea.a4rep tr.sub td{color:#555;font-size:8.5pt;padding-top:.4mm;padding-bottom:.4mm}
   #printArea.a4rep .rp-sign{display:grid;grid-template-columns:1fr 1fr;gap:20mm;margin-top:10mm;text-align:center}
   #printArea.a4rep .rp-sign div{padding-top:18mm;border-bottom:.2mm solid #333}
   #printArea.a4rep .rp-pg.wide{font-size:8.5pt}#printArea.a4rep .rp-pg.wide td,#printArea.a4rep .rp-pg.wide th{white-space:nowrap;padding:.7mm 1.5mm}
@@ -2286,7 +2287,8 @@ function monthData(ym){
   const ex=exps.filter(inR).sort((a,b)=>a.time<b.time?-1:1),sum=(a,f)=>a.reduce((s,o)=>s+(typeof f==="function"?f(o):o[f]||0),0);
   const fixed=Object.assign({},(store.get("biayaTetap",{})||{})[ym]);
   const byCat={};ex.forEach(x=>{const c=x.cat||"Lainnya";byCat[c]=(byCat[c]||0)+x.amount});const cats=Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]);
-  const d={ym,from,to,days,ex,fixed,cats,label:from.toLocaleDateString("id-ID",{month:"long",year:"numeric"}),
+  const groups=EXP_GROUPS.map(([g,e])=>({g,e,cats:cats.filter(c=>expGroup(c)===g).map(c=>[c,byCat[c]])})).map(o=>({...o,total:o.cats.reduce((a,x)=>a+x[1],0)}));
+  const d={ym,from,to,days,ex,fixed,cats,groups,label:from.toLocaleDateString("id-ID",{month:"long",year:"numeric"}),
     n:sum(days,"n"),net:sum(days,"net"),refund:sum(days,"refund"),kafe:sum(days,"kafe"),ice:sum(days,"ice"),tax:sum(days,"tax"),hpp:sum(days,"hpp"),
     pay:Object.fromEntries(PAY_COLS.map(k=>[k,sum(days,o=>o.pay[k]||0)])),opex:sum(ex,"amount"),open:days.filter(o=>o.n).length,
     topup:sum(deps.filter(x=>x.type==="Isi"&&inR(x)),"amount")};
@@ -2309,7 +2311,7 @@ function zipStore(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
 const XS=(()=>{const L={txt:[0,0,0,0],txtB:[0,1,0,0],title:[0,2,2,0],sub:[0,3,2,0],note:[0,4,0,0,"",1],head:[0,3,2,1,"center",1],sec:[0,5,3,0],secR:[0,5,3,0,"right"],
   row:[0,0,0,1],rowC:[0,0,0,1,"center"],rp:[164,0,0,1],int:[167,0,0,1,"center"],pct:[166,4,0,1],date:[165,0,0,1,"center"],
   rpIn:[164,6,4,3],txtIn:[0,6,4,3],dateIn:[165,6,4,3,"center"],intIn:[167,6,4,3,"center"],
-  totL:[0,1,5,2],totR:[164,1,5,2],totI:[167,1,5,2,"center"],totP:[166,1,5,2],bigL:[0,7,5,2],bigR:[164,7,5,2],sub2:[0,8,0,1],sign:[0,0,0,0,"center"],signL:[0,1,0,4,"center"],kpiL:[0,1,5,3],kpiR:[164,7,5,3]};
+  totL:[0,1,5,2],totR:[164,1,5,2],totI:[167,1,5,2,"center"],totP:[166,1,5,2],bigL:[0,7,5,2],bigR:[164,7,5,2],sub2:[0,8,0,1],sign:[0,0,0,0,"center"],signL:[0,1,0,4,"center"],kpiL:[0,1,5,3],kpiR:[164,7,5,3],grpL:[0,1,0,1],grpR:[164,1,0,1],rowI:[0,4,0,1],rpI:[164,4,0,1]};
   const keys=Object.keys(L),id=Object.fromEntries(keys.map((k,i)=>[k,i+1]));
   const xf=([n,f,fi,b,al,w])=>`<xf numFmtId="${n}" fontId="${f}" fillId="${fi}" borderId="${b}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${al?` horizontal="${al}"`:""}${w?' wrapText="1"':""}/></xf>`;
   const font=(sz,o="")=>`<font><sz val="${sz}"/>${o}<name val="Arial"/><family val="2"/></font>`;
@@ -2345,17 +2347,19 @@ function buildMonthXlsx(d){
   const H=[[C(shop,"title"),...Array(11).fill(C("","title"))],[C("Pendapatan harian · "+d.label,"sub"),...Array(11).fill(C("","sub"))],[C("Pendapatan bersih = semua pembayaran − refund (termasuk pajak bila ada). Pengeluaran diambil otomatis dari lembar Pengeluaran sesuai tanggal.","note")],
     ["Tanggal","Hari","Transaksi","Tunai","QRIS","Transfer","Saldo member","Lainnya","Refund","Pendapatan bersih","Pengeluaran","Sisa hari ini"].map(h=>C(h,"head"))];
   d.days.forEach((o,i)=>{const r=5+i;H.push([C(xSerial(o.date),"date"),C(o.date.toLocaleDateString("id-ID",{weekday:"long"}),"rowC"),C(o.n,"int"),...PAY_COLS.map(k=>C(Math.round(o.pay[k]||0),"rp")),C(Math.round(o.refund),"rp"),
-    F(`SUM(D${r}:H${r})-I${r}`,"rp"),F(`SUMIF(Pengeluaran!$A$5:$A$${R2},A${r},Pengeluaran!$G$5:$G$${R2})`,"rp"),F(`J${r}-K${r}`,"rp")])});
+    F(`SUM(D${r}:H${r})-I${r}`,"rp"),F(`SUMIF(Pengeluaran!$A$5:$A$${R2},A${r},Pengeluaran!$H$5:$H$${R2})`,"rp"),F(`J${r}-K${r}`,"rp")])});
   const T=5+d.days.length,L=T-1;
   H.push([C("TOTAL","totL"),C("","totL"),F(`SUM(C5:C${L})`,"totI"),..."DEFGHIJKL".split("").map(c=>F(`SUM(${c}5:${c}${L})`,"totR"))]);
   // --- Pengeluaran ---
-  const P=[[C(shop,"title"),...Array(6).fill(C("","title"))],[C("Pengeluaran · "+d.label,"sub"),...Array(6).fill(C("","sub"))],
-    [C("Baris putih = dicatat kasir di aplikasi. Baris kuning di bawah boleh diisi untuk pengeluaran lain (tanggal, kategori, jumlah); ringkasan ikut berubah otomatis.","note")],
-    ["Tanggal","Jam","Kategori","Keterangan","Sumber uang","Dicatat oleh","Jumlah"].map(h=>C(h,"head"))];
-  d.ex.forEach(x=>{const t=new Date(x.time);P.push([C(xSerial(t),"date"),C(t.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),"rowC"),C(x.cat||"Lainnya","row"),C(x.note||"-","row"),C((x.via==="web"?"HP belanja · ":"")+(x.src==="Laci"?"Laci kasir":"Uang lain"),"row"),C((x.cashier||"-")+(x.staffId?" · ID "+x.staffId:""),"row"),C(Math.round(x.amount),"rp")])});
-  const exStart=5+d.ex.length;for(let i=0;i<15;i++)P.push([C("","dateIn"),C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","rpIn")]);
-  const exEnd=exStart+14;P.push([C("TOTAL PENGELUARAN","totL"),...Array(5).fill(C("","totL")),F(`SUM(G5:G${exEnd})`,"totR")]);
-  const dv=`<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="C${exStart}:C${exEnd}"><formula1>"${xEsc(EXP_CATS.join(","))}"</formula1></dataValidation></dataValidations>`;
+  const KN=EXP_CATS.length+1,grpF=r=>F(`IF(D${r}="","",IFERROR(INDEX(Kategori!$A$2:$A$${KN},MATCH(D${r},Kategori!$B$2:$B$${KN},0)),"Lain-lain"))`,"row");
+  const P=[[C(shop,"title"),...Array(7).fill(C("","title"))],[C("Pengeluaran · "+d.label,"sub"),...Array(7).fill(C("","sub"))],
+    [C("Baris putih = dicatat kasir / HP belanja. Baris kuning di bawah boleh diisi untuk pengeluaran lain (tanggal, kategori dari daftar, jumlah); kelompok dan ringkasan ikut berubah otomatis.","note")],
+    ["Tanggal","Jam","Kelompok","Kategori","Keterangan","Sumber uang","Dicatat oleh","Jumlah"].map(h=>C(h,"head"))];
+  d.ex.forEach(x=>{const t=new Date(x.time);P.push([C(xSerial(t),"date"),C(t.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),"rowC"),grpF(P.length+1),C(x.cat||"Lainnya","row"),C(x.note||"-","row"),C((x.via==="web"?"HP belanja · ":"")+(x.src==="Laci"?"Laci kasir":"Uang lain"),"row"),C((x.cashier||"-")+(x.staffId?" · ID "+x.staffId:""),"row"),C(Math.round(x.amount),"rp")])});
+  const exStart=5+d.ex.length;for(let i=0;i<15;i++){const g=grpF(P.length+1);g.s="row";P.push([C("","dateIn"),C("","txtIn"),g,C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","rpIn")])}
+  const exEnd=exStart+14;P.push([C("TOTAL PENGELUARAN","totL"),...Array(6).fill(C("","totL")),F(`SUM(H5:H${exEnd})`,"totR")]);
+  const dv=`<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Kategori" error="Pilih kategori dari daftar (lembar Kategori)." sqref="D${exStart}:D${exEnd}"><formula1>Kategori!$B$2:$B$${KN}</formula1></dataValidation></dataValidations>`;
+  const K=[["Kelompok","Kategori"].map(h=>C(h,"head")),...EXP_GROUPS.flatMap(([g,e,cs])=>cs.map(c=>[C(g,"row"),C(c,"row")]))];
   // --- Ringkasan ---
   const S=[],add=r=>{S.push(r);return S.length},hd=(a,b,c)=>[C(a,"sec"),C(b||"","secR"),C(c||"","secR")],sel=r=>`B${r}`;
   add([C(shop,"title"),C("","title"),C("","title")]);add([C("Laporan Pendapatan & Pengeluaran Bulanan","sub"),C("","sub"),C("","sub")]);
@@ -2367,10 +2371,11 @@ function buildMonthXlsx(d){
   const rRef=add([C("Dikurangi refund","row"),F(`-Harian!I${T}`,"rp"),null]);
   const rNet=add([C("PENDAPATAN BERSIH","totL"),F(`B${rSales}+B${rRef}`,"totR"),C("","totR")]);
   const pc=r=>F(`IFERROR(B${r}/$B$${rNet},0)`,"pct");payR.concat([rSales,rRef]).forEach(r=>S[r-1][2]=pc(r));
-  add(null);add(hd("PENGELUARAN","Jumlah","% pendapatan"));add([C("Operasional (dicatat kasir tiap shift)","sub2"),C("","row"),C("","row")]);
-  const catR=d.cats.map(c=>{const r=S.length+1;return add([C(c,"row"),F(`SUMIF(Pengeluaran!$C$5:$C$${R2},A${r},Pengeluaran!$G$5:$G$${R2})`,"rp"),pc(r)])});
-  const rOther=S.length+1;add([C(catR.length?"Kategori lain (ditulis manual)":"Pengeluaran operasional","row"),F(`Pengeluaran!G${exEnd+1}`+(catR.length?`-SUM(B${catR[0]}:B${catR[catR.length-1]})`:""),"rp"),pc(rOther)]);
-  const rOps=S.length+1;add([C("Subtotal operasional","totL"),F(`SUM(B${catR[0]||rOther}:B${rOther})`,"totR"),pc(rOps)]);S[rOps-1][2].s="totP";
+  add(null);add(hd("PENGELUARAN","Jumlah","% pendapatan"));add([C("Operasional per kelompok (kasir + HP belanja + baris manual)","sub2"),C("","row"),C("","row")]);
+  const grpR=[];d.groups.forEach(o=>{const r=S.length+1;grpR.push(r);add([C(`${o.e} ${o.g}`,"grpL"),F(`SUMIF(Pengeluaran!$C$5:$C$${R2},"${o.g}",Pengeluaran!$H$5:$H$${R2})`,"grpR"),pc(r)]);
+    o.cats.forEach(([c])=>{const rc=S.length+1;add([C("      "+c,"rowI"),F(`SUMIF(Pengeluaran!$D$5:$D$${R2},"${c.replace(/"/g,'""')}",Pengeluaran!$H$5:$H$${R2})`,"rpI"),C("","row")])})});
+  const rOps=S.length+1;add([C("Subtotal operasional","totL"),F(grpR.map(r=>"B"+r).join("+"),"totR"),pc(rOps)]);S[rOps-1][2].s="totP";
+  const catR=grpR;
   add([C("Biaya tetap bulanan (isi / ubah di sel kuning)","sub2"),C("","row"),C("","row")]);
   const fxR=FIXED_COSTS.map(([k,l])=>{const r=S.length+1;return add([C(l,"row"),C(Math.round(+d.fixed[k]||0),"rpIn"),pc(r)])});
   const rFx=S.length+1;add([C("Subtotal biaya tetap","totL"),F(`SUM(B${fxR[0]}:B${fxR[fxR.length-1]})`,"totR"),pc(rFx)]);S[rFx-1][2].s="totP";
@@ -2396,15 +2401,16 @@ function buildMonthXlsx(d){
   const ht={};ht[0]=28;ht[1]=20;ht[rLaba-1]=24;kpi.forEach(r=>ht[r-1]=24);ht[n1-1]=26;ht[n2-1]=26;const hH={0:28,1:20,2:28,3:30},hP={0:28,1:20,2:28,3:22};
   const merge=["A1:C1","A2:C2","A3:C3","A4:C4",`A${n1}:C${n1}`,`A${n2}:C${n2}`];
   const sheets=[
-    {name:"Ringkasan",xml:xSheet({rows:S,cols:[52,20,15],merge,ht,foot,first:1,onePage:1,cf:catR.length?xBar(`C${catR[0]}:C${catR[catR.length-1]}`,"FFC8501E"):""})},
+    {name:"Ringkasan",xml:xSheet({rows:S,cols:[52,20,15],merge,ht,foot,first:1,onePage:1,cf:xBar(catR.map(r=>"C"+r).join(" "),"FFC8501E")})},
     {name:"Harian",xml:xSheet({cf:xBar(`J5:J${L}`,"FFF2B705")+xBar(`K5:K${L}`,"FFC8501E",2),rows:H,cols:[14,11,10,15,15,15,15,13,13,17,15,15],merge:["A1:L1","A2:L2","A3:L3"],ht:hH,freeze:4,land:1,foot})},
-    {name:"Pengeluaran",xml:xSheet({rows:P,cols:[14,8,22,36,14,16,16],merge:["A1:G1","A2:G2","A3:G3",`A${exEnd+1}:F${exEnd+1}`],ht:hP,freeze:4,foot,dv})}];
+    {name:"Pengeluaran",xml:xSheet({rows:P,cols:[13,7,20,26,32,20,18,15],merge:["A1:H1","A2:H2","A3:H3",`A${exEnd+1}:G${exEnd+1}`],ht:hP,freeze:4,land:1,foot,dv})},
+    {name:"Kategori",xml:xSheet({rows:K,cols:[26,34],foot,freeze:1})}];
   const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
   const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`;
   const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${s.name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="1">Harian!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="2">Pengeluaran!$4:$4</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${s.name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="1">Harian!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="2">Pengeluaran!$4:$4</definedName><definedName name="_xlnm.Print_Area" localSheetId="3">Kategori!$A$1:$B$${KN}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
   const wbRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
   const core=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -2431,7 +2437,7 @@ function monthReportHtml(d){
   const p1=`<div class="rp-pg">${hd("Laporan Pendapatan &amp; Pengeluaran Bulanan")}${kpi}${chart}<table>
     ${sec("PENDAPATAN")}${PAY_COLS.filter(k=>k!=="Lainnya"||d.pay[k]).map(k=>row(k==="Tunai"?"Penjualan tunai":k===SALDO?"Dibayar saldo member":"Penjualan "+k,d.pay[k])).join("")}
     ${row("Total penjualan",sales)}${row("Dikurangi refund",-d.refund)}${row("PENDAPATAN BERSIH",d.net,true,"tot")}
-    ${sec("PENGELUARAN")}${d.cats.map(c=>row(c,byCat(c),true,"",byCat(c)/Math.max(1,...d.cats.map(byCat)))).join("")||`<tr><td colspan="3" class="rp-note">Tidak ada pengeluaran operasional tercatat.</td></tr>`}
+    ${sec("PENGELUARAN")}${d.groups.filter(o=>o.total).map(o=>row(o.e+" "+o.g,o.total,true,"grp",o.total/Math.max(1,...d.groups.map(x=>x.total)))+o.cats.map(([c,v])=>row("\u00a0\u00a0\u00a0\u00a0"+c,v,false,"sub")).join("")).join("")||`<tr><td colspan="3" class="rp-note">Tidak ada pengeluaran operasional tercatat.</td></tr>`}
     ${row("Subtotal operasional",d.opex,true,"tot")}${FIXED_COSTS.filter(([k])=>+d.fixed[k]).map(([k,l])=>row(l,+d.fixed[k])).join("")}${d.fx?row("Subtotal biaya tetap",d.fx,true,"tot"):""}
     ${row("TOTAL PENGELUARAN",d.cost,true,"tot")}
     ${row("LABA BERSIH (pendapatan − pengeluaran)",d.laba,true,"tot big")}
@@ -2442,7 +2448,7 @@ function monthReportHtml(d){
     ${d.days.map(o=>`<tr><td>${dl(o.date)}</td><td class="r">${o.n||"-"}</td>${["Tunai","QRIS","Transfer",SALDO].map(k=>`<td class="r">${o.pay[k]?rp(o.pay[k]):"-"}</td>`).join("")}<td class="r">${o.refund?"−"+rp(o.refund):"-"}</td><td class="r"><b>${o.net?rp(o.net):"-"}</b></td><td class="r">${o.exp?rp(o.exp):"-"}</td></tr>`).join("")}
     <tr class="tot"><td>Total</td><td class="r">${d.n}</td>${["Tunai","QRIS","Transfer",SALDO].map(k=>`<td class="r">${rp(d.pay[k])}</td>`).join("")}<td class="r">${d.refund?"−"+rp(d.refund):"-"}</td><td class="r">${rp(d.net)}</td><td class="r">${rp(d.opex)}</td></tr></tbody></table></div>`;
   const p3=d.ex.length?`<div class="rp-pg">${hd("Rincian pengeluaran")}<table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Oleh</th><th class="r">Jumlah</th></tr></thead><tbody>
-    ${d.ex.map(x=>`<tr><td>${new Date(x.time).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(x.cat||"Lainnya")}</td><td>${esc(x.note||"-")}</td><td>${esc(x.cashier||"-")}</td>${r(x.amount)}</tr>`).join("")}
+    ${d.ex.map(x=>`<tr><td>${new Date(x.time).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(x.cat||"Lainnya")}<br><small style="color:#777">${esc(expGroup(x.cat||"Lainnya"))}</small></td><td>${esc(x.note||"-")}</td><td>${esc(x.cashier||"-")}${x.via==="web"?"<br><small style=\"color:#777\">HP belanja</small>":""}</td>${r(x.amount)}</tr>`).join("")}
     <tr class="tot"><td colspan="4">Total pengeluaran operasional</td>${r(d.opex)}</tr></tbody></table></div>`:"";
   return p1+p2+p3}
 function printMonthReport(d){const pa=$("#printArea");pa.className="a4rep";pa.innerHTML=monthReportHtml(d);
@@ -2584,7 +2590,18 @@ function opnameForm(id){
 const renderPosSoft=()=>{if(!$("#v-pos").hidden)renderPos()};
 
 // ---------- pengeluaran & WhatsApp ----------
-const EXP_CATS=["Bahan baku","Susu & sirup","Gas & air galon","Es batu","Kebersihan","Transport / ongkir","Uang makan / harian","Lainnya"];
+// kategori pengeluaran per kelompok (sama dengan belanja/index.html). Nama kategori lama tetap ada supaya data lama tetap masuk kelompoknya.
+const EXP_GROUPS=[
+  ["Bahan & produksi","☕",["Bahan baku","Susu & sirup","Bahan ice cream","Buah & bahan segar","Makanan & roti","Es batu","Gas & air galon"]],
+  ["Kemasan","🥤",["Cup, tutup & sedotan","Kantong & kemasan bawa pulang","Tisu & serbet"]],
+  ["Operasional toko","🏪",["Kebersihan","Listrik / token","Air PDAM","Internet & pulsa","Kertas struk & ATK"]],
+  ["Perawatan & perbaikan","🔧",["Upah perawatan / servis","Suku cadang & alat","Perbaikan bangunan"]],
+  ["Transport","🛵",["Ongkos bensin","Parkir","Transport / ongkir","Ojek / kurir"]],
+  ["Pegawai","👥",["Uang makan / harian","Upah harian / lembur","Bonus & THR"]],
+  ["Pemasaran","📣",["Promosi & iklan","Hadiah & event member"]],
+  ["Lain-lain","📦",["Iuran keamanan & sampah","Pajak & retribusi","Sumbangan","Lainnya"]]];
+const EXP_CATS=EXP_GROUPS.flatMap(g=>g[2]);
+const expGroup=c=>(EXP_GROUPS.find(g=>g[2].includes(c))||EXP_GROUPS[EXP_GROUPS.length-1])[0];
 const shiftExps=s=>exps.filter(x=>x.shift===s.id);
 function renderExps(){
   const s=openShift();$("#expPanel").hidden=!s;if(!s)return;
@@ -2600,13 +2617,13 @@ function expForm(){
   const s=openShift();if(!s)return toast("Buka shift dulu untuk mencatat pengeluaran");
   modal(`<h3>Catat pengeluaran</h3><p class="hint">Uang yang keluar selama shift, misalnya beli es batu atau gas. Masuk ke laporan tutup shift dan WhatsApp pemilik.</p>
     <div class="form-grid"><div class="field"><label for="xAmt">Jumlah (Rp)</label><input id="xAmt" class="money" inputmode="numeric" placeholder="25000"></div>
-    <div class="field"><label for="xCat">Kategori</label><input id="xCat" list="xCats" value="${EXP_CATS[0]}"><datalist id="xCats">${EXP_CATS.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div></div>
+    <div class="field"><label for="xCat">Kategori</label><select id="xCat">${EXP_GROUPS.map(([g,e,cs])=>`<optgroup label="${esc(e+" "+g)}">${cs.map(c=>`<option${c===(store.get("lastExpCat","")||EXP_CATS[0])?" selected":""}>${esc(c)}</option>`).join("")}</optgroup>`).join("")}</select></div></div>
     <div class="field"><label for="xNote">Keterangan</label><input id="xNote" placeholder="mis. 2 kantong es batu"></div>
     <div class="field"><label for="xSrc">Diambil dari</label><select id="xSrc"><option value="Laci">Laci kasir (mengurangi uang di laci)</option><option value="Lain">Uang lain / transfer (laci tidak berubah)</option></select></div>
     <p class="err" id="xErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="xSave">Simpan</button></div>`);
   $("#xAmt").focus();
   $("#xSave").onclick=()=>{const amount=+String($("#xAmt").value).replace(/\D/g,"");if(!amount)return $("#xErr").textContent="Isi jumlah pengeluaran";
-    const cat=$("#xCat").value.trim()||"Lainnya";
+    const cat=$("#xCat").value.trim()||"Lainnya";store.set("lastExpCat",cat);
     exps.push({id:uid(),shift:s.id,cashier:me.name,time:new Date().toISOString(),amount,cat,note:$("#xNote").value.trim(),src:$("#xSrc").value,synced:false});
     saveExps();closeModal();if(!$("#v-report").hidden)renderReport();toast(`Pengeluaran ${rp(amount)} dicatat`)};
 }
