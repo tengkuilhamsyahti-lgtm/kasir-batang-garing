@@ -581,6 +581,10 @@ td.r,th.r{text-align:right}
         <thead><tr><th>Bahan</th><th class="r">Sisa</th><th class="r">Keluar hari ini</th><th class="r">Harga / satuan</th><th class="r">Nilai</th><th>Status</th><th></th></tr></thead>
         <tbody id="bahanRows"></tbody>
       </table></div>
+      <div class="panel table-wrap" id="flowPanel"><h3 style="margin:0;font-size:16px">📈 Lalu lintas &amp; pola pemakaian <small class="hint" id="flowWin"></small></h3>
+        <p class="hint" style="margin:4px 0 12px">Dipelajari dari riwayat masuk/keluar. Keluar = terjual + konsumsi + rusak. Saran belanja supaya stok cukup <b id="flowCover">7</b> hari ke depan. Ketuk baris untuk melihat grafik harian.</p><table>
+        <thead><tr><th>Bahan</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Rata-rata / hari</th><th>Hari paling ramai</th><th class="r">Cukup untuk</th><th>Saran belanja</th></tr></thead>
+        <tbody id="flowRows"></tbody></table></div>
       <div class="panel table-wrap"><h3 style="margin:0 0 12px;font-size:16px">Riwayat stok</h3><table>
         <thead><tr><th>Waktu</th><th>Bahan</th><th>Jenis</th><th class="r">Jumlah</th><th>Keterangan</th><th>Oleh</th></tr></thead>
         <tbody id="moveRows"></tbody>
@@ -2460,9 +2464,55 @@ function renderStock(){
   $("#bahanRows").querySelectorAll("[data-in]").forEach(x=>x.onclick=()=>stockInForm(x.dataset.in));
   $("#bahanRows").querySelectorAll("[data-op]").forEach(x=>x.onclick=()=>opnameForm(x.dataset.op));
   $("#bahanRows").querySelectorAll("[data-eb]").forEach(x=>x.onclick=()=>bahanForm(x.dataset.eb));
+  renderFlow(list);
   const t=x=>new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
   $("#moveRows").innerHTML=moves.filter(x=>ids.has(x.bahan)).slice(-60).reverse().map(x=>`<tr><td class="num">${t(x.time)}</td><td>${esc(x.name)}</td><td>${esc(x.type)}</td><td class="r num ${x.qty<0?"diff-bad":"diff-ok"}">${x.qty>0?"+":""}${fq(x.qty)} ${esc(x.unit)}</td><td>${esc(x.note||"-")}</td><td>${esc(x.by||"-")}</td></tr>`).join("")||`<tr><td colspan="6" class="hint">Belum ada pergerakan stok.</td></tr>`;
 }
+// ---------- pola lalu lintas stok ----------
+// Dari riwayat pergerakan: masuk (belanja/stok masuk, tanpa yang dibatalkan) dan keluar (terjual, konsumsi, rusak) per hari.
+// Rata-rata harian dihitung sejak pergerakan pertama bahan itu (maks. 28 hari) supaya bahan baru tidak terlihat sepi.
+const FLOW_DAYS=28,DAY_MS=864e5,HARI=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
+const OUT_T=["Terjual","Konsumsi","Rusak / terbuang"];
+function stockFlow(b,days=FLOW_DAYS){const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()-days+1),list=moves.filter(m=>m.bahan===b.id);
+  const cancelled=new Set(list.filter(m=>m.type==="Batal belanja").map(m=>m.ref));
+  const inW=list.filter(m=>new Date(m.time)>=start),first=list.length?Math.min(...list.map(m=>+new Date(m.time))):+now;
+  const span=Math.max(1,Math.min(days,Math.ceil((+now-Math.max(+start,first))/DAY_MS)||1));
+  const daily=[];for(let i=days-1;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);daily.push({d,k:dayKey(d),in:0,out:0})}
+  const byK=new Map(daily.map(x=>[x.k,x]));let inQ=0,outQ=0,refund=0;
+  inW.forEach(m=>{const x=byK.get(dayKey(m.time));if(m.type==="Masuk"&&!(m.ref&&cancelled.has(m.ref))){inQ+=m.qty;if(x)x.in+=m.qty}
+    else if(OUT_T.includes(m.type)&&m.qty<0){outQ-=m.qty;if(x)x.out-=m.qty}else if(m.type==="Refund")refund+=m.qty});
+  outQ=Math.max(0,outQ-refund);const avg=outQ/span;
+  const wd=[0,0,0,0,0,0,0],wn=[0,0,0,0,0,0,0];daily.slice(-span).forEach(x=>{wd[x.d.getDay()]+=x.out;wn[x.d.getDay()]++});
+  const wavg=wd.map((v,i)=>wn[i]?v/wn[i]:0),peak=avg>0?wavg.indexOf(Math.max(...wavg)):-1;
+  const cover=+cfg.stockCover||7,left=Math.max(0,+b.stock||0),daysLeft=avg>0?left/avg:Infinity;
+  let need=Math.max(0,avg*cover+(+b.min||0)-left),buy="";const p=packOf(b);
+  if(need>0)buy=p?`${Math.ceil(need/p-1e-9)} kemasan`:`${fq(Math.ceil(need))} ${b.unit}`;
+  return{b,span,inQ:r3(inQ),outQ:r3(outQ),avg,wavg,peak,daysLeft,buy,need,daily,cover}}
+const daysTxt=d=>d===Infinity?"-":d<1?"< 1 hari":d<60?`± ${Math.floor(d)} hari`:"> 2 bulan";
+function renderFlow(list){const rows=list.map(b=>stockFlow(b)).filter(f=>f.inQ||f.outQ).sort((a,b)=>a.daysLeft-b.daysLeft);
+  $("#flowPanel").hidden=!rows.length;if(!rows.length)return;
+  $("#flowWin").textContent=`· ${FLOW_DAYS} hari terakhir`;$("#flowCover").textContent=rows[0].cover;
+  $("#flowRows").innerHTML=rows.map(f=>`<tr data-fl="${f.b.id}" style="cursor:pointer"><td><b>${esc(f.b.name)}</b><div class="hint">dari ${f.span} hari data</div></td>
+    <td class="r num diff-ok">+${fq(f.inQ)} ${esc(f.b.unit)}</td><td class="r num diff-bad">-${fq(f.outQ)} ${esc(f.b.unit)}</td>
+    <td class="r num">${fq(f.avg)} ${esc(f.b.unit)}${packOf(f.b)&&f.avg?`<div class="hint">1 kemasan habis ${daysTxt(packOf(f.b)/f.avg)}</div>`:""}</td>
+    <td>${f.peak>=0?`${HARI[f.peak]} <span class="hint">(${fq(f.wavg[f.peak])} ${esc(f.b.unit)})</span>`:"-"}</td>
+    <td class="r num">${f.daysLeft<f.cover?`<span class="pill wait">${daysTxt(f.daysLeft)}</span>`:daysTxt(f.daysLeft)}</td>
+    <td>${f.buy?`<b>Beli ${esc(f.buy)}</b>`:`<span class="pill ok">Cukup</span>`}</td></tr>`).join("");
+  $("#flowRows").querySelectorAll("[data-fl]").forEach(r=>r.onclick=()=>flowModal(bahan.find(b=>b.id===r.dataset.fl)))}
+function flowModal(b){const f=stockFlow(b),d=f.daily.slice(-14),max=Math.max(1,...d.map(x=>Math.max(x.in,x.out))),u=esc(b.unit);
+  const bar=(v,c)=>`<i style="display:block;height:${Math.max(v?3:0,Math.round(v/max*90))}px;background:${c};border-radius:3px 3px 0 0;width:9px"></i>`;
+  const wmax=Math.max(1,...f.wavg);
+  modal(`<h3>Lalu lintas ${esc(b.name)}</h3><p class="hint">14 hari terakhir. <b style="color:var(--ok)">Hijau</b> = masuk, <b style="color:var(--chili)">merah</b> = keluar.</p>
+    <div style="display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:100px;border-bottom:1px solid var(--line)">${d.map(x=>`<div style="display:flex;gap:2px;align-items:end;justify-content:center" title="${x.d.toLocaleDateString("id-ID")}: +${fq(x.in)} / -${fq(x.out)} ${u}">${bar(x.in,"var(--ok)")}${bar(x.out,"var(--chili)")}</div>`).join("")}</div>
+    <div style="display:grid;grid-template-columns:repeat(14,1fr);gap:4px;font-size:10.5px;text-align:center" class="hint">${d.map(x=>`<span>${x.d.getDate()}<br>${HARI[x.d.getDay()]}</span>`).join("")}</div>
+    <h4 style="margin:14px 0 6px">Rata-rata keluar per hari dalam seminggu</h4>
+    <div class="bars">${[1,2,3,4,5,6,0].map(i=>`<div style="display:grid;grid-template-columns:40px 1fr 90px;gap:8px;align-items:center;font-size:13px"><span>${HARI[i]}</span><i style="display:block;height:10px;border-radius:9px;background:var(--surface-2)"><u style="display:block;height:100%;width:${f.wavg[i]/wmax*100}%;background:${i===f.peak?"var(--chili)":"var(--gold)"};border-radius:9px"></u></i><span class="num r">${fq(f.wavg[i])} ${u}</span></div>`).join("")}</div>
+    <div class="recap" style="margin-top:12px"><div><span>Masuk ${FLOW_DAYS} hari</span><span>+${fq(f.inQ)} ${u}</span></div><div><span>Keluar ${FLOW_DAYS} hari</span><span>-${fq(f.outQ)} ${u}</span></div>
+      <div><span>Rata-rata keluar / hari</span><span>${fq(f.avg)} ${u}</span></div><div><span>Sisa sekarang</span><span>${fq(b.stock)} ${u}</span></div>
+      <div><span>Perkiraan habis</span><b>${f.daysLeft===Infinity?"-":daysTxt(f.daysLeft)+" lagi ("+new Date(Date.now()+f.daysLeft*DAY_MS).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"short"})+")"}</b></div>
+      <div><span>Saran belanja (cukup ${f.cover} hari + batas menipis)</span><b>${f.buy?"Beli "+esc(f.buy):"Belum perlu"}</b></div></div>
+    <div class="row"><button class="btn primary" data-close>Tutup</button></div>`)}
 $("#addBahan").onclick=()=>bahanForm(null);
 $("#stockIn").onclick=()=>bahan.some(b=>bDiv(b)===div)?stockInForm(null):toast(div==="Ice Cream"?"Belum ada barang ice cream. Tambahkan lewat Menu atau + Tambah barang.":"Tambahkan bahan dulu");
 const UNITS=["gram","ml","pcs","kg","liter","butir","lembar","sachet"];
