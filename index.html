@@ -356,7 +356,7 @@ td.r,th.r{text-align:right}
 .rail{background:var(--rail);border-color:transparent}
 .rail .nav{color:var(--rail-fg)}
 .rail .nav[aria-current="page"]{background:var(--gold);color:var(--gold-ink)}
-.rail .nav.navkons{background:#fde68a;color:#3a2a00;box-shadow:inset 0 0 0 2px var(--gold)}.rail .nav.navkons:active{background:var(--gold)}
+.navkl{line-height:1.15;text-align:center}.rail .nav.navkons{background:#fde68a;color:#3a2a00;box-shadow:inset 0 0 0 2px var(--gold)}.rail .nav.navkons:active{background:var(--gold)}
 .rail .logo{box-shadow:0 0 0 3px var(--gold)}
 .rail .avatar{background:var(--gold);color:var(--gold-ink)}
 .chip[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
@@ -499,7 +499,7 @@ td.r,th.r{text-align:right}
     <button class="nav" data-view="cust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Pelanggan</button>
     <button class="nav" data-view="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>Stok</button>
     <button class="nav" data-view="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Laporan</button>
-    <button class="nav navkons" id="konsBtn" title="Konsumsi staf: menu untuk owner atau pegawai, tidak dibayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v3M10 2v3M14 2v3"/></svg>Konsumsi</button>
+    <button class="nav navkons" id="konsBtn" title="Konsumsi staf: menu untuk owner atau pegawai, tidak dibayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v3M10 2v3M14 2v3"/></svg><span class="navkl">Konsumsi<br>staf</span></button>
     <button class="nav" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Atur</button>
     <button class="nav" id="meBtn" aria-label="Akun dan shift"><span class="avatar sm" id="meAv">?</span><span id="meName">Shift</span></button>
   </nav>
@@ -2122,7 +2122,8 @@ function konsRender(){
       <div class="field"><label for="kNote">Keterangan (opsional)</label><input id="kNote" placeholder="mis. makan siang, tes resep"></div>
 
       <p class="err" id="kErr"></p>
-      <button class="btn primary" id="kSave" ${kc.length?"":"disabled"} style="width:100%;padding:14px">Catat konsumsi${kc.length?" · "+kc.reduce((a,l)=>a+l.qty,0)+" item":""}</button>
+      <button class="btn primary" id="kSave" ${kc.length?"":"disabled"} style="width:100%;padding:14px">✅ Verifikasi${kc.length?" · "+kc.reduce((a,l)=>a+l.qty,0)+" item":""}</button>
+      <p class="hint" style="margin:0">Tidak ada pembayaran. Verifikasi mencatat konsumsi lalu mencetak bukti konsumsi staf beserta struk barista / dapur.</p>
       ${kWho?`<p class="hint" style="margin:0">Hari ini ${esc(kWho)}: ${todayList.length?esc(todayList.flatMap(k=>k.items.map(i=>i.qty+"× "+i.name)).join(", "))+" ("+rp(todayList.reduce((a,k)=>a+k.value,0))+")":"belum ada konsumsi"}</p>`:""}</div>`;
   $("#kQ").oninput=e=>{kQ=e.target.value;const pos=e.target.selectionStart;konsRender();const i=$("#kQ");i.focus();i.setSelectionRange(pos,pos)};
   body.querySelectorAll("[data-km]").forEach(b=>b.onclick=()=>{const m=menu.find(x=>x.id===b.dataset.km);if(!staffOk(m)&&!owner)return toast("Menu ini tidak untuk staf");
@@ -2138,8 +2139,11 @@ function konsRender(){
 $("#konsBtn").onclick=konsPage;
 // setelah konsumsi dicatat: tidak ada yang tercetak otomatis, kasir mengetuk sendiri struk yang perlu dicetak
 function konsDone(k){const o={customer:"STAF "+k.who,time:k.time,cashier:k.by,items:k.items,kons:k.who};
-  modal(`<div class="rhead"><span class="rok" aria-hidden="true">✓</span><div><h3>Konsumsi dicatat</h3><p class="hint" style="margin:2px 0 0">${esc(k.who)} · ${k.items.reduce((a,i)=>a+i.qty,0)} item · ${rp(k.value)}</p></div></div>
-    <p class="hint" style="margin:0">Struk tidak dicetak otomatis. Ketuk struk yang perlu dicetak.</p>
+  // tombol Verifikasi = perintah cetak dari kasir: bukti konsumsi + struk barista / dapur keluar sekaligus
+  const ready=printer||btDev||(APP&&appBtSaved());
+  if(ready){printLines(konsLines(k));["bar","dapur"].forEach(st=>{if(hasSt(k.items,st))printLines(baristaLines(o,st))})}
+  modal(`<div class="rhead"><span class="rok" aria-hidden="true">✓</span><div><h3>Konsumsi staf terverifikasi</h3><p class="hint" style="margin:2px 0 0">${esc(k.who)} · ${k.items.reduce((a,i)=>a+i.qty,0)} item · ${rp(k.value)}</p></div></div>
+    <p class="hint" style="margin:0">${ready?"Bukti konsumsi"+(hasSt(k.items,"bar")?", struk barista":"")+(hasSt(k.items,"dapur")?", struk dapur":"")+" sedang dicetak. Ketuk di bawah untuk cetak ulang.":"⚠️ Printer belum tersambung, struk belum tercetak. Sambungkan printer lalu ketuk struk di bawah."}</p>
     <div class="ralt">${hasSt(k.items,"bar")?`<button class="btn ghost" id="kdBar">☕ Struk barista</button>`:""}${hasSt(k.items,"dapur")?`<button class="btn ghost" id="kdKit">🍳 Struk dapur</button>`:""}<button class="btn ghost" id="kdProof">🧾 Bukti konsumsi</button></div>
     <button class="btn primary rnext" data-close>Selesai</button>`);
   const pr=(id,f)=>{const b=$(id);if(b)b.onclick=()=>{f();b.textContent="✓ "+b.textContent.replace(/^✓ /,"")}};
