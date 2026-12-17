@@ -1560,7 +1560,7 @@ function renderReport(){
   $("#kPending").textContent=trx.filter(t=>!t.synced&&!t.sample).length;
   const hpp=list.reduce((a,t)=>a+(t.hpp||0),0);$("#kHpp").textContent=rp(hpp);$("#kLaba").textContent=rp(list.reduce((a,t)=>a+t.sub,0)-hpp-rfToday.reduce((a,r)=>a+r.sub-r.hppBack,0));
   const used=usageSince(new Date(new Date().toDateString()));$("#usePanel").hidden=!bahan.length;
-  $("#useRows").innerHTML=bahan.filter(b=>used[b.id]||isLow(b)).map(b=>`<tr><td>${esc(b.name)}</td><td class="r num">${fq(used[b.id]||0)} ${esc(b.unit)}</td><td class="r num">${fq(b.stock)} ${esc(b.unit)}</td><td>${stockPill(b)}</td></tr>`).join("")||`<tr><td colspan="4" class="hint">Belum ada stok keluar hari ini.</td></tr>`;
+  $("#useRows").innerHTML=bahan.filter(b=>used[b.id]||isLow(b)).map(b=>`<tr><td>${esc(b.name)}</td><td class="r num">${fq(used[b.id]||0)} ${esc(b.unit)}</td><td class="r num">${fq(b.stock)} ${esc(b.unit)}${packOf(b)?`<div class="hint">${esc(stockSplit(b))}</div>`:""}</td><td>${stockPill(b)}</td></tr>`).join("")||`<tr><td colspan="4" class="hint">Belum ada stok keluar hari ini.</td></tr>`;
   renderProd();
   $("#trxRows").innerHTML=list.slice().reverse().map(t=>`<tr><td class="num">${t.no}</td><td class="num">${new Date(t.time).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}</td><td>${t.method} ${refundPill(t)}</td><td class="r num">${rp(t.total)}</td>
     <td>${t.sample?`<span class="pill wait">Contoh</span>`:t.synced?`<span class="pill ok">Terkirim</span>`:`<span class="pill wait">Menunggu</span>`}</td><td class="r"><div class="row" style="justify-content:end;gap:6px"><button class="btn ghost sm" data-r="${t.no}">Struk</button>${!t.sample&&trxRefund(t)<t.total?`<button class="btn ghost sm" data-rfx="${t.no}">Refund</button>`:""}</div></td></tr>`).join("")||`<tr><td colspan="6" class="hint">Belum ada transaksi.</td></tr>`;
@@ -2485,6 +2485,36 @@ const hppOf=m=>Math.round((m.recipe||[]).reduce((a,r)=>{const b=bahan.find(x=>x.
 const marginTxt=(price,h)=>price?Math.round((price-h)/price*100)+"%":"-";
 const isLow=b=>b.stock<=(+b.min||0);
 const stockPill=b=>b.stock<=0?`<span class="pill wait">Habis</span>`:isLow(b)?`<span class="pill wait">Menipis</span>`:`<span class="pill ok">Aman</span>`;
+// ---------- kemasan utuh vs terbuka ----------
+// Satu angka stok per bahan (satuan dasar: gram/ml/pcs). Belanja menambah kemasan UTUH; penjualan memotong dari yang TERBUKA.
+// Terbuka = stok − utuh × isi kemasan. Kalau bagian terbuka habis, satu kemasan utuh otomatis dianggap dibuka (tanpa tombol apa pun).
+// Bahan lama tanpa catatan kemasan: semua kelipatan isi kemasan dianggap utuh, sisanya terbuka.
+const packOf=b=>b&&+b.pack>1?+b.pack:0;
+function sealedOf(b){const p=packOf(b);if(!p)return 0;const max=Math.floor(Math.max(0,+b.stock||0)/p+1e-9);return Math.max(0,Math.min(b.sealed??max,max))}
+function fixSealed(b){if(packOf(b))b.sealed=sealedOf(b);else delete b.sealed}
+const openOf=b=>r3(Math.max(0,+b.stock||0)-sealedOf(b)*packOf(b));
+function stockSplit(b){const p=packOf(b);if(!p)return"";const s=sealedOf(b),o=openOf(b);
+  return `${s} kemasan utuh`+(o>0?` · ${fq(o)} ${b.unit} terbuka (±${Math.round(o/p*100)}%)`:"")}
+// tambah stok dari belanja / stok masuk: harga per satuan dirata-rata, kemasan utuh bertambah
+function stockAdd(b,q,price,note,extra){const base=Math.max(0,b.stock);if(price)b.cost=(base*b.cost+price)/(base+q);
+  fixSealed(b);b.stock=r3(b.stock+q);const p=packOf(b);if(p){b.sealed=(b.sealed||0)+Math.floor(q/p+1e-9);b.packPrice=Math.round(b.cost*p)}
+  addMove(b,q,"Masuk",note,price?price/q:b.cost,extra);saveBahan()}
+// cocokkan nama barang belanja dengan daftar bahan (nama bahan terpanjang yang ada di teks menang; lalu kata pertama yang sama)
+function matchBahan(t,list){t=String(t||"").toLowerCase().trim();if(!t)return null;const L=(list||[]).filter(b=>b&&b.name);
+  const inT=L.filter(b=>t.includes(b.name.toLowerCase())).sort((a,b)=>b.name.length-a.name.length)[0];if(inT)return inT;
+  const w=t.split(/[^a-z0-9]+/).filter(x=>x.length>=3);return L.find(b=>{const bw=b.name.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>=3);return bw.length&&bw.every(x=>w.includes(x))})||null}
+// belanja yang ditandai "masuk stok" (dari HP atau tablet) dijadikan pergerakan stok Masuk sekali saja (ditandai ref = id belanja)
+function expToStock(x){if(!x||!x.stok||!(+x.stok.q>0)||moves.some(m=>m.ref===x.id))return false;
+  const b=bahan.find(y=>y.id===x.stok.b)||bahan.find(y=>y.name.toLowerCase()===String(x.stok.name||"").toLowerCase());if(!b)return false;
+  stockAdd(b,r3(+x.stok.q),+x.amount||0,`Belanja${x.via==="web"?" HP":""}${x.item&&x.item.toLowerCase()!==b.name.toLowerCase()?" · "+x.item:""}${x.note?" · "+x.note:""} · ${rp(x.amount)}`,{ref:x.id,time:x.time,by:x.cashier||"",shift:x.shift||""});return true}
+function expsToStock(){let n=0;exps.forEach(x=>{if(expToStock(x))n++});if(n&&!$("#v-stock").hidden)renderStock();return n}
+// belanja dihapus: stok yang tadi masuk ditarik lagi
+function expUnstock(x){if(!x)return;const m=moves.find(y=>y.ref===x.id&&y.type==="Masuk");if(!m||moves.some(y=>y.ref===x.id&&y.type==="Batal belanja"))return;
+  const b=bahan.find(y=>y.id===m.bahan);if(!b)return;const p=packOf(b);
+  if(p)b.sealed=Math.max(0,sealedOf(b)-Math.floor(m.qty/p+1e-9));b.stock=r3(b.stock-m.qty);fixSealed(b);saveBahan();
+  addMove(b,-m.qty,"Batal belanja","Belanja dihapus"+(x.item?" · "+x.item:""),m.cost,{ref:x.id})}
+const expStokTxt=x=>{if(!x.stok)return"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"",nm=(b&&b.name)||x.stok.name||"?";
+  return `📦 +${x.stok.packs?fq(x.stok.packs)+" kemasan ("+fq(x.stok.q)+" "+u+")":fq(x.stok.q)+" "+u} ${nm}${moves.some(m=>m.ref===x.id&&m.type==="Masuk")?"":" · menunggu"}`};
 function portions(m){if(!m.recipe||!m.recipe.length)return null;let p=Infinity;m.recipe.forEach(r=>{const b=bahan.find(x=>x.id===r.b);if(b&&r.q>0)p=Math.min(p,Math.floor(b.stock/r.q+1e-9))});return p===Infinity?null:Math.max(0,p)}
 function portionsHtml(m){const p=portions(m);return p===null?"":`<span class="stk ${p<=5?"low":""}">${p<=0?(m.item?"Stok habis":"Stok bahan habis"):"Sisa "+p+(m.item?" pcs":" porsi")}</span>`}
 function applySale(tr,type="Terjual",note){
@@ -2493,15 +2523,15 @@ function applySale(tr,type="Terjual",note){
     ((m&&m.recipe)||[]).forEach(r=>{const b=bahan.find(x=>x.id===r.b);if(!b)return;unit+=r.q*b.cost;use[b.id]=(use[b.id]||0)+r.q*l.qty});
     l.hpp=Math.round(unit);hpp+=l.hpp*l.qty});
   tr.hpp=hpp;
-  Object.entries(use).forEach(([id,q])=>{const b=bahan.find(x=>x.id===id);before[id]=isLow(b);b.stock=r3(b.stock-q);
+  Object.entries(use).forEach(([id,q])=>{const b=bahan.find(x=>x.id===id);before[id]=isLow(b);b.stock=r3(b.stock-q);fixSealed(b);
     moves.push({id:uid(),time:tr.time,bahan:id,name:b.name,unit:b.unit,qty:-r3(q),type,note:note||"Struk "+tr.no,cost:b.cost,shift:tr.shift,by:tr.cashier,synced:false})});
   if(Object.keys(use).length){saveBahan();saveMoves();
     const newly=bahan.filter(b=>use[b.id]&&!before[b.id]&&isLow(b));if(newly.length)setTimeout(()=>toast("Stok menipis: "+newly.map(b=>b.name).join(", ")),900)}
 }
-function usageSince(d){const u={};moves.filter(x=>x.qty<0&&x.type!=="Opname"&&new Date(x.time)>=d).forEach(x=>u[x.bahan]=r3((u[x.bahan]||0)-x.qty));return u}
+function usageSince(d){const u={};moves.filter(x=>x.qty<0&&x.type!=="Opname"&&x.type!=="Batal belanja"&&new Date(x.time)>=d).forEach(x=>u[x.bahan]=r3((u[x.bahan]||0)-x.qty));return u}
 function shiftUsage(shiftId){const u={};moves.filter(x=>x.shift===shiftId&&(x.type==="Terjual"||x.type==="Konsumsi")).forEach(x=>u[x.bahan]=r3((u[x.bahan]||0)-x.qty));
-  return Object.entries(u).map(([id,qty])=>{const b=bahan.find(x=>x.id===id)||{name:"?",unit:"",stock:0};return{name:b.name,unit:b.unit,qty,left:b.stock}})}
-function addMove(b,qty,type,note,cost){moves.push({id:uid(),time:new Date().toISOString(),bahan:b.id,name:b.name,unit:b.unit,qty:r3(qty),type,note:note||"",cost:cost??b.cost,shift:openShift()?.id||"",by:me?.name||"",synced:false});saveMoves()}
+  return Object.entries(u).map(([id,qty])=>{const b=bahan.find(x=>x.id===id)||{name:"?",unit:"",stock:0};return{name:b.name,unit:b.unit,qty,left:b.stock,split:packOf(b)?sealedOf(b)+" kemasan utuh":""}})}
+function addMove(b,qty,type,note,cost,extra){moves.push({id:uid(),time:new Date().toISOString(),bahan:b.id,name:b.name,unit:b.unit,qty:r3(qty),type,note:note||"",cost:cost??b.cost,shift:openShift()?.id||"",by:me?.name||"",...(extra||{}),synced:false});saveMoves()}
 function renderStock(){
   const owner=me&&me.role==="owner",used=usageSince(new Date(new Date().toDateString())),ic=div==="Ice Cream";renderDivTabs();
   const list=bahan.filter(b=>bDiv(b)===div),ids=new Set(list.map(b=>b.id));
@@ -2511,7 +2541,7 @@ function renderStock(){
   $("#kBahan").textContent=list.length;$("#kLow").textContent=list.filter(isLow).length;
   $("#kStockVal").textContent=rp(list.reduce((a,b)=>a+Math.max(0,b.stock)*b.cost,0));
   $("#kUsedVal").textContent=rp(list.reduce((a,b)=>a+(used[b.id]||0)*b.cost,0));
-  $("#bahanRows").innerHTML=list.map(b=>`<tr><td><b>${esc(b.name)}</b><div class="hint">min. ${fq(b.min)} ${esc(b.unit)}${b.menu?" · dijual langsung":""}</div></td><td class="r num">${fq(b.stock)} ${esc(b.unit)}</td><td class="r num">${fq(used[b.id]||0)} ${esc(b.unit)}</td>
+  $("#bahanRows").innerHTML=list.map(b=>`<tr><td><b>${esc(b.name)}</b><div class="hint">min. ${fq(b.min)} ${esc(b.unit)}${b.menu?" · dijual langsung":""}</div></td><td class="r num">${fq(b.stock)} ${esc(b.unit)}${packOf(b)?`<div class="hint">${esc(stockSplit(b))}</div>`:""}</td><td class="r num">${fq(used[b.id]||0)} ${esc(b.unit)}</td>
     <td class="r num">${rpu(b.cost)} / ${esc(b.unit)}</td><td class="r num">${rp(Math.max(0,b.stock)*b.cost)}</td><td>${stockPill(b)}</td>
     <td class="r" style="white-space:nowrap"><button class="btn ghost sm" data-in="${b.id}">Masuk</button>${owner?` <button class="btn ghost sm" data-op="${b.id}">Hitung</button> <button class="btn ghost sm" data-eb="${b.id}">Ubah</button>`:""}</td></tr>`).join("")
     ||`<tr><td colspan="7" class="hint" style="padding:24px 8px">${ic?`Belum ada barang ice cream. ${owner?"Cara tercepat: buka <b>Menu → Ice Cream → + Tambah menu</b>, centang <b>Stok dihitung per barang</b>, lalu isi stok tersedia. Bahan seperti es krim literan atau cone bisa ditambah lewat <b>+ Tambah barang</b>.":"Minta pemilik menambahkan barang."}`:`Belum ada bahan. ${owner?"Ketuk <b>+ Tambah bahan</b>, misalnya Biji kopi (gram), Susu UHT (ml), Gula aren (ml), Cup plastik (pcs).":"Minta pemilik menambahkan bahan."}`}</td></tr>`;
@@ -2555,41 +2585,53 @@ function bahanForm(id){
     $("#bDel").outerHTML=`<button class="btn danger" id="bDel2">Yakin hapus?</button>`;$("#bDel2").onclick=()=>{bahan=bahan.filter(x=>x.id!==id);saveBahan();closeModal();renderStock();toast("Bahan dihapus")}};
 }
 function stockInForm(id){
-  const s=openShift();
-  modal(`<h3>Stok masuk</h3><p class="hint">Catat bahan yang baru dibeli atau datang dari pemasok. Harga per satuan dihitung ulang secara rata-rata.</p>
-    <div class="field"><label for="iB">Bahan</label><select id="iB">${bahan.filter(b=>bDiv(b)===div||b.id===id).map(b=>`<option value="${b.id}" ${b.id===id?"selected":""}>${esc(b.name)} (sisa ${fq(b.stock)} ${esc(b.unit)})</option>`).join("")}</select></div>
-    <div class="form-grid"><div class="field"><label for="iQ">Jumlah masuk (<span id="iU"></span>)</label><input id="iQ" inputmode="decimal" placeholder="0"></div>
-    <div class="field"><label for="iP">Total harga beli (Rp)</label><input id="iP" class="money" inputmode="numeric" placeholder="0"></div></div>
-    <div class="row" id="iPacks"></div>
+  const s=openShift(),list=bahan.filter(b=>bDiv(b)===div||b.id===id);
+  modal(`<h3>Stok masuk</h3><p class="hint">Catat bahan yang baru dibeli atau datang dari pemasok. Harga per satuan dihitung ulang secara rata-rata. Belanja yang sudah dicatat di halaman Belanja (HP) dengan <b>Masuk ke stok</b> tidak perlu dicatat lagi di sini.</p>
+    <div class="field"><label for="iB">Bahan</label><select id="iB">${list.map(b=>`<option value="${b.id}" ${b.id===id?"selected":""}>${esc(b.name)} (sisa ${fq(b.stock)} ${esc(b.unit)})</option>`).join("")}</select></div>
+    <div class="form-grid"><div class="field" id="iKf"><label for="iK">Jumlah kemasan</label><input id="iK" inputmode="decimal" placeholder="0"></div>
+    <div class="field"><label for="iQ">Jumlah masuk (<span id="iU"></span>)</label><input id="iQ" inputmode="decimal" placeholder="0"></div></div>
+    <div class="field"><label for="iP">Total harga beli (Rp)</label><input id="iP" class="money" inputmode="numeric" placeholder="0"></div>
     <div class="field"><label for="iN">Keterangan</label><input id="iN" placeholder="mis. Toko Sumber Rejeki"></div>
-    ${s?`<label class="row" style="align-items:center;gap:10px;font-size:14px"><input type="checkbox" id="iExp" style="width:20px;height:20px"> Dibayar pakai uang laci, catat juga sebagai pengeluaran shift</label>`:""}
+    <div class="field"><label for="iSrc">Catat juga sebagai belanja (laporan pengeluaran)</label><select id="iSrc">
+      ${s?`<option value="Laci">Ya, dibayar dari laci kasir (mengurangi uang laci)</option>`:""}<option value="Lain" selected>Ya, dibayar uang lain / transfer</option><option value="">Tidak, sudah dicatat di Belanja / barang kiriman tanpa bayar</option></select></div>
     <p class="err" id="iErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="iSave">Simpan</button></div>`);
   let auto=true;
   const cur=()=>bahan.find(b=>b.id===$("#iB").value);
-  const fill=()=>{const b=cur();$("#iU").textContent=b.unit;if(auto)$("#iP").value=Math.round(num($("#iQ").value)*b.cost)||"";
-    $("#iPacks").innerHTML=b.pack?[1,2,5].map(k=>`<button class="btn ghost sm" type="button" data-k="${k}">${k} kemasan (${fq(b.pack*k)} ${esc(b.unit)})</button>`).join(""):"";
-    $("#iPacks").querySelectorAll("[data-k]").forEach(x=>x.onclick=()=>{$("#iQ").value=String(r3(b.pack*x.dataset.k)).replace(".",",");auto=true;fill()})};
-  $("#iB").onchange=fill;$("#iQ").oninput=fill;$("#iP").oninput=()=>auto=false;fill();$("#iQ").focus();
-  $("#iSave").onclick=()=>{const b=cur(),q=r3(num($("#iQ").value)),price=+String($("#iP").value).replace(/\D/g,"");
+  const price=()=>{const b=cur();if(auto)$("#iP").value=Math.round(num($("#iQ").value)*b.cost)||""};
+  const fill=()=>{const b=cur(),p=packOf(b);$("#iU").textContent=b.unit;$("#iKf").hidden=!p;$("#iKf").querySelector("label").textContent=p?`Jumlah kemasan (isi ${fq(p)} ${b.unit})`:"";price()};
+  $("#iB").onchange=()=>{$("#iK").value="";$("#iQ").value="";fill()};
+  $("#iK").oninput=()=>{const p=packOf(cur());const k=num($("#iK").value);$("#iQ").value=k&&p?String(r3(k*p)).replace(".",","):"";price()};
+  $("#iQ").oninput=()=>{const p=packOf(cur());const q=num($("#iQ").value);$("#iK").value=p&&q&&Math.abs(q/p-Math.round(q/p))<1e-9?String(Math.round(q/p)):"";price()};
+  $("#iP").oninput=()=>auto=false;fill();(packOf(cur())?$("#iK"):$("#iQ")).focus();
+  $("#iSave").onclick=()=>{const b=cur(),q=r3(num($("#iQ").value)),pr=+String($("#iP").value).replace(/\D/g,""),src=$("#iSrc").value,note=$("#iN").value.trim(),p=packOf(b);
     if(q<=0)return $("#iErr").textContent="Isi jumlah yang masuk";
-    const base=Math.max(0,b.stock);if(price)b.cost=(base*b.cost+price)/(base+q);
-    b.stock=r3(b.stock+q);if(b.pack)b.packPrice=Math.round(b.cost*b.pack);
-    addMove(b,q,"Masuk",$("#iN").value.trim()+(price?(($("#iN").value.trim()?" · ":"")+rp(price)):""),price?price/q:b.cost);saveBahan();
-    if(s&&$("#iExp")?.checked&&price){exps.push({id:uid(),shift:s.id,cashier:me.name,time:new Date().toISOString(),amount:price,cat:"Bahan baku",item:b.name,note:`${b.name} ${fq(q)} ${b.unit}`,src:"Laci",synced:false});saveExps()}
-    closeModal();renderStock();renderPosSoft();toast(`${b.name} +${fq(q)} ${b.unit}`)};
+    if(src&&!pr)return $("#iErr").textContent="Isi total harga beli, atau pilih Tidak dicatat sebagai belanja";
+    if(src){const g=guessExp(b.name),cat=g?g.cat:(bDiv(b)==="Ice Cream"?"Bahan ice cream":"Bahan baku"),laci=src==="Laci"&&s;
+      const x={id:uid(),shift:s?s.id:"",cashier:me.name,cashierId:me.id,time:new Date().toISOString(),amount:pr,cat,item:b.name,note,src:laci?"Laci":"Lain",
+        stok:{b:b.id,q,packs:p&&Math.abs(q/p-Math.round(q/p))<1e-9?Math.round(q/p):0,name:b.name,unit:b.unit},synced:false};
+      exps.push(x);saveExps();expToStock(x)}
+    else stockAdd(b,q,pr,note+(pr?((note?" · ":"")+rp(pr)):""));
+    closeModal();renderStock();renderPosSoft();toast(`${b.name} +${fq(q)} ${b.unit}${src?" · dicatat di belanja":""}`)};
 }
 function opnameForm(id){
-  const b=bahan.find(x=>x.id===id);
-  modal(`<h3>Hitung stok ${esc(b.name)}</h3><p class="hint">Masukkan jumlah yang benar-benar ada sekarang. Selisihnya dicatat di riwayat stok.</p>
-    <div class="recap"><div><span>Menurut sistem</span><span>${fq(b.stock)} ${esc(b.unit)}</span></div></div>
-    <div class="form-grid"><div class="field"><label for="oQ">Jumlah sebenarnya (${esc(b.unit)})</label><input id="oQ" inputmode="decimal" placeholder="${fq(b.stock)}"></div>
-    <div class="field"><label for="oT">Alasan</label><select id="oT"><option>Opname</option><option>Rusak / terbuang</option></select></div></div>
-    <div class="field"><label for="oN">Keterangan</label><input id="oN" placeholder="mis. susu basi, cup sobek"></div>
+  const b=bahan.find(x=>x.id===id),p=packOf(b),fr=[[0,"Habis"],[.25,"¼"],[.5,"½"],[.75,"¾"]];
+  modal(`<h3>Hitung stok ${esc(b.name)}</h3><p class="hint">${p?`Hitung kemasan yang masih tersegel di gudang/kulkas, lalu kira-kira sisa kemasan yang sedang dipakai di bar. Cukup perkiraan ¼, ½, ¾; tidak perlu ditimbang.`:"Masukkan jumlah yang benar-benar ada sekarang."} Selisihnya dicatat di riwayat stok.</p>
+    <div class="recap"><div><span>Menurut sistem</span><span>${fq(b.stock)} ${esc(b.unit)}</span></div>${p?`<div><span></span><span class="hint">${esc(stockSplit(b))}</span></div>`:""}</div>
+    ${p?`<div class="form-grid"><div class="field"><label for="oS">Kemasan utuh (belum dibuka)</label><input id="oS" inputmode="numeric" placeholder="${sealedOf(b)}"></div>
+    <div class="field"><label for="oO">Sisa yang terbuka (${esc(b.unit)})</label><input id="oO" inputmode="decimal" placeholder="${fq(openOf(b))}"></div></div>
+    <div class="row" id="oFr">${fr.map(([f,l])=>`<button class="btn ghost sm" type="button" data-f="${f}">${l}${f?` (${fq(p*f)})`:""}</button>`).join("")}</div>
+    <div class="recap"><div><span>Total dihitung</span><b id="oTot">-</b></div></div>`:`<div class="field"><label for="oQ">Jumlah sebenarnya (${esc(b.unit)})</label><input id="oQ" inputmode="decimal" placeholder="${fq(b.stock)}"></div>`}
+    <div class="form-grid"><div class="field"><label for="oT">Alasan</label><select id="oT"><option>Opname</option><option>Rusak / terbuang</option></select></div>
+    <div class="field"><label for="oN">Keterangan</label><input id="oN" placeholder="mis. susu basi, cup sobek"></div></div>
     <p class="err" id="oErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="oSave">Simpan</button></div>`);
-  $("#oQ").focus();
-  $("#oSave").onclick=()=>{if($("#oQ").value.trim()==="")return $("#oErr").textContent="Isi jumlah sebenarnya (boleh 0)";
-    const real=r3(num($("#oQ").value)),d=r3(real-b.stock);if(!d){closeModal();return toast("Stok sudah sesuai")}
-    b.stock=real;saveBahan();addMove(b,d,$("#oT").value,$("#oN").value.trim());closeModal();renderStock();renderPosSoft();toast(`Stok ${b.name} jadi ${fq(real)} ${b.unit}`)};
+  const val=()=>{if(!p)return $("#oQ").value.trim()===""?null:r3(num($("#oQ").value));const sv=$("#oS").value.trim(),ov=$("#oO").value.trim();if(sv===""&&ov==="")return null;
+    return r3(Math.floor(num(sv||"0"))*p+num(ov||"0"))};
+  if(p){const tot=()=>{const v=val();$("#oTot").textContent=v==null?"-":fq(v)+" "+b.unit};$("#oS").oninput=$("#oO").oninput=tot;
+    $("#oFr").querySelectorAll("[data-f]").forEach(x=>x.onclick=()=>{$("#oO").value=String(r3(p*x.dataset.f)).replace(".",",");tot()});$("#oS").focus()}else $("#oQ").focus();
+  $("#oSave").onclick=()=>{const real=val();if(real==null)return $("#oErr").textContent=p?"Isi jumlah kemasan utuh dan sisa yang terbuka (boleh 0)":"Isi jumlah sebenarnya (boleh 0)";
+    const d=r3(real-b.stock),ns=p?Math.floor(num($("#oS").value||"0")):0;
+    if(!d&&(!p||ns===sealedOf(b))){closeModal();return toast("Stok sudah sesuai")}
+    b.stock=real;if(p)b.sealed=ns;fixSealed(b);saveBahan();if(d)addMove(b,d,$("#oT").value,$("#oN").value.trim());closeModal();renderStock();renderPosSoft();toast(`Stok ${b.name} jadi ${fq(real)} ${b.unit}`)};
 }
 const renderPosSoft=()=>{if(!$("#v-pos").hidden)renderPos()};
 
@@ -2661,10 +2703,10 @@ function renderExps(){
   const s=openShift();$("#expPanel").hidden=!s;if(!s)return;
   const list=shiftExps(s),hm=x=>new Date(x).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
   $("#expTotal").textContent=list.length?"· "+rp(list.reduce((a,x)=>a+x.amount,0)):"";
-  $("#expRows").innerHTML=list.slice().reverse().map(x=>`<tr><td class="num">${hm(x.time)}</td><td>${esc(x.cat)}<br><small class="hint">${(BAG_LABEL[expBag(x)]||"Bersama")}${x.via==="web"?" · HP":""}</small></td><td>${esc([x.item,x.note].filter(Boolean).join(" · ")||"-")}</td><td>${x.src==="Laci"?"Laci kasir":"Uang lain"}</td><td class="r num">${rp(x.amount)}</td>
+  $("#expRows").innerHTML=list.slice().reverse().map(x=>`<tr><td class="num">${hm(x.time)}</td><td>${esc(x.cat)}<br><small class="hint">${(BAG_LABEL[expBag(x)]||"Bersama")}${x.via==="web"?" · HP":""}</small></td><td>${esc([x.item,x.note].filter(Boolean).join(" · ")||"-")}${x.stok?`<br><small class="hint">${esc(expStokTxt(x))}</small>`:""}</td><td>${x.src==="Laci"?"Laci kasir":"Uang lain"}</td><td class="r num">${rp(x.amount)}</td>
     <td class="r"><button class="btn ghost sm" data-x="${x.id}">Hapus</button></td></tr>`).join("")||`<tr><td colspan="6" class="hint">Belum ada pengeluaran di shift ini.</td></tr>`;
   $("#expRows").querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin?";return}
-    exps=exps.filter(x=>x.id!==b.dataset.x);saveExps();renderExps();toast("Pengeluaran dihapus")});
+    const x=exps.find(y=>y.id===b.dataset.x);expUnstock(x);exps=exps.filter(y=>y.id!==b.dataset.x);saveExps();renderExps();toast(x&&x.stok?"Pengeluaran dihapus, stok bahannya ikut ditarik":"Pengeluaran dihapus")});
 }
 $("#addExp").onclick=()=>expForm();
 function expForm(){
@@ -2675,16 +2717,26 @@ function expForm(){
     <div class="field"><label for="xCat">Kategori</label><select id="xCat"><option value="">🤖 Otomatis dari nama barang</option>${EXP_GROUPS.map(([g,e,cs])=>`<optgroup label="${esc(e+" "+g)}">${cs.map(c=>`<option>${esc(c)}</option>`).join("")}</optgroup>`).join("")}</select></div></div>
     <div class="form-grid"><div class="field"><label for="xBag">Bagian</label><select id="xBag"><option value="">🤖 Otomatis</option><option value="Bar">🍹 Bar (minuman)</option><option value="Dapur">🍳 Dapur (makanan)</option></select></div>
     <div class="field"><label for="xNote">Keterangan</label><input id="xNote" placeholder="mis. toko Sinar, 2 kantong"></div></div>
+    ${bahan.length?`<div class="field"><label for="xSb">Masuk ke stok bahan?</label><select id="xSb"><option value="">Bukan bahan stok (bensin, gaji, dll)</option>${bahan.map(b=>`<option value="${b.id}">${esc(b.name)} (${esc(b.unit)})</option>`).join("")}</select><p class="hint" id="xSbH" style="margin:4px 0 0"></p></div>
+    <div class="field" id="xSqF" hidden><label for="xSq" id="xSqL">Jumlah</label><input id="xSq" inputmode="decimal" placeholder="mis. 2"></div>`:""}
     <div class="field"><label for="xSrc">Diambil dari</label><select id="xSrc"><option value="Laci">Laci kasir (mengurangi uang di laci)</option><option value="Lain">Uang lain / transfer (laci tidak berubah)</option></select></div>
     <p class="err" id="xErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="xSave">Simpan</button></div>`);
   $("#xItem").focus();
   const xg=()=>{const g=guessExp($("#xItem").value),c=$("#xCat").value,b=$("#xBag").value||(g&&g.bag)||CAT_BAG[c]||"Bersama";
     $("#xGuess").textContent=$("#xItem").value.trim()||c?`Masuk: ${c||(g?g.cat:"Lainnya")} · ${b==="Bersama"?"biaya bersama (ke bagian dengan belanja terbesar hari itu)":BAG_LABEL[b]}`:""};
   ["#xItem","#xCat","#xBag"].forEach(k=>$(k).oninput=$(k).onchange=xg);
+  let sbAuto=true;const sbU=()=>{if(!$("#xSb"))return;const b=bahan.find(x=>x.id===$("#xSb").value),p=packOf(b);$("#xSqF").hidden=!b;
+    if(b){$("#xSqL").textContent=p?`Jumlah kemasan (1 kemasan = ${fq(p)} ${b.unit})`:`Jumlah (${b.unit})`;const q=num($("#xSq").value);
+      $("#xSbH").textContent=`Stok ${b.name} sekarang ${fq(b.stock)} ${b.unit}${q?` → jadi ${fq(b.stock+(p?q*p:q))} ${b.unit}`:""}`}else $("#xSbH").textContent=""};
+  if($("#xSb")){$("#xSb").onchange=()=>{sbAuto=false;sbU()};$("#xSq").oninput=sbU;
+    $("#xItem").addEventListener("input",()=>{if(!sbAuto)return;const m=matchBahan($("#xItem").value,bahan);$("#xSb").value=m?m.id:"";sbU()})}
   $("#xSave").onclick=()=>{const amount=+String($("#xAmt").value).replace(/\D/g,"");if(!amount)return $("#xErr").textContent="Isi jumlah pengeluaran";
     const item=$("#xItem").value.trim(),g=guessExp(item),cat=$("#xCat").value||(g&&g.cat)||"Lainnya",bagian=$("#xBag").value;
-    exps.push({id:uid(),shift:s.id,cashier:me.name,time:new Date().toISOString(),amount,cat,item,...(bagian?{bagian}:{}),...(!$("#xCat").value?{catAuto:true}:{}),note:$("#xNote").value.trim(),src:$("#xSrc").value,synced:false});
-    saveExps();closeModal();if(!$("#v-report").hidden)renderReport();toast(`Pengeluaran ${rp(amount)} dicatat`)};
+    const sb=$("#xSb")&&bahan.find(x=>x.id===$("#xSb").value),sq=sb?num($("#xSq").value):0,sp=packOf(sb);
+    if(sb&&!sq)return $("#xErr").textContent=`Isi jumlah ${sb.name} yang dibeli, atau pilih "Bukan bahan stok"`;
+    const x={id:uid(),shift:s.id,cashier:me.name,time:new Date().toISOString(),amount,cat,item,...(bagian?{bagian}:{}),...(!$("#xCat").value?{catAuto:true}:{}),note:$("#xNote").value.trim(),src:$("#xSrc").value,
+      ...(sb?{stok:{b:sb.id,q:r3(sp?sq*sp:sq),packs:sp?sq:0,name:sb.name,unit:sb.unit}}:{}),synced:false};
+    exps.push(x);saveExps();if(sb){expToStock(x);renderPosSoft()}closeModal();if(!$("#v-report").hidden)renderReport();toast(`Pengeluaran ${rp(amount)} dicatat`)};
 }
 // ---------- struk digital lewat WhatsApp ----------
 // Teks struk dikirim dalam blok ``` supaya kolom angka tetap rata di WhatsApp. Nomor diambil dari data member, atau diketik kasir.
@@ -3089,7 +3141,7 @@ function waText(s){
     `*Pengeluaran* (${list.length})`,...(list.length?list.map(x=>`- ${x.cat}${x.note?" ("+x.note+")":""}: ${rp(x.amount)}${x.src==="Laci"?"":" [bukan dari laci]"}`):["- Tidak ada"]),
     `Total pengeluaran: *${rp(s.expTotal||0)}*`,``,
     ...(s.hpp?[`*HPP & laba*`,`Penjualan (tanpa pajak): ${rp(s.netSales)}`,`HPP bahan: ${rp(s.hpp)}`,`Laba kotor: *${rp(s.netSales-s.hpp)}*`,``]:[]),
-    ...(s.usage&&s.usage.length?[`*Stok keluar (sisa)*`,...s.usage.map(u=>`- ${u.name}: ${fq(u.qty)} ${u.unit} (sisa ${fq(u.left)} ${u.unit})`),``]:[]),
+    ...(s.usage&&s.usage.length?[`*Stok keluar (sisa)*`,...s.usage.map(u=>`- ${u.name}: ${fq(u.qty)} ${u.unit} (sisa ${fq(u.left)} ${u.unit}${u.split?", "+u.split:""})`),``]:[]),
     ...(s.kode&&s.kode.n?[`*Member Istimewa* (${s.kode.n}x, potongan ${rp(s.kode.disc)})`,...s.kode.list.map(x=>`- ${x.name}: ${x.item} ${rp(x.price)} → ${rp(x.to)} (${x.no})`),``]:[]),
     ...(s.kons&&s.kons.qty?[`*Konsumsi owner & pegawai* (${s.kons.qty} item)`,...s.kons.people.map(p=>`- ${p.who}: ${p.items} (${rp(p.value)})`),`Nilai jual: ${rp(s.kons.value)} · HPP: ${rp(s.kons.hpp)}`,``]:[]),
     ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?[`*Topup member* (laporan terpisah, bukan pendapatan)`,...(s.deposit.isi?[`- ${s.deposit.n}x topup: ${rp(s.deposit.isi)}`]:[]),...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>`  · via ${m}: ${rp(v)}`),...(s.deposit.tarik?[`- Tarik saldo: -${rp(s.deposit.tarik)}`]:[]),...(s.deposit.hangus?[`- Saldo hangus (member dihapus): -${rp(s.deposit.hangus)}`]:[]),``]:[]),
@@ -3656,7 +3708,7 @@ async function cloudSync(manual){
   if(clBusy||!cloud.session||!navigator.onLine)return;clBusy=true;clUi("Menyinkronkan…");
   try{
     // 1) ambil perubahan dari cloud sejak sinkron terakhir
-    let changed=false,since=cloud.last?new Date(Date.parse(cloud.last)-15000).toISOString():"1970-01-01T00:00:00Z",newest=cloud.last||since; // mundur 15 detik untuk jaga-jaga
+    const gone=[];let changed=false,since=cloud.last?new Date(Date.parse(cloud.last)-15000).toISOString():"1970-01-01T00:00:00Z",newest=cloud.last||since; // mundur 15 detik untuk jaga-jaga
     for(let page=0;page<50;page++){
       const rows=await clFetch(`/rest/v1/kasir_data?select=coll,id,data,deleted,updated_at&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.asc&limit=1000`);
       if(!rows.length)break;
@@ -3668,7 +3720,7 @@ async function cloudSync(manual){
         const arr=collGet(k).slice(),idx=new Map(arr.map((x,i)=>[recId(x),i])),hs=cloud.hash[k]=cloud.hash[k]||{};
         list.forEach(r=>{const i=idx.get(r.id),dh=r.deleted?null:hsh(r.data);
           if(!r.deleted&&hs[r.id]===dh)return; // versi ini sudah kita punya (biasanya kiriman kita sendiri)
-          if(r.deleted){if(i!==undefined){arr[i]=null;changed=true}delete hs[r.id];return}
+          if(r.deleted){if(i!==undefined){if(k==="exps")gone.push(arr[i]);arr[i]=null;changed=true}delete hs[r.id];return}
           const old=i!==undefined?arr[i]:null;if(old&&hsh(strip(old))===dh){hs[r.id]=dh;return}
           const rec={...r.data};if("synced" in (old||{}))rec.synced=old.synced;else if(["trx","shifts","exps","kons","refunds","moves"].includes(k))rec.synced=true;
           if(i!==undefined)arr[i]=rec;else{idx.set(r.id,arr.length);arr.push(rec)}hs[r.id]=dh;changed=true});
@@ -3676,6 +3728,8 @@ async function cloudSync(manual){
         collSet(k,out)}
       if(rows[rows.length-1].updated_at>newest)newest=rows[rows.length-1].updated_at;since=rows[rows.length-1].updated_at;if(rows.length<1000)break}
     cloud.last=newest;
+    // belanja dari HP yang ditandai "masuk stok" → stok bahan bertambah; belanja yang dihapus → stoknya ditarik lagi
+    gone.forEach(expUnstock);if(expsToStock()||gone.some(x=>x&&x.stok))changed=true;
     // 2) kirim catatan lokal yang berubah atau terhapus
     const up=[];
     CLOUD_COLLS.forEach(k=>{const hs=cloud.hash[k]=cloud.hash[k]||{},seen=new Set();
@@ -3837,7 +3891,7 @@ function cloudRestoreScreen(){
 $("#clLogin").onclick=()=>clLogin(false);$("#clSignup").onclick=()=>clLogin(true);
 $("#clNow").onclick=()=>cloud.session?cloudSync(true):toast("Masuk ke akun cloud dulu");
 $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar dari cloud. Data di tablet tetap ada.");camCtlStop();camSync()};
-setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
+setTimeout(()=>{try{expsToStock()}catch(e){}},1500);setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
 const BUILD="2026-12-14-101";

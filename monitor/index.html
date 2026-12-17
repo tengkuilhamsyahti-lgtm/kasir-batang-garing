@@ -371,7 +371,7 @@ function home(){const c=calc(),low=all("bahan").filter(b=>(+b.min||0)>0&&+b.stoc
       <section class="panel"><h3>Menu terlaris <small>${c.top.length} menu</small></h3><div class="rows">${c.top.slice(0,8).map((x,i)=>`<div class="r"><div class="m"><b>${i+1}. ${esc(x.name)}</b><span>${fq(x.qty)} terjual</span></div><div class="v num">${rp(x.value)}</div></div>`).join("")||`<p class="empty">Belum ada menu terjual.</p>`}</div></section>
     </div>
     ${memberPanel(c)}
-    ${low.length?`<section class="panel"><h3>Stok menipis <small>${low.length} bahan</small></h3><div class="rows">${low.map(b=>`<div class="r"><div class="m"><b>${esc(b.name)}</b><span>Batas minimum ${fq(b.min)} ${esc(b.unit)}</span></div><div class="v num"><span class="pill bad">${fq(b.stock)} ${esc(b.unit)}</span></div></div>`).join("")}</div></section>`:""}
+    ${low.length?`<section class="panel"><h3>Stok menipis <small>${low.length} bahan</small></h3><div class="rows">${low.map(b=>`<div class="r"><div class="m"><b>${esc(b.name)}</b><span>Batas minimum ${fq(b.min)} ${esc(b.unit)}${+b.pack>1?` · ${Math.max(0,Math.min(b.sealed??Infinity,Math.floor(Math.max(0,+b.stock||0)/+b.pack)))} kemasan utuh`:""}</span></div><div class="v num"><span class="pill bad">${fq(b.stock)} ${esc(b.unit)}</span></div></div>`).join("")}</div></section>`:""}
     ${foot()}`)}
 // saldo deposit tiap member = jumlah semua mutasi deposit (Isi +, Pakai/Tarik -, Kembali +)
 function memberPanel(c){const mem=all("members").filter(m=>m.active!==false);if(!mem.length&&!c.deps.length)return"";
