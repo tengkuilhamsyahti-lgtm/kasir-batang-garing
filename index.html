@@ -2445,7 +2445,7 @@ $("#monthRep").onclick=()=>{
     <div class="row" style="margin-top:12px"><button class="btn ghost" data-close>Tutup</button><button class="btn ghost" id="mrPdf">🖨️ Cetak / PDF</button><button class="btn primary" id="mrXlsx">⬇️ Unduh Excel</button></div>`);
   const fx=()=>{const o={};FIXED_COSTS.forEach(([k])=>{const v=+String($("#mrF_"+k).value).replace(/\D/g,"");if(v)o[k]=v});return o};
   const save=()=>{const all=store.get("biayaTetap",{})||{},o=fx();if(Object.keys(o).length)all[ym]=o;else delete all[ym];store.set("biayaTetap",all)};
-  const kpi=()=>{const d=monthData(ym);$("#mrKpi").innerHTML=[["Pendapatan bersih",d.net],["Pengeluaran",d.cost],["Laba bersih",d.laba]].map(([l,v])=>`<div class="kpi"><div class="l">${l}</div><div class="v num" style="font-size:18px;overflow-wrap:anywhere${v<0?";color:#dc2626":""}">${rp(v)}</div></div>`).join("");return d};
+  const kpi=()=>{const d=monthData(ym);$("#mrKpi").innerHTML=[["Pendapatan bersih",d.net],["Pengeluaran",d.cost],["Laba bersih",d.laba]].map(([l,v])=>`<div class="kpi"><div class="l">${l}</div><div class="v num" style="font-size:17px;font-family:inherit;font-weight:800;white-space:nowrap${v<0?";color:#dc2626":""}">${rp(v)}</div></div>`).join("");return d};
   const load=()=>{const f=((store.get("biayaTetap",{})||{})[ym])||{};FIXED_COSTS.forEach(([k])=>{$("#mrF_"+k).value=f[k]?Number(f[k]).toLocaleString("id-ID"):""});kpi()};
   $("#mrMonth").onchange=()=>{ym=$("#mrMonth").value;load()};
   FIXED_COSTS.forEach(([k])=>$("#mrF_"+k).oninput=()=>{save();kpi()});
