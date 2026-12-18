@@ -52,5 +52,12 @@ cek "Internet kembali: Coba lagi membuka halaman belanja" "tunggu_teks 'Masuk st
 layar 5-online-lagi
 
 adb logcat -d > $OUT/logcat.txt
+echo "--- versi WebView di emulator ---"
+for w in com.google.android.webview com.android.webview com.android.chrome; do
+  v=$(adb shell dumpsys package $w | grep -m1 versionName); [ -n "$v" ] && echo "$w $v"; done
+echo "--- pesan halaman (console) ---"
+grep -i "chromium.*console\|Uncaught\|SyntaxError" $OUT/logcat.txt | head -20
+echo "--- teks di layar pertama ---"
+grep -o 'text="[^"]\+"' $OUT/1-buka.xml | head -20
 cek "Tidak ada crash di logcat" "! grep -A2 'FATAL EXCEPTION' $OUT/logcat.txt | grep -q 'Process: $PKG'"
 exit $gagal

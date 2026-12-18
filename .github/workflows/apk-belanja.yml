@@ -103,6 +103,26 @@ jobs:
           name: hasil-uji-api${{ matrix.api-level }}
           path: hasil-uji/
 
+  # APK dari pull request diterbitkan sebagai pra-rilis "belanja-apk-uji" supaya bisa dicoba di HP sebelum digabung
+  terbit-uji:
+    needs: build
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BelanjaBG-apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: belanja-apk-uji
+          target_commitish: ${{ github.event.pull_request.head.sha }}
+          name: Belanja BG (uji, belum digabung)
+          body: APK uji dari pull request #${{ github.event.pull_request.number }}, build ${{ github.run_number }}. Untuk dicoba sebelum digabung.
+          files: BelanjaBG.apk
+          prerelease: true
+          make_latest: false
+
   terbit:
     needs: uji
     if: github.event_name != 'pull_request'
