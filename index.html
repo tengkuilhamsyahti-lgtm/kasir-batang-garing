@@ -2735,6 +2735,9 @@ const RESEP_TPL=[
   ["Manual brew (V60)","Air 92–94°C ±250 ml","Bilas kertas filter dengan air panas, buang airnya.\nGiling biji kopi medium-fine (±15 g untuk 225–250 ml).\nBloom: tuang 30–40 ml air, tunggu 30–40 detik.\nTuang sisa air memutar perlahan sampai total 225–250 ml.\nTotal waktu seduh 2:30–3:00 menit.","Sajikan di server + cangkir. Jelaskan asal biji ke tamu."],
   ["Non kopi (matcha / coklat)","Air panas ±30 ml\nEs batu secukupnya","Larutkan bubuk dengan sedikit air panas sampai tidak bergerindil (kocok/whisk).\nMasukkan pemanis sesuai takaran.\nPanas: tambah susu yang sudah di-steam. Es: isi es, tuang susu dingin.\nTuang larutan bubuk di atasnya, aduk/sajikan berlapis.","Gelas 16 oz (es) / cangkir 12 oz (panas)."]];
 const resepQ=(q,u)=>`${fq(q)} ${u}`;
+// potongan kalimat langkah untuk tombol "Tambah langkah" (… = bagian yang diganti barista)
+const RESEP_STEP=[["Siapkan","Siapkan gelas … oz dan alat yang dipakai."],["Giling","Giling biji kopi sesuai takaran, ratakan & tamping."],["Ekstrak","Ekstrak espresso … ml dalam 25–30 detik."],["Steam","Steam susu sampai 60–65°C, busa … cm."],["Tuang","Tuang … ml … ke dalam gelas."],["Es","Isi gelas dengan es batu sampai penuh."],["Aduk","Aduk/kocok … kali sampai rata."],["Sajikan","Tutup, beri sedotan, sajikan."]];
+let b4save=0;
 let resepState={q:"",cat:"Semua"};
 function resepOpen(){const ms=menu.filter(m=>mDiv(m)==="Kafe"&&!m.item);if(!ms.length)return toast("Belum ada menu");
   const cats=["Semua",...new Set(ms.map(m=>m.cat||"Lainnya"))],st=resepState;if(!cats.includes(st.cat))st.cat="Semua";
@@ -2763,20 +2766,49 @@ function resepShow(id){const m=menu.find(x=>x.id===id);if(!m)return resepOpen();
   const sh=$("#modal .sheet");if(sh)sh.style.width="min(640px,100%)";
   $("#rsBack").onclick=resepOpen;if($("#rsEdit"))$("#rsEdit").onclick=()=>resepEdit(id);
   if($("#rsUndo"))$("#rsUndo").onclick=()=>{const p=m.howPrev;Object.assign(m,{how:p.how,rx:p.rx,serve:p.serve,howBy:p.by,howAt:p.at});delete m.howPrev;saveMenu();toast("Versi sebelumnya dikembalikan");resepShow(id)}}
-function resepEdit(id){const m=menu.find(x=>x.id===id);if(!m||!me)return;
+function resepEdit(id){const m=menu.find(x=>x.id===id);if(!m||!me)return;b4save=0;
   const ta=(i,v,r,ph)=>`<textarea id="${i}" rows="${r}" placeholder="${ph}" style="border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;width:100%;font:inherit;font-size:16px;color:inherit">${esc(v||"")}</textarea>`;
-  modal(`<h3>Ubah resep ${esc(m.name)}</h3>
+  const ing=(m.recipe||[]).map(r=>{const b=bahan.find(x=>x.id===r.b);return b?`${b.name} ${resepQ(r.q,b.unit)}`:""}).filter(Boolean);
+  modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">${String(m.how||"").trim()?"Ubah":"Tulis"} resep ${esc(m.name)}</h3><button class="btn ghost sm" type="button" id="reGuideBtn" aria-expanded="false">❓ Panduan</button></div>
+    <div id="reGuide" class="panel" hidden style="margin:0;padding:14px;display:grid;gap:8px;font-size:15px">
+      <b>Cara menulis resep yang mudah diikuti barista baru</b>
+      <ol style="margin:0;padding-left:20px;display:grid;gap:6px">
+        <li><b>Satu baris = satu langkah</b>, urut dari menyiapkan alat sampai disajikan. Tekan Enter untuk langkah berikutnya.</li>
+        <li><b>Awali dengan kata kerja</b>: Giling, Ekstrak, Steam, Tuang, Aduk, Kocok, Isi, Sajikan.</li>
+        <li><b>Tulis angka yang bisa diukur</b>: ml, gram, detik, suhu °C, jumlah pump/sendok. Hindari "secukupnya" kalau bisa diukur.</li>
+        <li><b>Takaran bahan stok tidak perlu ditulis ulang</b>, sudah tampil otomatis di buku resep. Cukup tulis "sesuai takaran".</li>
+        <li>Es batu, air panas, garnish, dan bahan lain yang tidak dihitung stok tulis di kolom <b>Bahan tambahan</b>.</li>
+        <li>Tulis gelas/cangkir dan pesan ke pelanggan di kolom <b>Penyajian</b>.</li></ol>
+      <div class="recap" style="font-size:14px"><div><span>✅ Ekstrak espresso double 36 ml dalam 25–30 detik.</span><span></span></div><div><span>❌ Bikin espresso.</span><span class="hint">tidak ada ukuran</span></div>
+        <div><span>✅ Steam susu sampai 60–65°C, busa tipis ±0,5 cm.</span><span></span></div><div><span>❌ Panaskan susu lalu tuang ke kopi dan kasih es dan gula aduk sajikan.</span><span class="hint">banyak langkah dalam satu baris</span></div></div>
+      <p class="hint" style="margin:0">Bingung mulai dari mana? Ketuk salah satu <b>contoh</b> di bawah, lalu ubah angkanya sesuai cara kafe kita.</p></div>
+    ${ing.length?`<p class="hint" style="margin:0">Takaran stok (tampil otomatis): <b>${esc(ing.join(" · "))}</b></p>`:""}
     <p class="hint" style="margin:0">Tulis seperti mengajari barista baru. Takaran bahan yang memotong stok (biji kopi, susu, sirup, cup) hanya bisa diubah pemilik di <b>Menu → Ubah → Resep per porsi</b>. Nama Anda tercatat sebagai pengubah, dan pemilik bisa mengembalikan versi sebelumnya.</p>
-    <div class="row" style="flex-wrap:wrap;gap:6px"><span class="hint">Pakai contoh:</span>${RESEP_TPL.map((t,i)=>`<button class="btn ghost sm" type="button" data-tp="${i}">${esc(t[0])}</button>`).join("")}</div>
-    <div class="field"><label for="reHow">Cara membuat (satu langkah per baris)</label>${ta("reHow",m.how,8,"mis. Giling 18 g biji kopi…")}</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px"><span class="hint">Pakai contoh:</span>${RESEP_TPL.map((t,i)=>`<button class="btn ghost sm" type="button" data-tp="${i}" style="flex:0 0 auto">${esc(t[0])}</button>`).join("")}</div>
+    <div class="field"><label for="reHow">Cara membuat (satu langkah per baris)</label>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:4px"><span class="hint">Tambah langkah:</span>${RESEP_STEP.map((t,i)=>`<button class="btn ghost sm" type="button" data-st="${i}" style="flex:0 0 auto">+ ${esc(t[0])}</button>`).join("")}</div>
+      ${ta("reHow",m.how,8,"mis. Giling biji kopi sesuai takaran, ratakan & tamping.")}<div id="reCheck" style="display:grid;gap:2px;font-size:14px;margin-top:6px"></div></div>
     <div class="field"><label for="reRx">Bahan tambahan yang tidak dihitung stok (satu per baris)</label>${ta("reRx",m.rx,3,"mis. Es batu penuh gelas")}</div>
     <div class="field"><label for="reServe">Penyajian (gelas, garnish, catatan)</label><input id="reServe" value="${esc(m.serve||"")}" placeholder="mis. Gelas 16 oz, aduk sebelum disajikan"></div>
     <div class="row"><button class="btn ghost" id="reCancel">Batal</button><button class="btn primary" id="reSave">Simpan resep</button></div>`);
+  const gOpen=v=>{$("#reGuide").hidden=!v;$("#reGuideBtn").setAttribute("aria-expanded",String(v));$("#reGuideBtn").textContent=v?"Tutup panduan":"❓ Panduan"};
+  $("#reGuideBtn").onclick=()=>gOpen($("#reGuide").hidden);gOpen(!String(m.how||"").trim()&&!store.get("resepGuideSeen",0));store.set("resepGuideSeen",1);
+  const chk=()=>{const L=$("#reHow").value.split("\n").map(x=>x.trim()).filter(Boolean),c=[];
+    c.push(L.length>=3?["ok",`${L.length} langkah`]:["no",L.length?`Baru ${L.length} langkah. Pecah jadi minimal 3 langkah (siapkan, buat, sajikan).`:"Belum ada langkah."]);
+    if(L.length){const noNum=L.filter(x=>!/\d/.test(x)).length;c.push(L.some(x=>/\d/.test(x))?["ok","Ada ukuran angka (ml, gram, detik, °C)"]:["no","Belum ada angka. Tambahkan ukuran: ml, gram, detik, suhu °C."]);
+      const dots=L.findIndex(x=>x.includes("…"));if(dots>=0)c.push(["no",`Langkah ${dots+1} masih ada tanda … : ganti dengan angka/isi yang benar.`]);
+      const long=L.findIndex(x=>x.length>110);if(long>=0)c.push(["no",`Langkah ${long+1} terlalu panjang. Pecah jadi beberapa baris.`]);
+      if(!/saji|serv|tutup|beri sedotan|antar/i.test(L[L.length-1]))c.push(["tip","Saran: akhiri dengan langkah penyajian (mis. \"Tutup, beri sedotan, sajikan\")."]);
+      if(noNum&&L.some(x=>/\d/.test(x))&&noNum>L.length/2)c.push(["tip",`${noNum} langkah belum punya ukuran. Tambahkan angka bila bisa diukur.`])}
+    $("#reCheck").innerHTML=c.map(([k,t])=>`<div class="${k==="no"?"diff-bad":"hint"}">${k==="ok"?"✅":k==="no"?"⚠️":"💡"} ${esc(t)}</div>`).join("")};
+  $("#reHow").addEventListener("input",chk);chk();
+  document.querySelectorAll("#modal [data-st]").forEach(b=>b.onclick=()=>{const t=RESEP_STEP[+b.dataset.st][1],a=$("#reHow"),v=a.value.replace(/\s+$/,"");a.value=(v?v+"\n":"")+t;a.focus();
+    const sel=t.indexOf("…");if(sel>=0){const p=a.value.length-t.length+sel;a.setSelectionRange(p,p+1)}else a.setSelectionRange(a.value.length,a.value.length);chk()});
   document.querySelectorAll("#modal [data-tp]").forEach(b=>b.onclick=()=>{const t=RESEP_TPL[+b.dataset.tp];
     if($("#reHow").value.trim()&&$("#reHow").value.trim()!==t[2]&&!b.dataset.ok){b.dataset.ok=1;b.textContent="Ganti isi? Ketuk lagi";return}
-    $("#reHow").value=t[2];if(!$("#reRx").value.trim())$("#reRx").value=t[1];if(!$("#reServe").value.trim())$("#reServe").value=t[3];toast("Contoh dipasang. Sesuaikan dengan resep kafe, lalu Simpan.")});
+    $("#reHow").value=t[2];chk();if(!$("#reRx").value.trim())$("#reRx").value=t[1];if(!$("#reServe").value.trim())$("#reServe").value=t[3];toast("Contoh dipasang. Sesuaikan dengan resep kafe, lalu Simpan.")});
   $("#reCancel").onclick=()=>resepShow(id);
-  $("#reSave").onclick=()=>{const nh=$("#reHow").value.trim(),nr=$("#reRx").value.trim(),ns=$("#reServe").value.trim();if(nh===(m.how||"")&&nr===(m.rx||"")&&ns===(m.serve||""))return resepShow(id);
+  $("#reSave").onclick=()=>{if(!$("#reHow").value.trim()&&!b4save++){gOpen(true);return toast("Cara membuat masih kosong. Baca panduan atau pakai contoh dulu.")}if($("#reHow").value.includes("…")){$("#reHow").focus();return toast("Masih ada tanda … di cara membuat. Ganti dengan angka/isi yang benar.")}const nh=$("#reHow").value.trim(),nr=$("#reRx").value.trim(),ns=$("#reServe").value.trim();if(nh===(m.how||"")&&nr===(m.rx||"")&&ns===(m.serve||""))return resepShow(id);
     if(m.how||m.rx||m.serve)m.howPrev={how:m.how||"",rx:m.rx||"",serve:m.serve||"",by:m.howBy||"",at:m.howAt||""};m.how=$("#reHow").value.trim();m.rx=$("#reRx").value.trim();m.serve=$("#reServe").value.trim();m.howBy=me.name;m.howAt=new Date().toISOString();saveMenu();toast("Resep disimpan");resepShow(id)}}
 // ---------- timbang sisa kopi saat tutup shift ----------
 // Biji kopi (bahan satuan gram/kg yang ditandai "jenis kopi") wajib ditimbang sebelum shift malam ditutup.
