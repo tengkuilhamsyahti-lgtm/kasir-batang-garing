@@ -120,6 +120,15 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **Laporan:** tab Laporan menampilkan HPP, laba kotor, dan stok keluar hari ini. Rekap tutup shift (cetak dan WhatsApp) memuat HPP, laba kotor, stok keluar beserta sisanya, dan daftar bahan yang perlu dibeli.
 - **Spreadsheet:** sheet `Stok` (riwayat pergerakan), `Sisa Stok` (posisi stok terbaru), kolom HPP dan Laba kotor di `Transaksi`, `Detail Item`, dan `Shift`. Dashboard pemilik menampilkan HPP, laba kotor, dan stok menipis.
 
+## Timbang sisa kopi saat tutup shift
+
+- **Wajib timbang:** sebelum shift malam ditutup (bawaan: ditutup mulai jam 18.00 sampai 05.00), kasir harus menimbang sisa biji kopi. Tanpa timbangan, layar uang laci tidak muncul, jadi shift tidak bisa ditutup. Timbang semua biji yang sudah dibuka (hopper grinder, toples, kemasan terbuka) dengan wadah di-tare, ketik dalam gram; kemasan yang masih tersegel cukup dihitung jumlahnya. Seperti kas laci, angka sistem baru tampil setelah disimpan. Ada penjualan lagi setelah menimbang = wajib timbang ulang.
+- **Rumus:** *Seharusnya* = sisa timbangan terakhir + masuk/belanja − terjual (jumlah menu × gramasi) − konsumsi staf tercatat + refund − rusak tercatat ± hitung stok manual. **Selisih = ditimbang − seharusnya.** Minus berarti biji kopi terbuang, hilang, atau diminum tanpa dicatat; ditampilkan dalam gram, setara cangkir (÷ gramasi rata-rata), dan rupiah (harga beli per gram). Selisih dalam toleransi (bawaan 3% dari kopi terpakai, minimal 1 gramasi) = *Wajar*; lebih dari itu = *Kurang* atau *Lebih*. Timbangan pertama hanya jadi patokan awal. Setelah ditimbang, stok kopi di aplikasi disamakan dengan hasil timbangan (riwayat stok: *Timbang kopi*).
+- **Gramasi per menu:** semua menu kopi otomatis memakai **18 gram** (sekali, saat jenis kopi pertama ada). Menu yang memakai lebih sedikit diubah di **Stok → ☕ Timbang sisa kopi → Gramasi & aturan** (pilih jenis kopi + gram per menu). Gramasi ini sama dengan baris biji kopi di resep menu, jadi HPP dan stok ikut benar.
+- **Jenis kopi:** bahan bersatuan gram/kg dengan nama seperti *kopi, biji, beans, arabika, robusta, blend* otomatis dianggap jenis kopi; centang/hapus centang di Gramasi & aturan. Setiap jenis kopi ditimbang terpisah.
+- **Buka shift berikutnya:** muncul layar penuh *Perhitungan sisa biji kopi oleh shift tadi malam: 900 gram* yang harus diketuk **Oke, sudah sesuai**. Kalau keliru, **Hitung kembali**: hasilnya dicatat sebagai *Hitung ulang pagi* beserta selisihnya terhadap hitungan semalam.
+- **Laporan untuk pemilik:** tabel di Stok (7/30 hari, bulan ini, bulan lalu; ketuk baris untuk rincian per menu), rekap tutup shift, struk total, dan laporan WhatsApp tutup shift (dengan ⚠️ bila kopi berkurang lebih dari seharusnya). Aturan wajib (malam / setiap shift / tidak), jam shift malam, gramasi rata-rata, dan toleransi diatur di Gramasi & aturan.
+
 ## Uang diterima dengan nominal bebas
 
 - Di layar pembayaran tunai ada tombol cepat **Uang pas, Rp50.000, Rp100.000, …** dan tombol **Lainnya**.
