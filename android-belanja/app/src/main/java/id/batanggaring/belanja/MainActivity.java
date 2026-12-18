@@ -50,13 +50,39 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
 
-        if (saved != null) web.restoreState(saved);
+        if (webViewMajor() < MIN_WEBVIEW) showUpdateWebView();
+        else if (saved != null) web.restoreState(saved);
         else web.loadUrl(siteUrl);
+    }
+
+    // Halaman belanja memakai JavaScript modern (?. dan ??) yang baru ada di Chrome/WebView 80.
+    // HP lama yang WebView-nya belum diperbarui akan menampilkan layar kosong, jadi beri petunjuk.
+    static final int MIN_WEBVIEW = 80;
+
+    int webViewMajor() {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)")
+                    .matcher(WebSettings.getDefaultUserAgent(this));
+            return m.find() ? Integer.parseInt(m.group(1)) : 999;
+        } catch (Exception e) {
+            return 999;
+        }
+    }
+
+    void showUpdateWebView() {
+        String play = "https://play.google.com/store/apps/details?id=com.google.android.webview";
+        web.loadDataWithBaseURL(null, "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
+                + "<body style='font-family:sans-serif;background:#f8f3f1;color:#2b1a1c;display:grid;place-items:center;height:90vh;text-align:center;padding:0 16px'>"
+                + "<div><h2>Perbarui Android System WebView</h2><p>HP ini memakai WebView versi " + webViewMajor()
+                + ", terlalu lama untuk catatan belanja (perlu versi " + MIN_WEBVIEW + " ke atas).<br>Perbarui <b>Android System WebView</b> dan <b>Chrome</b> di Play Store, lalu buka aplikasi ini lagi.</p>"
+                + "<a style='display:inline-block;font-size:18px;padding:12px 24px;border-radius:12px;background:#7b1e2b;color:#fff;text-decoration:none' href='"
+                + play + "'>Buka Play Store</a></div>", "text/html", "utf-8", null);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (web != null && webViewMajor() < MIN_WEBVIEW) return;
         if (web != null) web.getSettings().setCacheMode(online() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
     }
 

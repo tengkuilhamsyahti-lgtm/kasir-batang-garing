@@ -19,6 +19,22 @@ adb logcat -c
 cek "APK terpasang" "adb install -r '$APK' >/dev/null"
 adb shell dumpsys package $PKG | grep -E "versionName|versionCode" | head -2
 
+# WebView bawaan emulator lama (mis. Android 7: versi 53) tidak bisa diperbarui dan terlalu tua untuk halaman belanja.
+# Di sana yang diuji: aplikasi menampilkan petunjuk "Perbarui Android System WebView", bukan layar kosong.
+WV=$(adb shell dumpsys webviewupdate 2>/dev/null | grep -m1 -o 'Current WebView package (name, version): ([^,]*, [0-9]*' | grep -o '[0-9]*$')
+[ -z "$WV" ] && WV=$(for w in com.google.android.webview com.android.webview com.android.chrome; do adb shell dumpsys package $w | grep -m1 -o 'versionName=[0-9]*' | grep -o '[0-9]*$'; done | sort -n | tail -1)
+echo "Versi WebView di emulator: $WV"
+if [ "${WV:-999}" -lt 80 ]; then
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  cek "WebView lama: muncul petunjuk Perbarui Android System WebView" "tunggu_teks 'Perbarui Android System WebView' 60 1-webview-lama"
+  layar 1-webview-lama
+  cek "Aplikasi berjalan" hidup
+  adb logcat -d > $OUT/logcat.txt
+  grep -A12 'FATAL EXCEPTION' $OUT/logcat.txt | head -40
+  cek "Tidak ada crash di logcat" "! grep -A2 'FATAL EXCEPTION' $OUT/logcat.txt | grep -q 'Process: $PKG'"
+  exit $gagal
+fi
+
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 cek "Halaman belanja tampil (layar Masuk staf / masuk akun)" "tunggu_teks 'Masuk\|Belanja' 90 1-buka"
 layar 1-buka
@@ -52,12 +68,6 @@ cek "Internet kembali: Coba lagi membuka halaman belanja" "tunggu_teks 'Masuk st
 layar 5-online-lagi
 
 adb logcat -d > $OUT/logcat.txt
-echo "--- versi WebView di emulator ---"
-for w in com.google.android.webview com.android.webview com.android.chrome; do
-  v=$(adb shell dumpsys package $w | grep -m1 versionName); [ -n "$v" ] && echo "$w $v"; done
-echo "--- pesan halaman (console) ---"
-grep -i "chromium.*console\|Uncaught\|SyntaxError" $OUT/logcat.txt | head -20
-echo "--- teks di layar pertama ---"
-grep -o 'text="[^"]\+"' $OUT/1-buka.xml | head -20
+grep -A12 'FATAL EXCEPTION' $OUT/logcat.txt | head -40
 cek "Tidak ada crash di logcat" "! grep -A2 'FATAL EXCEPTION' $OUT/logcat.txt | grep -q 'Process: $PKG'"
 exit $gagal
