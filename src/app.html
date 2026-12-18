@@ -458,6 +458,7 @@ td.r,th.r{text-align:right}
           <div><h1 id="storeName">Batang Garing Coffee</h1><div class="sub" id="today"></div></div>
           <div class="clock num" id="clock" aria-label="Jam sekarang"></div>
           <button class="netpill" id="netPill" role="status" title="Status internet"></button>
+          <button class="btn ghost sm" id="posResep" title="Buku resep: bahan, takaran & cara membuat semua menu">📖 Resep</button>
           <button class="btn ghost sm" id="posSeal" title="Cek keaslian struk pelanggan dengan nomor struk dan kode keaslian"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:-3px"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg> Cek struk</button>
           <button class="btn ghost sm" id="ordersBtn" title="Pesanan belum dibayar">Belum bayar<span class="badge" id="ordersCount" hidden>0</span></button>
           <button class="btn ghost sm" id="quickPrinter" title="Printer struk"><span class="status-dot" id="qpDot"></span><span id="qpText">Sambung printer</span></button>
@@ -2637,6 +2638,56 @@ function opnameForm(id){
 }
 const renderPosSoft=()=>{if(!$("#v-pos").hidden)renderPos()};
 
+// ---------- buku resep (semua akun): bahan + takaran dari resep menu, cara membuat & penyajian ditulis pemilik ----------
+// Tersimpan di data menu (m.how = langkah, m.rx = bahan tambahan non-stok, m.serve = penyajian), ikut tersinkron ke cloud.
+const RESEP_TPL=[
+  ["Es kopi susu","Es batu secukupnya (penuh gelas)","Giling biji kopi sesuai takaran, ratakan & tamping.\nEkstrak espresso double ±36 ml (25–30 detik).\nMasukkan gula aren/sirup ke gelas, lalu susu.\nIsi gelas dengan es batu sampai penuh.\nTuang espresso perlahan di atas es (terlihat lapisan).\nTutup, beri sedotan, sajikan.","Gelas plastik 16 oz. Aduk sebelum diminum."],
+  ["Americano","Air panas 92–96°C ±150 ml / air dingin + es","Giling biji kopi sesuai takaran, ratakan & tamping.\nEkstrak espresso double ±36 ml.\nPanas: isi cangkir dengan air panas, tuang espresso di atasnya.\nEs: isi gelas dengan es dan air dingin, tuang espresso di atasnya.","Cangkir 8 oz (panas) / gelas 12 oz (es)."],
+  ["Cappuccino / latte","","Giling biji kopi, ekstrak espresso double ke cangkir.\nPurge steam wand, steam susu dingin sampai 60–65°C (jangan mendidih).\nCappuccino: busa tebal ±1,5 cm. Latte: busa tipis ±0,5 cm.\nTuang susu ke espresso, buat latte art.\nLap & purge steam wand setelah dipakai.","Cangkir keramik 8 oz (cappuccino) / 12 oz (latte)."],
+  ["Manual brew (V60)","Air 92–94°C ±250 ml","Bilas kertas filter dengan air panas, buang airnya.\nGiling biji kopi medium-fine (±15 g untuk 225–250 ml).\nBloom: tuang 30–40 ml air, tunggu 30–40 detik.\nTuang sisa air memutar perlahan sampai total 225–250 ml.\nTotal waktu seduh 2:30–3:00 menit.","Sajikan di server + cangkir. Jelaskan asal biji ke tamu."],
+  ["Non kopi (matcha / coklat)","Air panas ±30 ml\nEs batu secukupnya","Larutkan bubuk dengan sedikit air panas sampai tidak bergerindil (kocok/whisk).\nMasukkan pemanis sesuai takaran.\nPanas: tambah susu yang sudah di-steam. Es: isi es, tuang susu dingin.\nTuang larutan bubuk di atasnya, aduk/sajikan berlapis.","Gelas 16 oz (es) / cangkir 12 oz (panas)."]];
+const resepQ=(q,u)=>`${fq(q)} ${u}`;
+let resepState={q:"",cat:"Semua"};
+function resepOpen(){const ms=menu.filter(m=>mDiv(m)==="Kafe"&&!m.item);if(!ms.length)return toast("Belum ada menu");
+  const cats=["Semua",...new Set(ms.map(m=>m.cat||"Lainnya"))],st=resepState;if(!cats.includes(st.cat))st.cat="Semua";
+  const list=ms.filter(m=>(st.cat==="Semua"||(m.cat||"Lainnya")===st.cat)&&(!st.q||m.name.toLowerCase().includes(st.q.toLowerCase()))).sort((a,b)=>(a.cat||"").localeCompare(b.cat||"")||a.name.localeCompare(b.name));
+  const done=ms.filter(m=>String(m.how||"").trim()).length;
+  modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">📖 Buku resep</h3><button class="btn ghost sm" data-close>Tutup</button></div>
+    <p class="hint" style="margin:0">Takaran bahan diambil dari resep menu (sama dengan yang memotong stok). ${done}/${ms.length} menu sudah punya cara membuat.</p>
+    <div class="field" style="margin:0"><input id="rsQ" placeholder="Cari menu…" value="${esc(st.q)}" autocomplete="off" aria-label="Cari resep"></div>
+    <div class="row" style="flex-wrap:wrap;gap:6px">${cats.map(c=>`<button class="btn ${c===st.cat?"primary":"ghost"} sm" data-rc="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;max-height:55vh;overflow:auto">${list.map(m=>{const kp=kopiBeans().some(b=>kopiG(m,b)>0);return `<button class="btn ghost" data-rm="${m.id}" style="text-align:left;display:block;padding:12px;min-height:64px"><b style="display:block">${esc(m.name)}</b><span class="hint">${kp?"☕ kopi":esc(m.cat||"")}${String(m.how||"").trim()?"":"<br><span class=\"diff-bad\">cara membuat belum diisi</span>"}</span></button>`}).join("")||`<p class="hint">Tidak ada menu yang cocok.</p>`}</div>`);
+  const sh=$("#modal .sheet");if(sh)sh.style.width="min(760px,100%)";
+  $("#rsQ").oninput=e=>{st.q=e.target.value;const pos=e.target.selectionStart;resepOpen();const i=$("#rsQ");i.focus();i.setSelectionRange(pos,pos)};
+  document.querySelectorAll("#modal [data-rc]").forEach(b=>b.onclick=()=>{st.cat=b.dataset.rc;resepOpen()});
+  document.querySelectorAll("#modal [data-rm]").forEach(b=>b.onclick=()=>resepShow(b.dataset.rm))}
+function resepShow(id){const m=menu.find(x=>x.id===id);if(!m)return resepOpen();const owner=me&&me.role==="owner";
+  const ing=(m.recipe||[]).map(r=>{const b=bahan.find(x=>x.id===r.b);return b?{n:b.name,q:resepQ(r.q,b.unit),kopi:kopiBeans().some(k=>k.id===b.id)}:null}).filter(Boolean);
+  const extra=String(m.rx||"").split("\n").map(x=>x.trim()).filter(Boolean),steps=String(m.how||"").split("\n").map(x=>x.trim()).filter(Boolean);
+  modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="btn ghost sm" id="rsBack">← Semua resep</button>${owner?`<button class="btn ghost sm" id="rsEdit">Ubah cara membuat</button>`:""}</div>
+    <div><h3 style="margin:0;font-size:24px">${esc(m.name)}</h3><p class="hint" style="margin:2px 0 0">${esc(m.cat||"")} · per 1 porsi</p></div>
+    <div class="panel" style="margin:0;padding:14px"><b>Bahan &amp; takaran</b>
+      ${ing.length||extra.length?`<div class="recap" style="margin-top:6px">${ing.map(i=>`<div><span>${i.kopi?"☕ ":""}${esc(i.n)}</span><b class="num">${esc(i.q)}</b></div>`).join("")}${extra.map(x=>`<div><span>${esc(x)}</span><span></span></div>`).join("")}</div>`:`<p class="hint">Belum ada bahan.${owner?" Isi takaran di Menu → Ubah → Resep per porsi.":""}</p>`}</div>
+    <div class="panel" style="margin:0;padding:14px"><b>Cara membuat</b>
+      ${steps.length?`<ol style="margin:8px 0 0;padding-left:22px;display:grid;gap:8px;font-size:16px">${steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:`<p class="hint">Belum diisi.${owner?" Ketuk <b>Ubah cara membuat</b>.":" Minta pemilik mengisinya."}</p>`}</div>
+    ${String(m.serve||"").trim()?`<div class="banner" style="font-size:15px;padding:12px 14px"><b>Penyajian:</b> ${esc(m.serve)}</div>`:""}
+    ${m.howBy?`<p class="hint" style="margin:0">Terakhir diubah ${esc(m.howBy)} · ${new Date(m.howAt).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}</p>`:""}`);
+  const sh=$("#modal .sheet");if(sh)sh.style.width="min(640px,100%)";
+  $("#rsBack").onclick=resepOpen;if($("#rsEdit"))$("#rsEdit").onclick=()=>resepEdit(id)}
+function resepEdit(id){const m=menu.find(x=>x.id===id);if(!m||!me||me.role!=="owner")return;
+  const ta=(i,v,r,ph)=>`<textarea id="${i}" rows="${r}" placeholder="${ph}" style="border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;width:100%;font:inherit;font-size:16px;color:inherit">${esc(v||"")}</textarea>`;
+  modal(`<h3>Ubah resep ${esc(m.name)}</h3>
+    <p class="hint" style="margin:0">Takaran bahan yang memotong stok (biji kopi, susu, sirup, cup) diubah di <b>Menu → Ubah → Resep per porsi</b>. Di sini untuk cara membuat yang dibaca barista.</p>
+    <div class="row" style="flex-wrap:wrap;gap:6px"><span class="hint">Pakai contoh:</span>${RESEP_TPL.map((t,i)=>`<button class="btn ghost sm" type="button" data-tp="${i}">${esc(t[0])}</button>`).join("")}</div>
+    <div class="field"><label for="reHow">Cara membuat (satu langkah per baris)</label>${ta("reHow",m.how,8,"mis. Giling 18 g biji kopi…")}</div>
+    <div class="field"><label for="reRx">Bahan tambahan yang tidak dihitung stok (satu per baris)</label>${ta("reRx",m.rx,3,"mis. Es batu penuh gelas")}</div>
+    <div class="field"><label for="reServe">Penyajian (gelas, garnish, catatan)</label><input id="reServe" value="${esc(m.serve||"")}" placeholder="mis. Gelas 16 oz, aduk sebelum disajikan"></div>
+    <div class="row"><button class="btn ghost" id="reCancel">Batal</button><button class="btn primary" id="reSave">Simpan resep</button></div>`);
+  document.querySelectorAll("#modal [data-tp]").forEach(b=>b.onclick=()=>{const t=RESEP_TPL[+b.dataset.tp];
+    if($("#reHow").value.trim()&&$("#reHow").value.trim()!==t[2]&&!b.dataset.ok){b.dataset.ok=1;b.textContent="Ganti isi? Ketuk lagi";return}
+    $("#reHow").value=t[2];if(!$("#reRx").value.trim())$("#reRx").value=t[1];if(!$("#reServe").value.trim())$("#reServe").value=t[3];toast("Contoh dipasang. Sesuaikan dengan resep kafe, lalu Simpan.")});
+  $("#reCancel").onclick=()=>resepShow(id);
+  $("#reSave").onclick=()=>{m.how=$("#reHow").value.trim();m.rx=$("#reRx").value.trim();m.serve=$("#reServe").value.trim();m.howBy=me.name;m.howAt=new Date().toISOString();saveMenu();toast("Resep disimpan");resepShow(id)}}
 // ---------- timbang sisa kopi saat tutup shift ----------
 // Biji kopi (bahan satuan gram/kg yang ditandai "jenis kopi") wajib ditimbang sebelum shift malam ditutup.
 // Seharusnya = sisa timbangan terakhir + masuk − terjual − konsumsi staf + refund − rusak ± hitung stok, semuanya dari riwayat stok
@@ -3241,7 +3292,7 @@ function sealModal(opt={}){
   $("#svGo").onclick=go;no.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();code.focus()}};code.onkeydown=e=>{if(e.key==="Enter")go()};no.focus();
   if($("#svScan"))$("#svScan").onclick=()=>camScan("#svScan","#svCam","#svVid",r=>{$("#svCam").hidden=true;show(r)},raw=>raw.startsWith("BGS1|")?sealVerify(raw):null,"QR ini bukan QR keaslian struk Batang Garing");
   if(opt.raw){const q=String(opt.raw).split("|");if(q[0]==="BGS1"){no.value=q[1]||"";code.value=q[3]||""}show(sealVerify(opt.raw))}}
-$("#sealCheck").onclick=()=>sealModal();$("#posSeal").onclick=()=>sealModal();
+$("#sealCheck").onclick=()=>sealModal();$("#posSeal").onclick=()=>sealModal();$("#posResep").onclick=()=>{resepState.q="";resepOpen()};
 // ---------- struk digital sebagai gambar JPEG ----------
 // Struk digambar ulang di kanvas dari teks struk yang sama dengan struk cetak (logo di atas), lalu disimpan sebagai JPEG.
 const loadImg=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{if(src!==LOGO){i.onerror=()=>res(null);i.src=LOGO}else res(null)};i.src=src});
