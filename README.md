@@ -122,7 +122,7 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 
 ## Buku resep
 
-- Tombol **📖 Resep** di atas layar kasir (semua akun, termasuk kasir/barista). Cari menu atau pilih kategori (Kopi, Non Kopi, dst.), ketuk menu untuk melihat **bahan & takaran per porsi**, **cara membuat** (langkah bernomor), dan **penyajian**. Menu yang belum diisi cara membuatnya ditandai.
+- Tombol **Resep** di menu samping (di bawah Konsumsi; di HP di bar bawah) (semua akun, termasuk kasir/barista). Cari menu atau pilih kategori (Kopi, Non Kopi, dst.), ketuk menu untuk melihat **bahan & takaran per porsi**, **cara membuat** (langkah bernomor), dan **penyajian**. Menu yang belum diisi cara membuatnya ditandai.
 - **Takaran bahan** otomatis diambil dari *Resep per porsi* di Menu (yang juga memotong stok & dipakai gramasi timbang kopi), jadi angka di buku resep selalu sama dengan hitungan stok.
 - **Pemilik** mengisi lewat **Ubah cara membuat**: langkah (satu per baris), bahan tambahan yang tidak dihitung stok (mis. es batu, air panas), dan penyajian. Ada contoh siap pakai (Es kopi susu, Americano, Cappuccino/latte, Manual brew V60, Non kopi) yang tinggal disesuaikan. Tersimpan di data menu dan ikut sinkron ke cloud/perangkat lain.
 

@@ -446,6 +446,7 @@ td.r,th.r{text-align:right}
     <button class="nav" data-view="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>Stok</button>
     <button class="nav" data-view="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Laporan</button>
     <button class="nav navkons" id="konsBtn" title="Konsumsi staf: menu untuk owner atau pegawai, tidak dibayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v3M10 2v3M14 2v3"/></svg>Konsumsi</button>
+    <button class="nav" id="resepBtn" title="Buku resep: bahan, takaran &amp; cara membuat semua menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M19 17v4H6a2 2 0 0 1 0-4"/><path d="M9 7h6M9 11h4"/></svg>Resep</button>
     <button class="nav" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Atur</button>
     <button class="nav" id="meBtn" aria-label="Akun dan shift"><span class="avatar sm" id="meAv">?</span><span id="meName">Shift</span></button>
   </nav>
@@ -458,7 +459,6 @@ td.r,th.r{text-align:right}
           <div><h1 id="storeName">Batang Garing Coffee</h1><div class="sub" id="today"></div></div>
           <div class="clock num" id="clock" aria-label="Jam sekarang"></div>
           <button class="netpill" id="netPill" role="status" title="Status internet"></button>
-          <button class="btn ghost sm" id="posResep" title="Buku resep: bahan, takaran & cara membuat semua menu">📖 Resep</button>
           <button class="btn ghost sm" id="posSeal" title="Cek keaslian struk pelanggan dengan nomor struk dan kode keaslian"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:-3px"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg> Cek struk</button>
           <button class="btn ghost sm" id="ordersBtn" title="Pesanan belum dibayar">Belum bayar<span class="badge" id="ordersCount" hidden>0</span></button>
           <button class="btn ghost sm" id="quickPrinter" title="Printer struk"><span class="status-dot" id="qpDot"></span><span id="qpText">Sambung printer</span></button>
@@ -3292,7 +3292,7 @@ function sealModal(opt={}){
   $("#svGo").onclick=go;no.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();code.focus()}};code.onkeydown=e=>{if(e.key==="Enter")go()};no.focus();
   if($("#svScan"))$("#svScan").onclick=()=>camScan("#svScan","#svCam","#svVid",r=>{$("#svCam").hidden=true;show(r)},raw=>raw.startsWith("BGS1|")?sealVerify(raw):null,"QR ini bukan QR keaslian struk Batang Garing");
   if(opt.raw){const q=String(opt.raw).split("|");if(q[0]==="BGS1"){no.value=q[1]||"";code.value=q[3]||""}show(sealVerify(opt.raw))}}
-$("#sealCheck").onclick=()=>sealModal();$("#posSeal").onclick=()=>sealModal();$("#posResep").onclick=()=>{resepState.q="";resepOpen()};
+$("#sealCheck").onclick=()=>sealModal();$("#posSeal").onclick=()=>sealModal();$("#resepBtn").onclick=()=>{if(!me)return;resepState.q="";resepOpen()};
 // ---------- struk digital sebagai gambar JPEG ----------
 // Struk digambar ulang di kanvas dari teks struk yang sama dengan struk cetak (logo di atas), lalu disimpan sebagai JPEG.
 const loadImg=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{if(src!==LOGO){i.onerror=()=>res(null);i.src=LOGO}else res(null)};i.src=src});
