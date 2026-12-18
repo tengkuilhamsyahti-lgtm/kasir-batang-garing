@@ -675,7 +675,7 @@ td.r,th.r{text-align:right}
         <thead><tr><th>Bahan</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Rata-rata / hari</th><th>Hari paling ramai</th><th class="r">Cukup untuk</th><th>Saran belanja</th></tr></thead>
         <tbody id="flowRows"></tbody></table></div>
       <div class="panel table-wrap" id="kopiPanel" hidden><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:8px"><h3 style="margin:0;font-size:16px">☕ Timbang sisa kopi</h3>
-        <div class="row" style="gap:8px;flex:0 0 auto;flex-wrap:wrap"><select id="kopiRange" style="width:auto;min-width:150px;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="7">7 hari terakhir</option><option value="30">30 hari terakhir</option><option value="month">Bulan ini</option><option value="lastmonth">Bulan lalu</option></select><button class="btn ghost sm" id="kopiSet">Gramasi &amp; aturan</button><button class="btn primary sm" id="kopiNow">Timbang sekarang</button></div></div>
+        <div class="row" style="gap:8px;flex:0 0 auto;flex-wrap:wrap"><select id="kopiRange" style="width:auto;min-width:150px;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px"><option value="7">7 hari terakhir</option><option value="30">30 hari terakhir</option><option value="month">Bulan ini</option><option value="lastmonth">Bulan lalu</option></select><button class="btn ghost sm" id="kopiWaste">Catat terbuang</button><button class="btn ghost sm" id="kopiSet">Gramasi &amp; aturan</button><button class="btn primary sm" id="kopiNow">Timbang sekarang</button></div></div>
         <p class="hint" style="margin:4px 0 12px" id="kopiRule"></p>
         <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Kopi terpakai tercatat</div><div class="v num" id="kKopiUsed">0 g</div></div><div class="kpi" title="Ditimbang − seharusnya. Minus = terbuang, hilang, atau diminum tanpa dicatat."><div class="l">Selisih timbangan</div><div class="v num" id="kKopiLoss">0 g</div></div><div class="kpi"><div class="l">Setara cangkir</div><div class="v num" id="kKopiCups">0</div></div><div class="kpi"><div class="l">Nilai selisih</div><div class="v num" id="kKopiVal">Rp0</div></div></div>
         <table><thead><tr><th>Waktu</th><th>Kopi</th><th>Oleh</th><th class="r">Awal</th><th class="r">Masuk</th><th class="r">Terjual</th><th class="r">Staf</th><th class="r">Seharusnya</th><th class="r">Ditimbang</th><th class="r">Bungkus dibuka</th><th class="r">Selisih</th><th>Status</th></tr></thead><tbody id="kopiRows"></tbody></table></div>
@@ -2567,12 +2567,14 @@ function renderStock(){
   $("#kBahan").textContent=list.length;$("#kLow").textContent=list.filter(isLow).length;
   $("#kStockVal").textContent=rp(list.reduce((a,b)=>a+Math.max(0,b.stock)*b.cost,0));
   $("#kUsedVal").textContent=rp(list.reduce((a,b)=>a+(used[b.id]||0)*b.cost,0));
-  $("#bahanRows").innerHTML=list.map(b=>`<tr><td><b>${esc(b.name)}</b><div class="hint">min. ${fq(b.min)} ${esc(b.unit)}${b.menu?" · dijual langsung":""}</div></td><td class="r num">${fq(b.stock)} ${esc(b.unit)}${packOf(b)?`<div class="hint">${esc(stockSplit(b))}</div>`:""}</td><td class="r num">${fq(used[b.id]||0)} ${esc(b.unit)}</td>
+  const kIds=new Set(kopiBeans().map(b=>b.id));
+  $("#bahanRows").innerHTML=list.map(b=>{const kp=kIds.has(b.id);return `<tr><td><b>${esc(b.name)}</b>${kp?` <span class="pill ok">☕ ditimbang tiap tutup shift</span>`:""}<div class="hint">min. ${fq(b.min)} ${esc(b.unit)}${b.menu?" · dijual langsung":""}</div>${kp?kopiRowInfo(b):""}</td><td class="r num">${fq(b.stock)} ${esc(b.unit)}${packOf(b)?`<div class="hint">${esc(stockSplit(b))}</div>`:""}</td><td class="r num">${fq(used[b.id]||0)} ${esc(b.unit)}${kp?kopiLossToday(b):""}</td>
     <td class="r num">${rpu(b.cost)} / ${esc(b.unit)}</td><td class="r num">${rp(Math.max(0,b.stock)*b.cost)}</td><td>${stockPill(b)}</td>
-    <td class="r" style="white-space:nowrap"><button class="btn ghost sm" data-in="${b.id}">Masuk</button>${owner?` <button class="btn ghost sm" data-op="${b.id}">Hitung</button> <button class="btn ghost sm" data-eb="${b.id}">Ubah</button>`:""}</td></tr>`).join("")
+    <td class="r" style="white-space:nowrap"><button class="btn ghost sm" data-in="${b.id}">Masuk</button>${kp?` <button class="btn ghost sm" data-kb="${b.id}">Terbuang</button>`:""}${owner?` <button class="btn ghost sm" data-op="${b.id}">${kp?"Timbang":"Hitung"}</button> <button class="btn ghost sm" data-eb="${b.id}">Ubah</button>`:""}</td></tr>`}).join("")
     ||`<tr><td colspan="7" class="hint" style="padding:24px 8px">${ic?`Belum ada barang ice cream. ${owner?"Cara tercepat: buka <b>Menu → Ice Cream → + Tambah menu</b>, centang <b>Stok dihitung per barang</b>, lalu isi stok tersedia. Bahan seperti es krim literan atau cone bisa ditambah lewat <b>+ Tambah barang</b>.":"Minta pemilik menambahkan barang."}`:`Belum ada bahan. ${owner?"Ketuk <b>+ Tambah bahan</b>, misalnya Biji kopi (gram), Susu UHT (ml), Gula aren (ml), Cup plastik (pcs).":"Minta pemilik menambahkan bahan."}`}</td></tr>`;
   $("#bahanRows").querySelectorAll("[data-in]").forEach(x=>x.onclick=()=>stockInForm(x.dataset.in));
-  $("#bahanRows").querySelectorAll("[data-op]").forEach(x=>x.onclick=()=>opnameForm(x.dataset.op));
+  $("#bahanRows").querySelectorAll("[data-op]").forEach(x=>x.onclick=()=>kIds.has(x.dataset.op)?kopiWeighForm(openShift(),null,{only:x.dataset.op}):opnameForm(x.dataset.op));
+  $("#bahanRows").querySelectorAll("[data-kb]").forEach(x=>x.onclick=()=>kopiWasteForm(x.dataset.kb));
   $("#bahanRows").querySelectorAll("[data-eb]").forEach(x=>x.onclick=()=>bahanForm(x.dataset.eb));
   renderFlow(list);renderKopi();
   const t=x=>new Date(x).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
@@ -2637,6 +2639,9 @@ function bahanForm(id){
     <div class="form-grid">${id?"":`<div class="field"><label for="bStock">Stok sekarang (<span class="bu">${esc(b.unit)}</span>)</label><input id="bStock" inputmode="decimal" placeholder="mis. 2000"></div>`}
     <div class="field"><label for="bMin">Batas stok menipis (<span class="bu">${esc(b.unit)}</span>)</label><input id="bMin" inputmode="decimal" value="${b.min??""}" placeholder="mis. 300"></div></div>
     <div class="field"><label for="bDiv">Bagian</label><select id="bDiv">${DIVS.map(d=>`<option ${d===bDiv(b)?"selected":""}>${d}</option>`).join("")}</select></div>
+    <div id="bKopiBox" class="panel" style="margin:0;padding:12px 14px;display:grid;gap:8px"><label class="hint" style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" id="bKopi" style="width:auto"> ☕ Biji kopi: wajib ditimbang saat tutup shift</label>
+      <div class="field" id="bTareF"><label for="bTare">Berat toples/wadah (gram, opsional)</label><input id="bTare" inputmode="decimal" value="${+b.tare?String(b.tare).replace(".",","):""}" placeholder="0 = staf tare timbangan sendiri"></div>
+      <p class="hint" style="margin:0">Isi per kemasan wajib benar (mis. 1000 gram) supaya bungkus baru yang dibuka bisa dihitung otomatis.</p></div>
     <div class="recap"><div><span>Harga per satuan</span><span id="bCost">-</span></div></div>
     ${id?`<p class="hint">Untuk mengubah jumlah stok, pakai tombol Masuk atau Hitung di daftar bahan agar tercatat di riwayat.</p>`:""}
     <p class="err" id="bErr"></p>
@@ -2645,11 +2650,15 @@ function bahanForm(id){
   const cost=()=>{const pp=+String($("#bPackPrice").value).replace(/\D/g,""),pk=num($("#bPack").value);return pp&&pk?pp/pk:0};
   const upd=()=>{document.querySelectorAll(".bu").forEach(x=>x.textContent=$("#bUnit").value||"satuan");const c=cost();$("#bCost").textContent=c?rpu(c)+" / "+($("#bUnit").value||"satuan"):"-"};
   ["#bUnit","#bPackPrice","#bPack"].forEach(k=>$(k).oninput=upd);upd();
+  const kG=()=>{const t={name:$("#bName").value,unit:$("#bUnit").value,div:$("#bDiv").value};return gUnit(t)&&t.div==="Kafe"},kD=b.kopi??(id?kopiBeanGuess(b):null);
+  const kUp=()=>{$("#bKopiBox").hidden=!kG();if(kD==null&&!$("#bKopi").dataset.touched)$("#bKopi").checked=kopiBeanGuess({name:$("#bName").value});$("#bTareF").hidden=!$("#bKopi").checked};
+  $("#bKopi").checked=!!kD;$("#bKopi").onchange=()=>{$("#bKopi").dataset.touched=1;kUp()};["#bName","#bUnit","#bDiv"].forEach(k=>$(k).addEventListener("input",kUp));$("#bDiv").addEventListener("change",kUp);kUp();
   $("#bSave").onclick=()=>{const name=$("#bName").value.trim(),unit=$("#bUnit").value.trim()||"pcs",c=cost();
     if(!name)return $("#bErr").textContent="Nama bahan wajib diisi";
     if(!c)return $("#bErr").textContent="Isi harga beli dan isi per kemasan untuk menghitung HPP";
     if(bahan.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()))return $("#bErr").textContent="Nama bahan sudah ada";
     const v={name,unit,pack:num($("#bPack").value),packPrice:+String($("#bPackPrice").value).replace(/\D/g,""),cost:c,min:num($("#bMin").value),div:$("#bDiv").value};
+    if(kG()){v.kopi=$("#bKopi").checked;const t=num($("#bTare").value);if(v.kopi&&t)v.tare=t;else if(b)delete b.tare;if(v.kopi&&!(v.pack>1))return $("#bErr").textContent="Biji kopi: isi per kemasan wajib diisi (mis. 1000)"}
     if(id){Object.assign(b,v)}else{const nb={id:uid(),...v,stock:r3(num($("#bStock").value))};bahan.push(nb);if(nb.stock)addMove(nb,nb.stock,"Stok awal","",c)}
     saveBahan();closeModal();renderStock();toast(`${name} disimpan`)};
   if(id)$("#bDel").onclick=()=>{const used=menu.filter(m=>(m.recipe||[]).some(r=>r.b===id));
@@ -2761,14 +2770,18 @@ const kopiCups=g=>fq(Math.round(Math.abs(g)/kopiDefG()*10)/10);
 const gTxt=g=>fq(Math.round(g*10)/10)+" g";
 const sgTxt=g=>(g>0?"+":g<0?"−":"")+gTxt(Math.abs(g));
 function kopiWeighForm(s,then,o={}){
-  const beans=kopiBeans();if(!beans.length)return toast("Belum ada jenis kopi. Pemilik bisa menandainya di Stok → Timbang sisa kopi → Gramasi & aturan");
+  const beans=kopiBeans().filter(b=>!o.only||b.id===o.only);if(!beans.length)return toast("Belum ada jenis kopi. Pemilik bisa menandainya di Stok → Timbang sisa kopi → Gramasi & aturan");
   modal(`<h3>☕ Timbang sisa kopi</h3>
     <p class="hint">${o.recount?"<b>Hitung kembali sisa kopi semalam.</b> ":then?"<b>Wajib sebelum tutup shift.</b> ":""}Kumpulkan semua biji kopi yang <b>sudah dibuka</b> (isi hopper grinder, toples, bungkus terbuka) lalu timbang, ketik dalam <b>gram</b>. Bungkus yang masih tersegel cukup dihitung jumlahnya. Angka dari sistem baru ditampilkan setelah disimpan.</p>
     ${beans.map(b=>{const p=packOf(b),u=gUnit(b);return `<div class="panel" style="padding:12px 14px;display:grid;gap:8px;margin:0 0 10px"><b>${esc(b.name)}</b><div class="form-grid">
       <div class="field"><label for="kwW${b.id}">${p?"Biji yang sudah terbuka, di timbangan (gram)":"Berat kopi di timbangan (gram)"}</label><input id="kwW${b.id}" data-kw="${b.id}" inputmode="decimal" placeholder="mis. 450"><span class="hint">${+b.tare>0?`Timbang bersama toplesnya. Berat toples ${gTxt(+b.tare)} dikurangi otomatis.`:"Tare (nolkan) timbangan dengan wadah kosong dulu."}</span></div>
       ${p?`<div class="field"><label for="kwS${b.id}">Bungkus utuh yang masih tersegel</label><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" type="button" data-kd="${b.id}" data-v="-1" aria-label="Kurangi">−</button><input id="kwS${b.id}" data-ks="${b.id}" inputmode="numeric" placeholder="0" style="text-align:center"><button class="btn ghost sm" type="button" data-kd="${b.id}" data-v="1" aria-label="Tambah">+</button></div><span class="hint">Cukup dihitung, tidak ditimbang (1 bungkus = ${gTxt(p*u)}). Bungkus yang baru dibuka tidak perlu dicatat: aplikasi menghitungnya sendiri.</span></div>`:""}</div></div>`}).join("")}
+    <p class="hint" style="margin:0">Ada kopi yang dibuang (kalibrasi grinder, shot gagal, tumpah) dan belum dicatat? <button class="linkbtn" type="button" id="kwWaste" style="display:inline;padding:0">Catat terbuang dulu</button> supaya tidak dihitung sebagai kopi hilang.</p>
     <p class="err" id="kwErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="kwGo">Simpan timbangan${o.recount?" &amp; lanjut":then?" &amp; lanjut tutup shift":""}</button></div>`);
   $("#modal [data-kw]").focus();
+  $("#kwWaste").onclick=()=>{const back=()=>kopiWeighForm(s,then,o);if(beans.length===1){kopiWasteForm(beans[0].id);const g=$("#kxGo"),f=g.onclick;g.onclick=()=>{f();if(!$("#kxErr"))back()};$("#modal [data-close]").onclick=back;return}
+    modal(`<h3>Kopi mana yang terbuang?</h3><div class="row" style="flex-wrap:wrap">${beans.map(b=>`<button class="btn ghost" data-w="${b.id}">${esc(b.name)}</button>`).join("")}<button class="btn ghost" id="kwBack">Kembali</button></div>`);$("#kwBack").onclick=back;
+    document.querySelectorAll("#modal [data-w]").forEach(x=>x.onclick=()=>{kopiWasteForm(x.dataset.w);const g=$("#kxGo"),f=g.onclick;g.onclick=()=>{f();if(!$("#kxErr"))back()};$("#modal [data-close]").onclick=back})};
   document.querySelectorAll("#modal [data-kd]").forEach(x=>x.onclick=()=>{const i=$(`[data-ks="${x.dataset.kd}"]`);i.value=Math.max(0,(Math.floor(num(i.value||"0"))||0)+ +x.dataset.v)});
   const netOf=b=>r3(Math.max(0,num($(`[data-kw="${b.id}"]`).value)-(+b.tare||0)));
   $("#kwGo").onclick=()=>{
@@ -2810,6 +2823,27 @@ function kopiWaLines(s){if(!s.kopi||!s.kopi.rows.length)return[];
     ...(r.sealed!=null&&r.pg!==0&&r.sealed!==undefined?[`  sisa: ${r.sealed} bungkus tersegel + ${gTxt(r.openG||0)} terbuka${r.opened!=null&&r.opened>=0?` · ${r.opened} bungkus baru dibuka`:""}`]:[]),...(r.flag?[`  ⚠️ ${r.flag}`]:[]),
     ...(r.first?[]:[`  awal ${gTxt(r.awal)}${r.masuk?` + masuk ${gTxt(r.masuk)}`:""} − terjual ${gTxt(r.terjual)}${r.konsumsi?` − staf ${gTxt(r.konsumsi)}`:""}${r.refund?` + refund ${gTxt(r.refund)}`:""}${r.rusak?` − rusak ${gTxt(r.rusak)}`:""}${r.koreksi?` ± hitung stok ${sgTxt(r.koreksi)}`:""}`])]),
     ...(s.kopi.rows.some(r=>r.stat==="Kurang")?[`⚠️ Kopi berkurang lebih dari seharusnya: kemungkinan terbuang, hilang, atau diminum tanpa dicatat.`]:[]),``]}
+// info di baris bahan kopi (halaman Stok): timbangan terakhir & selisih hari ini
+function kopiRowInfo(b){const m=kopiWeighs().filter(x=>x.bahan===b.id).slice(-1)[0];
+  if(!m)return `<div class="hint">Belum pernah ditimbang${packOf(b)?"":` · <span class="diff-bad">isi per kemasan belum diisi</span>`}</div>`;
+  const k=m.kopi,t=new Date(m.time).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+  return `<div class="hint">Timbang terakhir ${t} (${esc(m.by||"-")}): ${k.noSeal?"":`${k.sealed} bungkus + `}${gTxt(k.openG)}${k.first?" · patokan awal":` · selisih <span class="${k.stat==="Kurang"?"diff-bad":""}">${sgTxt(m.selisih)}</span>`}${k.opened>0?` · ${k.opened} bungkus dibuka`:""}</div>`}
+function kopiLossToday(b){const d=new Date(new Date().toDateString()),u=gUnit(b);
+  const w=moves.filter(m=>m.bahan===b.id&&new Date(m.time)>=d&&m.type==="Rusak / terbuang").reduce((a,m)=>a-m.qty,0)*u,
+    l=kopiWeighs().filter(m=>m.bahan===b.id&&new Date(m.time)>=d&&!m.kopi.first).reduce((a,m)=>a+m.selisih,0);
+  return (w?`<div class="hint">terbuang dicatat ${gTxt(w)}</div>`:"")+(l?`<div class="hint ${l<0?"diff-bad":""}">selisih timbang ${sgTxt(l)}</div>`:"")}
+// catat kopi terbuang (kalibrasi grinder, shot gagal, tumpah): kasir boleh. Yang dicatat tidak dihitung sebagai selisih.
+function kopiWasteForm(id){const b=bahan.find(x=>x.id===id);if(!b)return;const u=gUnit(b),R=["Kalibrasi grinder / dial-in","Shot gagal / dibuang","Tumpah / jatuh","Biji rusak / apek","Lainnya"];
+  modal(`<h3>☕ Catat kopi terbuang</h3><p class="hint">${esc(b.name)}. Catat setiap biji/bubuk yang dibuang supaya tidak terhitung sebagai kopi hilang saat timbang tutup shift.</p>
+    <div class="row" id="kxQ" style="flex-wrap:wrap;gap:8px">${[9,18,36,50].map(g=>`<button class="btn ghost sm" type="button" data-g="${g}">${g} g</button>`).join("")}</div>
+    <div class="form-grid"><div class="field"><label for="kxG">Berat terbuang (gram)</label><input id="kxG" inputmode="decimal" placeholder="mis. 18"></div>
+    <div class="field"><label for="kxR">Alasan</label><select id="kxR">${R.map(r=>`<option>${r}</option>`).join("")}</select></div></div>
+    <div class="field"><label for="kxN">Keterangan (opsional)</label><input id="kxN" placeholder="mis. ganti biji baru, grind terlalu halus"></div>
+    <p class="err" id="kxErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="kxGo">Simpan</button></div>`);
+  $("#kxG").focus();$("#kxQ").querySelectorAll("[data-g]").forEach(x=>x.onclick=()=>{$("#kxG").value=x.dataset.g});
+  $("#kxGo").onclick=()=>{const g=num($("#kxG").value);if(!(g>0))return $("#kxErr").textContent="Isi beratnya dalam gram";if(g>2000)return $("#kxErr").textContent="Terlalu besar, cek lagi (gram)";
+    b.stock=r3(b.stock-g/u);fixSealed(b);saveBahan();addMove(b,-g/u,"Rusak / terbuang",$("#kxR").value+($("#kxN").value.trim()?" · "+$("#kxN").value.trim():""));
+    closeModal();if(!$("#v-stock").hidden)renderStock();renderPosSoft();toast(`Kopi terbuang ${gTxt(g)} dicatat`)}}
 // ---------- panel timbang kopi di halaman Stok (pemilik) ----------
 const kopiWeighs=()=>moves.filter(m=>m.type==="Timbang kopi"&&m.kopi);
 function renderKopi(){const P=$("#kopiPanel");if(!P)return;const owner=me&&me.role==="owner";P.hidden=!owner||div!=="Kafe";if(P.hidden)return;
@@ -2890,7 +2924,8 @@ function kopiMorning(sh,next){const prev=shifts.filter(x=>x.end&&x.id!==sh.id).s
 }
 function kopiAturInfo(){const beans=kopiBeans();$("#kopiAturInfo").innerHTML=beans.length?`Kasir ${esc(kopiModeTxt())}. Jenis kopi: <b>${beans.map(b=>esc(b.name)+(+b.tare?` (toples ${gTxt(+b.tare)})`:"")).join(", ")}</b>. Gramasi rata-rata ${kopiDefG()} g, toleransi ${fq(kopiTolPct())}%. Bungkus baru yang dibuka dihitung otomatis dari jumlah bungkus tersegel.`:`Belum ada jenis kopi. Tambah bahan biji kopi bersatuan <b>gram</b> di Stok, isi <b>isi per kemasan</b> (mis. 1000 g), lalu atur di sini.`}
 $("#kopiAtur").onclick=kopiSetForm;$("#kopiAturLap").onclick=()=>{div="Kafe";show("stock");setTimeout(()=>$("#kopiPanel").scrollIntoView({behavior:"smooth"}),100)};
-$("#kopiRange").onchange=renderKopi;$("#kopiSet").onclick=kopiSetForm;$("#kopiNow").onclick=()=>kopiWeighForm(openShift(),null);
+$("#kopiRange").onchange=renderKopi;$("#kopiWaste").onclick=()=>{const bs=kopiBeans();if(!bs.length)return toast("Belum ada jenis kopi");if(bs.length===1)return kopiWasteForm(bs[0].id);
+  modal(`<h3>Kopi mana yang terbuang?</h3><div class="row" style="flex-wrap:wrap">${bs.map(b=>`<button class="btn ghost" data-w="${b.id}">${esc(b.name)}</button>`).join("")}</div>`);document.querySelectorAll("#modal [data-w]").forEach(x=>x.onclick=()=>kopiWasteForm(x.dataset.w))};$("#kopiSet").onclick=kopiSetForm;$("#kopiNow").onclick=()=>kopiWeighForm(openShift(),null);
 
 // ---------- pengeluaran & WhatsApp ----------
 // kategori pengeluaran per kelompok (sama dengan belanja/index.html). Nama kategori lama tetap ada supaya data lama tetap masuk kelompoknya.
