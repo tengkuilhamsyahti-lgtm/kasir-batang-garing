@@ -2749,23 +2749,24 @@ function resepOpen(){const ms=menu.filter(m=>mDiv(m)==="Kafe"&&!m.item);if(!ms.l
   $("#rsQ").oninput=e=>{st.q=e.target.value;const pos=e.target.selectionStart;resepOpen();const i=$("#rsQ");i.focus();i.setSelectionRange(pos,pos)};
   document.querySelectorAll("#modal [data-rc]").forEach(b=>b.onclick=()=>{st.cat=b.dataset.rc;resepOpen()});
   document.querySelectorAll("#modal [data-rm]").forEach(b=>b.onclick=()=>resepShow(b.dataset.rm))}
-function resepShow(id){const m=menu.find(x=>x.id===id);if(!m)return resepOpen();const owner=me&&me.role==="owner";
+function resepShow(id){const m=menu.find(x=>x.id===id);if(!m)return resepOpen();const owner=me&&me.role==="owner",canEdit=!!me;
   const ing=(m.recipe||[]).map(r=>{const b=bahan.find(x=>x.id===r.b);return b?{n:b.name,q:resepQ(r.q,b.unit),kopi:kopiBeans().some(k=>k.id===b.id)}:null}).filter(Boolean);
   const extra=String(m.rx||"").split("\n").map(x=>x.trim()).filter(Boolean),steps=String(m.how||"").split("\n").map(x=>x.trim()).filter(Boolean);
-  modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="btn ghost sm" id="rsBack">← Semua resep</button>${owner?`<button class="btn ghost sm" id="rsEdit">Ubah cara membuat</button>`:""}</div>
+  modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="btn ghost sm" id="rsBack">← Semua resep</button>${canEdit?`<button class="btn ghost sm" id="rsEdit">${String(m.how||"").trim()?"Ubah cara membuat":"Tulis cara membuat"}</button>`:""}</div>
     <div><h3 style="margin:0;font-size:24px">${esc(m.name)}</h3><p class="hint" style="margin:2px 0 0">${esc(m.cat||"")} · per 1 porsi</p></div>
     <div class="panel" style="margin:0;padding:14px"><b>Bahan &amp; takaran</b>
       ${ing.length||extra.length?`<div class="recap" style="margin-top:6px">${ing.map(i=>`<div><span>${i.kopi?"☕ ":""}${esc(i.n)}</span><b class="num">${esc(i.q)}</b></div>`).join("")}${extra.map(x=>`<div><span>${esc(x)}</span><span></span></div>`).join("")}</div>`:`<p class="hint">Belum ada bahan.${owner?" Isi takaran di Menu → Ubah → Resep per porsi.":""}</p>`}</div>
     <div class="panel" style="margin:0;padding:14px"><b>Cara membuat</b>
-      ${steps.length?`<ol style="margin:8px 0 0;padding-left:22px;display:grid;gap:8px;font-size:16px">${steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:`<p class="hint">Belum diisi.${owner?" Ketuk <b>Ubah cara membuat</b>.":" Minta pemilik mengisinya."}</p>`}</div>
+      ${steps.length?`<ol style="margin:8px 0 0;padding-left:22px;display:grid;gap:8px;font-size:16px">${steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:`<p class="hint">Belum diisi. Ketuk <b>Tulis cara membuat</b> di atas.</p>`}</div>
     ${String(m.serve||"").trim()?`<div class="banner" style="font-size:15px;padding:12px 14px"><b>Penyajian:</b> ${esc(m.serve)}</div>`:""}
-    ${m.howBy?`<p class="hint" style="margin:0">Terakhir diubah ${esc(m.howBy)} · ${new Date(m.howAt).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}</p>`:""}`);
+    ${m.howBy?`<p class="hint" style="margin:0">Terakhir diubah ${esc(m.howBy)} · ${new Date(m.howAt).toLocaleString("id-ID",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}${owner&&m.howPrev?` · <button class="linkbtn" id="rsUndo" style="display:inline;padding:0">Kembalikan versi sebelumnya (${esc(m.howPrev.by||"-")})</button>`:""}</p>`:""}`);
   const sh=$("#modal .sheet");if(sh)sh.style.width="min(640px,100%)";
-  $("#rsBack").onclick=resepOpen;if($("#rsEdit"))$("#rsEdit").onclick=()=>resepEdit(id)}
-function resepEdit(id){const m=menu.find(x=>x.id===id);if(!m||!me||me.role!=="owner")return;
+  $("#rsBack").onclick=resepOpen;if($("#rsEdit"))$("#rsEdit").onclick=()=>resepEdit(id);
+  if($("#rsUndo"))$("#rsUndo").onclick=()=>{const p=m.howPrev;Object.assign(m,{how:p.how,rx:p.rx,serve:p.serve,howBy:p.by,howAt:p.at});delete m.howPrev;saveMenu();toast("Versi sebelumnya dikembalikan");resepShow(id)}}
+function resepEdit(id){const m=menu.find(x=>x.id===id);if(!m||!me)return;
   const ta=(i,v,r,ph)=>`<textarea id="${i}" rows="${r}" placeholder="${ph}" style="border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;width:100%;font:inherit;font-size:16px;color:inherit">${esc(v||"")}</textarea>`;
   modal(`<h3>Ubah resep ${esc(m.name)}</h3>
-    <p class="hint" style="margin:0">Takaran bahan yang memotong stok (biji kopi, susu, sirup, cup) diubah di <b>Menu → Ubah → Resep per porsi</b>. Di sini untuk cara membuat yang dibaca barista.</p>
+    <p class="hint" style="margin:0">Tulis seperti mengajari barista baru. Takaran bahan yang memotong stok (biji kopi, susu, sirup, cup) hanya bisa diubah pemilik di <b>Menu → Ubah → Resep per porsi</b>. Nama Anda tercatat sebagai pengubah, dan pemilik bisa mengembalikan versi sebelumnya.</p>
     <div class="row" style="flex-wrap:wrap;gap:6px"><span class="hint">Pakai contoh:</span>${RESEP_TPL.map((t,i)=>`<button class="btn ghost sm" type="button" data-tp="${i}">${esc(t[0])}</button>`).join("")}</div>
     <div class="field"><label for="reHow">Cara membuat (satu langkah per baris)</label>${ta("reHow",m.how,8,"mis. Giling 18 g biji kopi…")}</div>
     <div class="field"><label for="reRx">Bahan tambahan yang tidak dihitung stok (satu per baris)</label>${ta("reRx",m.rx,3,"mis. Es batu penuh gelas")}</div>
@@ -2775,7 +2776,8 @@ function resepEdit(id){const m=menu.find(x=>x.id===id);if(!m||!me||me.role!=="ow
     if($("#reHow").value.trim()&&$("#reHow").value.trim()!==t[2]&&!b.dataset.ok){b.dataset.ok=1;b.textContent="Ganti isi? Ketuk lagi";return}
     $("#reHow").value=t[2];if(!$("#reRx").value.trim())$("#reRx").value=t[1];if(!$("#reServe").value.trim())$("#reServe").value=t[3];toast("Contoh dipasang. Sesuaikan dengan resep kafe, lalu Simpan.")});
   $("#reCancel").onclick=()=>resepShow(id);
-  $("#reSave").onclick=()=>{m.how=$("#reHow").value.trim();m.rx=$("#reRx").value.trim();m.serve=$("#reServe").value.trim();m.howBy=me.name;m.howAt=new Date().toISOString();saveMenu();toast("Resep disimpan");resepShow(id)}}
+  $("#reSave").onclick=()=>{const nh=$("#reHow").value.trim(),nr=$("#reRx").value.trim(),ns=$("#reServe").value.trim();if(nh===(m.how||"")&&nr===(m.rx||"")&&ns===(m.serve||""))return resepShow(id);
+    if(m.how||m.rx||m.serve)m.howPrev={how:m.how||"",rx:m.rx||"",serve:m.serve||"",by:m.howBy||"",at:m.howAt||""};m.how=$("#reHow").value.trim();m.rx=$("#reRx").value.trim();m.serve=$("#reServe").value.trim();m.howBy=me.name;m.howAt=new Date().toISOString();saveMenu();toast("Resep disimpan");resepShow(id)}}
 // ---------- timbang sisa kopi saat tutup shift ----------
 // Biji kopi (bahan satuan gram/kg yang ditandai "jenis kopi") wajib ditimbang sebelum shift malam ditutup.
 // Seharusnya = sisa timbangan terakhir + masuk − terjual − konsumsi staf + refund − rusak ± hitung stok, semuanya dari riwayat stok
