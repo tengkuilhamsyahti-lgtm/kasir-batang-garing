@@ -1848,7 +1848,7 @@ $("#meBtn").onclick=()=>{
   if(!me)return lockScreen();
   const s=openShift();
   modal(`<h3>${esc(me.name)} · ${me.role==="owner"?"Pemilik":"Kasir"}</h3>
-    ${s?`<div class="recap"><div><span>Shift</span><span>${esc(s.name)}</span></div><div><span>Dibuka</span><span>${new Date(s.start).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}</span></div><div><span>Transaksi</span><span>${trx.filter(t=>t.shift===s.id).length}</span></div><div><span>Pengeluaran</span><span>${rp(exps.filter(x=>x.shift===s.id).reduce((a,x)=>a+x.amount,0))}</span></div></div>`:`<p class="hint">Tidak ada shift yang berjalan.</p>`}
+    ${s?`<div class="recap"><div><span>Shift</span><span>${esc(s.name)}</span></div><div><span>Dibuka</span><span>${new Date(s.start).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}</span></div><div><span>Transaksi</span><span>${trx.filter(t=>t.shift===s.id).length}</span></div><div><span>Pengeluaran</span><span>${rp(shiftExps(s).reduce((a,x)=>a+x.amount,0))}</span></div></div>`:`<p class="hint">Tidak ada shift yang berjalan.</p>`}
     <div class="row"><button class="btn ghost" id="mLock">Kunci layar</button>${s?`<button class="btn ghost" id="mRefund">Refund</button><button class="btn ghost" id="mExp">Catat pengeluaran</button>${kopiBeans().length?`<button class="btn ghost" id="mKopiW">☕ Kopi terbuang</button>`:""}<button class="btn primary" id="mClose">Tutup shift</button>`:me.role==="owner"?`<button class="btn primary" id="mOpen">Buka shift</button>`:""}</div>`);
   $("#mLock").onclick=lock;
   if($("#mClose"))$("#mClose").onclick=closeShiftForm;
@@ -1862,14 +1862,19 @@ function closeShiftForm(){
   modal(`<h3>Tutup shift ${esc(s.name)}</h3><p class="hint">Hitung semua uang tunai di laci, lalu masukkan jumlahnya. Angka dari sistem baru ditampilkan setelah shift ditutup.</p>
     ${orders.length?`<p class="err">Masih ada ${orders.length} pesanan belum dibayar (${rp(orders.reduce((a,o)=>a+orderTotal(o),0))}). Pesanan itu tetap tersimpan untuk shift berikutnya.</p>`:""}
     <div class="field"><label for="cCount">Uang tunai di laci (Rp)</label><input id="cCount" class="money" inputmode="numeric" placeholder="0"></div>
+    <p class="hint" id="cExp"></p>
     ${ackClose?`<div class="banner" style="font-size:15px;padding:14px">${esc(ackClose)}</div><label class="hint" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="cAck" style="width:auto"> Saya sudah menghitung dengan teliti dan bertanggung jawab atas shift ini</label>`:""}
     <p class="err" id="cErr"></p><div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="cGo">Tutup shift</button></div>`);
   $("#cCount").focus();
+  // belanja yang dicatat staf dari HP ditarik dulu dari cloud, supaya ikut masuk laporan tutup shift
+  const expNote=()=>{const el=$("#cExp");if(!el)return;const ex=shiftExps(s),hp=ex.filter(x=>x.via==="web").length;
+    el.textContent=ex.length?`Pengeluaran yang ikut dilaporkan: ${ex.length} catatan${hp?`, ${hp} di antaranya belanja dari HP`:""}. Cek di panel Pengeluaran kalau ada yang kurang.`:"Belum ada pengeluaran di shift ini."};
+  expNote();if(cloud.session)cloudSync(false).then(expNote);
   $("#cGo").onclick=()=>{const raw=String($("#cCount").value).replace(/\D/g,"");if(raw==="")return $("#cErr").textContent="Masukkan jumlah uang di laci (boleh 0)";
     if($("#cAck")&&!$("#cAck").checked)return $("#cErr").textContent="Centang pernyataan tanggung jawab dulu";if($("#cAck"))s.ackClose=new Date().toISOString();
     const list=trx.filter(t=>t.shift===s.id),cash=list.reduce((a,t)=>a+cashOf(t),0);
     const byMethod={};list.forEach(t=>payParts(t).forEach(p=>byMethod[p.m]=(byMethod[p.m]||0)+p.a));
-    const ex=exps.filter(x=>x.shift===s.id),exCash=ex.filter(x=>x.src==="Laci").reduce((a,x)=>a+x.amount,0);
+    const ex=shiftExps(s),exCash=ex.filter(expLaci).reduce((a,x)=>a+x.amount,0);
     const rf=refunds.filter(r=>r.shift===s.id),rfCash=rf.filter(r=>r.method==="Tunai").reduce((a,r)=>a+r.amount,0);
     s.refund={n:rf.length,total:rf.reduce((a,r)=>a+r.amount,0),cash:rfCash,sub:rf.reduce((a,r)=>a+r.sub,0),hppBack:rf.reduce((a,r)=>a+r.hppBack,0),list:rf.map(r=>({no:r.trxNo,amount:r.amount,method:r.method,reason:r.reason,by:r.approvedBy}))};
     s.byDiv=divSales(list,rf);s.items=shiftItems(list,rf);
@@ -1877,7 +1882,7 @@ function closeShiftForm(){
     s.deposit={n:dp.filter(x=>x.type==="Isi").length,isi:dp.filter(x=>x.type==="Isi").reduce((a,x)=>a+x.amount,0),tarik:-dp.filter(x=>x.type==="Tarik").reduce((a,x)=>a+x.amount,0),hangus:-deps.filter(x=>x.shift===s.id&&x.type==="Hangus").reduce((a,x)=>a+x.amount,0),cash:dpCash,
       byMethod:dp.filter(x=>x.type==="Isi").reduce((o,x)=>(o[x.method]=(o[x.method]||0)+x.amount,o),{})};
     Object.assign(s,{end:new Date().toISOString(),counted:+raw,cashSales:cash,nonCash:list.reduce((a,t)=>a+t.total,0)-cash,byMethod,trxCount:list.length,
-      expTotal:ex.reduce((a,x)=>a+x.amount,0),expCash:exCash,expected:s.openCash+cash-exCash-rfCash+dpCash,closedBy:me.name,
+      expTotal:ex.reduce((a,x)=>a+x.amount,0),expCash:exCash,expIds:ex.map(x=>x.id),expected:s.openCash+cash-exCash-rfCash+dpCash,closedBy:me.name,
       kons:konsSummary(kons.filter(k=>k.shift===s.id)),kode:kodeSummary(list),unpaid:{n:orders.length,total:orders.reduce((a,o)=>a+orderTotal(o),0)},netSales:list.reduce((a,t)=>a+t.sub,0)-s.refund.sub,hpp:list.reduce((a,t)=>a+(t.hpp||0),0)-s.refund.hppBack,usage:shiftUsage(s.id),low:bahan.filter(isLow).map(b=>`${b.name} (${fq(b.stock)} ${b.unit})`)});
     s.diff=s.counted-s.expected;saveShifts();syncPending(false);closeModal();
     // di browser biasa WhatsApp dibuka langsung (supaya tidak diblokir sebagai popup); di aplikasi Android dibuka setelah animasi selesai
@@ -1911,14 +1916,15 @@ function shiftLines(s){
     ...(s.byDiv&&s.byDiv["Ice Cream"]?["PER BAGIAN (sblm pajak)",...DIVS.map(d=>lr(d,n(s.byDiv[d]||0))),line]:[]),
     ...(s.refund&&s.refund.n?["REFUND",...s.refund.list.map(r=>lr(r.no+(r.method==="Tunai"?"":"*"),"-"+n(r.amount))),lr("Total refund","-"+n(s.refund.total)),line]:[]),
     ...(s.deposit&&(s.deposit.isi||s.deposit.tarik||s.deposit.hangus)?["TOPUP MEMBER (bkn pendapatan)",...(s.deposit.isi?[lr(`Topup (${s.deposit.n}x)`,n(s.deposit.isi))]:[]),...Object.entries(s.deposit.byMethod||{}).map(([m,v])=>lr("  "+m,n(v))),...(s.deposit.tarik?[lr("Tarik saldo","-"+n(s.deposit.tarik))]:[]),...(s.deposit.hangus?[lr("Saldo hangus (hapus)","-"+n(s.deposit.hangus))]:[]),line]:[]),
-    ...(shiftExps(s).length?["PENGELUARAN",...shiftExps(s).map(x=>lr(x.cat+(x.src==="Laci"?"":"*"),n(x.amount))),lr("Total pengeluaran",n(s.expTotal||0)),line]:[]),
+    ...(shiftExps(s).length?(()=>{const ex=shiftExps(s),grp=(h,a)=>a.length?[h,...a.flatMap(x=>{const l=" "+expName(x)+(x.via==="web"?" (HP)":"");return l.length+n(x.amount).length+1<=W?[lr(l,n(x.amount))]:[...wrap(l,W),lr("",n(x.amount))]}),lr(" Subtotal",n(a.reduce((t,x)=>t+x.amount,0)))]:[];
+      return ["PENGELUARAN",...grp("Dari laci kasir:",ex.filter(expLaci)),...grp("Uang lain (bkn laci):",ex.filter(x=>!expLaci(x))),lr("Total pengeluaran",n(s.expTotal||0)),line]})():[]),
     ...(s.hpp?[lr("Penjualan (tanpa pajak)",n(s.netSales)),lr("HPP",n(s.hpp)),lr("LABA KOTOR",n(s.netSales-s.hpp)),line]:[]),
     ...(s.kode&&s.kode.n?["MEMBER ISTIMEWA",...s.kode.list.map(x=>lr(`${x.name}`.slice(0,W-10),"-"+n(x.disc))),lr(`Potongan (${s.kode.n}x)`,n(s.kode.disc)),line]:[]),
     ...(s.kons&&s.kons.qty?["KONSUMSI OWNER/PEGAWAI",...s.kons.people.map(p=>lr(`${p.who} (${p.qty})`,n(p.value))),lr("Nilai jual",n(s.kons.value)),lr("HPP konsumsi",n(s.kons.hpp)),line]:[]),
     ...kopiShiftLines(s,lr,n,line),
     ...(s.usage&&s.usage.length?["STOK KELUAR / SISA",...s.usage.map(u=>lr(u.name,fq(u.qty)+" / "+fq(u.left)+" "+u.unit)),line]:[]),
     lr("Modal awal",n(s.openCash)),lr("Penjualan tunai",n(s.cashSales)),lr("Pengeluaran dr laci",n(s.expCash||0)),...(s.refund&&s.refund.cash?[lr("Refund tunai",n(s.refund.cash))]:[]),...(s.deposit&&s.deposit.cash?[lr("Topup member tunai",n(s.deposit.cash))]:[]),
-    lr("Seharusnya di laci",n(s.expected)),lr("Uang dihitung",n(s.counted)),lr("SELISIH",(s.diff>0?"+":"")+n(s.diff)),line,lr("Ditutup oleh",s.closedBy),lr("Dicetak",t(new Date())),...(shiftExps(s).some(x=>x.src!=="Laci")?["* bukan dari laci kasir"]:[]),"",center("Tanda tangan kasir"),"","",center("(____________________)")];
+    lr("Seharusnya di laci",n(s.expected)),lr("Uang dihitung",n(s.counted)),lr("SELISIH",(s.diff>0?"+":"")+n(s.diff)),line,lr("Ditutup oleh",s.closedBy),lr("Dicetak",t(new Date())),"",center("Tanda tangan kasir"),"","",center("(____________________)")];
 }
 function showShiftRecap(s){
   const d=s.diff;
@@ -3053,7 +3059,13 @@ function auditExps(exps,trx,from,to){
   return out.filter(o=>o.type!=="dobel"||!o.ids.every(i=>rep.has(i))).sort((a,b)=>String(a.time).localeCompare(String(b.time)))}
 const AUD_TYPE={dobel:"Dobel",berulang:"Berulang",rasio:"Tidak sebanding pesanan",nominal:"Nominal tidak biasa"};
 const audLines=(list,max=8)=>list.slice(0,max).map(o=>`- ${o.level==="tinggi"?"🔴":"🟠"} ${o.title}: ${o.detail}`).concat(list.length>max?[`- …dan ${list.length-max} temuan lain`]:[]);
-const shiftExps=s=>exps.filter(x=>x.shift===s.id);
+// Pengeluaran milik shift: yang dicatat di kasir saat shift buka, ditambah belanja dari HP yang dibayar dengan uang lain
+// (tidak terikat shift) tetapi waktunya jatuh di dalam jam shift. Saat shift ditutup daftarnya dibekukan di s.expIds,
+// supaya struk yang dicetak ulang tetap sama dengan total di laporan. Shift lama (tanpa expIds) tetap memakai cara lama.
+const shiftExps=s=>{if(s.expIds){const ids=new Set(s.expIds);return exps.filter(x=>ids.has(x.id))}
+  if(s.end)return exps.filter(x=>x.shift===s.id);
+  const a=Date.parse(s.start);return exps.filter(x=>x.shift===s.id||(!x.shift&&Date.parse(x.time)>=a))};
+const expName=x=>x.item||x.cat||"Lainnya",expLaci=x=>x.src==="Laci";
 function renderExps(){
   const s=openShift();$("#expPanel").hidden=!s;if(!s)return;
   const list=shiftExps(s),hm=x=>new Date(x).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
@@ -3493,7 +3505,8 @@ function waText(s){
   return [`*LAPORAN TUTUP SHIFT*`,`*${cfg.name}*`,``,`Kasir: ${s.name}`,`Buka: ${t(s.start)}`,`Tutup: ${t(s.end)}`,``,
     `*Pendapatan* (${s.trxCount} transaksi)`,...Object.entries(s.byMethod).map(([m,v])=>`- ${PM_LABEL(m)}: ${rp(v)}`),...(rfT?[`- Refund (${s.refund.n}): -${rp(rfT)}`,...s.refund.list.map(r=>`  · ${r.no} ${rp(r.amount)} via ${r.method} (${r.reason}, disetujui ${r.by})`)]:[]),`Total${rfT?" bersih":""}: *${rp(omzet)}*`,``,
     ...(s.byDiv&&s.byDiv["Ice Cream"]?[`*Per bagian* (sebelum pajak)`,...DIVS.map(d=>`- ${d}: ${rp(s.byDiv[d]||0)}`),``]:[]),
-    `*Pengeluaran* (${list.length})`,...(list.length?list.map(x=>`- ${x.cat}${x.note?" ("+x.note+")":""}: ${rp(x.amount)}${x.src==="Laci"?"":" [bukan dari laci]"}`):["- Tidak ada"]),
+    `*Pengeluaran* (${list.length})`,...(list.length?(()=>{const row=x=>`- ${expName(x)}${x.item&&x.cat?" ("+x.cat+")":""}: ${rp(x.amount)}\n   ${[x.cashier?"👤 "+x.cashier:"",jam(new Date(x.time)),x.via==="web"?"📱 HP":"kasir",x.note].filter(Boolean).join(" · ")}`,
+      grp=(h,a)=>a.length?[`_${h}_ (${rp(a.reduce((t,x)=>t+x.amount,0))})`,...a.map(row)]:[];return[...grp("Dari laci kasir",list.filter(expLaci)),...grp("Uang lain, bukan dari laci",list.filter(x=>!expLaci(x)))]})():["- Tidak ada"]),
     `Total pengeluaran: *${rp(s.expTotal||0)}*`,``,
     ...(s.hpp?[`*HPP & laba*`,`Penjualan (tanpa pajak): ${rp(s.netSales)}`,`HPP bahan: ${rp(s.hpp)}`,`Laba kotor: *${rp(s.netSales-s.hpp)}*`,``]:[]),
     ...kopiWaLines(s),

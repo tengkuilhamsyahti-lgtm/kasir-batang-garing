@@ -358,7 +358,7 @@ function formView(){
     <label class="l">Tanggal</label><div class="chips"><button class="chip sm" data-d="${today}">Hari ini</button><button class="chip sm" data-d="${yest}">Kemarin</button><input type="date" id="dt" class="f" style="width:auto;padding:7px 10px" max="${today}" value="${f.date}"></div>
     <label class="l">Uangnya dari</label><div class="seg" id="src"><button data-s="Lain">Uang lain<small>Uang pribadi / transfer</small></button><button data-s="Laci">Laci kasir<small id="srcHint">Mengurangi uang laci shift</small></button></div>
     <p class="err" id="er"></p><button class="btn p" id="save">Simpan pengeluaran</button>
-    <p class="hint">Masuk ke laporan kasir (laporan bulanan & pengeluaran) setelah tablet kasir sinkron, biasanya kurang dari 1 menit.</p></section>
+    <p class="hint">Masuk ke laporan kasir (laporan bulanan & pengeluaran) setelah tablet kasir sinkron, biasanya kurang dari 1 menit. Belanja hari ini saat shift buka, dari laci maupun uang lain, ikut terkirim di laporan tutup shift ke WhatsApp owner.</p></section>
   <section class="card" id="daily"></section>
   <section class="card" id="rekap"></section>`;
   const amt=$("#amt"),show=()=>{const v=parseAmt(amt.value);$("#amtHint").innerHTML=v?`Disimpan <b>${rp(v)}</b>`:"Ketik <b>35</b> untuk Rp35.000, <b>35,5</b> untuk Rp35.500. Angka tidak bulat ketik lengkap, mis. <b>35250</b>."};
