@@ -112,10 +112,34 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **Tambah bahan** (pemilik): tab **Stok → + Tambah bahan**. Isi nama, satuan (gram, ml, pcs), harga beli per kemasan dan isi kemasannya (misalnya Rp180.000 untuk 1000 gram), stok sekarang, dan batas stok menipis. Harga per satuan dihitung otomatis.
 - **Resep menu:** tab **Menu → Ubah**, bagian *Resep per porsi*. Contoh Es Kopi Susu: Biji kopi 18 gram, Susu UHT 150 ml, Cup plastik 1 pcs. HPP dan margin per porsi langsung muncul, dan daftar menu menampilkan kolom HPP dan Margin.
 - **Stok keluar otomatis:** setiap menu terjual, stok bahannya dipotong sesuai resep. Kartu menu di layar kasir menampilkan sisa porsi, dan aplikasi memberi tahu saat ada bahan yang menipis.
-- **Stok masuk:** tab Stok → **Stok masuk** (atau tombol Masuk di baris bahan). Ada tombol cepat per kemasan. Harga per satuan diperbarui dengan rata-rata. Kalau dibayar dari laci, centang pilihan agar ikut tercatat sebagai pengeluaran shift.
-- **Hitung stok / opname** (pemilik): tombol **Hitung** untuk menyamakan stok dengan jumlah sebenarnya, termasuk mencatat bahan rusak atau terbuang. Semua pergerakan tercatat di *Riwayat stok*.
+- **Belanja langsung menambah stok:** saat mencatat belanja (halaman **Belanja** di HP, atau *Catat pengeluaran* di tablet), pilih bahannya di kolom **📦 Masuk ke stok bahan?** (terpilih otomatis kalau nama barang mirip nama bahan) lalu isi **jumlah kemasan**. Satu kali catat = masuk laporan pengeluaran + stok bertambah. Belanja dari HP masuk ke stok begitu tablet kasir sinkron (riwayat stok: *Masuk · Belanja HP*). Belanja yang dihapus otomatis menarik lagi stoknya (*Batal belanja*).
+- **Stok masuk:** tab Stok → **Stok masuk** (atau tombol Masuk di baris bahan). Isi jumlah kemasan atau jumlah satuan. Harga per satuan diperbarui dengan rata-rata. Pilih apakah ikut dicatat sebagai belanja (dari laci / uang lain) atau tidak (sudah dicatat di halaman Belanja), supaya pengeluaran tidak hilang dan tidak dobel.
+- **Kemasan utuh vs terbuka (gudang vs sedang dipakai):** stok tetap satu angka per bahan (gram/ml/pcs), tetapi untuk bahan yang punya *isi per kemasan* aplikasi menampilkan pecahannya, mis. *Susu UHT 2.900 ml = 2 kemasan utuh · 900 ml terbuka (±90%)*. Rumusnya: **terbuka = stok − kemasan utuh × isi kemasan**. Belanja menambah kemasan utuh; penjualan memotong dari yang terbuka; kalau yang terbuka habis, satu kemasan utuh otomatis dianggap dibuka. Tidak ada tombol "buka kemasan" yang harus diingat. Monitor pemilik menampilkan jumlah kemasan utuh di daftar stok menipis, dan laporan tutup shift ikut menyebutkannya.
+- **Lalu lintas & pola pemakaian:** di tab Stok ada tabel *📈 Lalu lintas & pola pemakaian* (28 hari terakhir) yang dipelajari dari riwayat masuk/keluar: total masuk, total keluar (terjual + konsumsi + rusak, dikurangi refund), **rata-rata keluar per hari**, berapa hari 1 kemasan habis, **hari paling ramai** dalam seminggu, **cukup untuk berapa hari** lagi, dan **saran belanja** (jumlah kemasan supaya stok cukup 7 hari + batas menipis). Bahan yang paling cepat habis ada di atas. Ketuk barisnya untuk grafik 14 hari (masuk hijau, keluar merah), rata-rata per hari Senin–Minggu, dan tanggal perkiraan habis.
+- **Hitung stok / opname** (pemilik): tombol **Hitung**. Untuk bahan berkemasan: hitung **kemasan utuh** (yang masih tersegel) lalu perkirakan **sisa yang terbuka** dengan tombol Habis / ¼ / ½ / ¾, tanpa menimbang (cara standar inventaris bar). Bahan lain cukup diisi jumlah sebenarnya. Selisihnya (termasuk rusak/terbuang) tercatat di *Riwayat stok*.
 - **Laporan:** tab Laporan menampilkan HPP, laba kotor, dan stok keluar hari ini. Rekap tutup shift (cetak dan WhatsApp) memuat HPP, laba kotor, stok keluar beserta sisanya, dan daftar bahan yang perlu dibeli.
 - **Spreadsheet:** sheet `Stok` (riwayat pergerakan), `Sisa Stok` (posisi stok terbaru), kolom HPP dan Laba kotor di `Transaksi`, `Detail Item`, dan `Shift`. Dashboard pemilik menampilkan HPP, laba kotor, dan stok menipis.
+
+## Buku resep
+
+- Tombol **Resep** di menu samping (di bawah Konsumsi; di HP di bar bawah) (semua akun, termasuk kasir/barista). Cari menu atau pilih kategori (Kopi, Non Kopi, dst.), ketuk menu untuk melihat **bahan & takaran per porsi**, **cara membuat** (langkah bernomor), dan **penyajian**. Menu yang belum diisi cara membuatnya ditandai.
+- **Takaran bahan** otomatis diambil dari *Resep per porsi* di Menu (yang juga memotong stok & dipakai gramasi timbang kopi), jadi angka di buku resep selalu sama dengan hitungan stok.
+- **Panduan menulis resep** di form tulis resep (tombol **❓ Panduan**, terbuka otomatis saat pertama kali menulis): aturan satu baris satu langkah, awali kata kerja, tulis angka yang bisa diukur, plus contoh tulisan yang baik dan yang kurang jelas. Tombol **Tambah langkah** (Siapkan, Giling, Ekstrak, Steam, Tuang, Isi, Aduk, Tutup) menyisipkan kalimat siap edit, dan pengecekan langsung di bawah kolom memberi tanda ✅/⚠️ (jumlah langkah, ada ukuran angka, langkah terlalu panjang, langkah penyajian).
+- **Semua akun (pemilik & staf)** bisa mengisi lewat **Tulis / Ubah cara membuat**; nama dan waktu pengubah tercatat, dan pemilik bisa **Kembalikan versi sebelumnya** kalau isinya keliru. Takaran bahan stok tetap hanya diubah pemilik di Menu. Isinya: langkah (satu per baris), bahan tambahan yang tidak dihitung stok (mis. es batu, air panas), dan penyajian. Ada contoh siap pakai (Es kopi susu, Americano, Cappuccino/latte, Manual brew V60, Non kopi) yang tinggal disesuaikan. Tersimpan di data menu dan ikut sinkron ke cloud/perangkat lain.
+
+## Timbang sisa kopi saat tutup shift
+
+- **Wajib timbang:** sebelum shift malam ditutup (bawaan: ditutup mulai jam 18.00 sampai 05.00), kasir harus menimbang sisa biji kopi. Tanpa timbangan, layar uang laci tidak muncul, jadi shift tidak bisa ditutup. Timbang semua biji yang sudah dibuka (hopper grinder, toples, kemasan terbuka) dengan wadah di-tare, ketik dalam gram; kemasan yang masih tersegel cukup dihitung jumlahnya. Seperti kas laci, angka sistem baru tampil setelah disimpan. Ada penjualan lagi setelah menimbang = wajib timbang ulang.
+- **Rumus:** *Seharusnya* = sisa timbangan terakhir + masuk/belanja − terjual (jumlah menu × gramasi) − konsumsi staf tercatat + refund − rusak tercatat ± hitung stok manual. **Selisih = ditimbang − seharusnya.** Minus berarti biji kopi terbuang, hilang, atau diminum tanpa dicatat; ditampilkan dalam gram, setara cangkir (÷ gramasi rata-rata), dan rupiah (harga beli per gram). Selisih dalam toleransi (bawaan 3% dari kopi terpakai, minimal 1 gramasi) = *Wajar*; lebih dari itu = *Kurang* atau *Lebih*. Timbangan pertama hanya jadi patokan awal. Setelah ditimbang, stok kopi di aplikasi disamakan dengan hasil timbangan (riwayat stok: *Timbang kopi*).
+- **Bungkus baru dibuka tidak perlu dicatat staf** (cara standar inventaris bar: hitung yang utuh, timbang yang terbuka). Saat tutup shift kasir hanya mengisi dua angka: berat biji yang sudah terbuka, dan jumlah bungkus yang masih tersegel (tombol − / +). Aplikasi menghitung sendiri: **bungkus dibuka = tersegel di timbangan lalu + bungkus dibeli − tersegel sekarang**. Laporan memberi ⚠️ kalau bungkus yang dibuka lebih banyak dari yang dibutuhkan pemakaian tercatat, atau kalau bungkus tersegel lebih banyak dari catatan (belanja kopi belum dicatat). Form menolak berat terbuka yang lebih dari 1 bungkus (tanda bungkus tersegel ikut ditimbang atau toples belum dikurangi). Isi per kemasan bahan kopi (mis. 1000 g) wajib diisi supaya ini jalan.
+- **Terintegrasi dengan halaman Stok:** baris biji kopi diberi tanda *☕ ditimbang tiap tutup shift* dan menampilkan timbangan terakhir (bungkus + gram terbuka, selisih, bungkus dibuka). Tombol **Hitung** untuk biji kopi berganti menjadi **Timbang** (memakai form yang sama, jadi rantai "sisa timbangan terakhir" tidak putus). Tombol **Terbuang** (bisa dipakai kasir) mencatat kopi yang dibuang: kalibrasi grinder, shot gagal, tumpah, biji rusak; tombol cepat 9/18/36/50 g. Kopi terbuang yang dicatat mengurangi stok dan **tidak** dihitung sebagai selisih; form timbang tutup shift juga punya tautan *Catat terbuang dulu*. Kolom *Keluar hari ini* menampilkan terbuang dicatat dan selisih timbang. Di **Ubah bahan** ada centang *Biji kopi: wajib ditimbang* dan berat toples; isi per kemasan wajib untuk biji kopi.
+- **Akun kasir (staf):** halaman Stok untuk kasir tidak menampilkan harga/nilai bahan, ada kartu *☕ Biji kopi* dengan tombol besar **Catat kopi terbuang**, dan tombol yang sama ada di menu shift (ketuk nama di pojok kiri bawah → *☕ Kopi terbuang*) supaya bisa dicatat dari layar mana pun saat ramai. Di HP, setiap bahan tampil sebagai kartu (tidak perlu geser tabel).
+- **Berat toples:** pemilik bisa mengisi berat toples/wadah per jenis kopi; kasir cukup menaruh toples di timbangan, beratnya dikurangi otomatis.
+- **Pengaturan pemilik:** **Atur → ☕ Timbang sisa kopi saat tutup shift** (juga di Stok → Gramasi & aturan): jenis kopi, berat toples, gramasi per menu, wajib di shift malam/setiap shift/tidak, jam shift malam, gramasi rata-rata, toleransi.
+- **Gramasi per menu:** semua menu kopi otomatis memakai **18 gram** (sekali, saat jenis kopi pertama ada). Menu yang memakai lebih sedikit diubah di **Stok → ☕ Timbang sisa kopi → Gramasi & aturan** (pilih jenis kopi + gram per menu). Gramasi ini sama dengan baris biji kopi di resep menu, jadi HPP dan stok ikut benar.
+- **Jenis kopi:** bahan bersatuan gram/kg dengan nama seperti *kopi, biji, beans, arabika, robusta, blend* otomatis dianggap jenis kopi; centang/hapus centang di Gramasi & aturan. Setiap jenis kopi ditimbang terpisah.
+- **Buka shift berikutnya:** muncul layar penuh *Perhitungan sisa biji kopi oleh shift tadi malam: 900 gram* yang harus diketuk **Oke, sudah sesuai**. Kalau keliru, **Hitung kembali**: hasilnya dicatat sebagai *Hitung ulang pagi* beserta selisihnya terhadap hitungan semalam.
+- **Laporan untuk pemilik:** tabel di Stok (7/30 hari, bulan ini, bulan lalu; ketuk baris untuk rincian per menu), rekap tutup shift, struk total, dan laporan WhatsApp tutup shift (dengan ⚠️ bila kopi berkurang lebih dari seharusnya). Aturan wajib (malam / setiap shift / tidak), jam shift malam, gramasi rata-rata, dan toleransi diatur di Gramasi & aturan.
 
 ## Uang diterima dengan nominal bebas
 
@@ -163,6 +187,63 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - Grafik batang pendapatan bersih per hari (ketuk batang untuk melihat angkanya), total periode, rata-rata per hari buka, dan hari tertinggi.
 - Tabel per tanggal: jumlah transaksi, penjualan, refund, pendapatan bersih, pengeluaran, dan laba kotor, dengan baris total.
 - Dashboard pemilik (Apps Script) juga menampilkan pendapatan 7 hari terakhir.
+
+## Laporan bulanan (Excel & PDF)
+
+- **Laporan → Pendapatan per hari → 📊 Laporan bulanan (Excel/PDF)** (khusus pemilik). Pilih bulan; ringkasan pendapatan bersih, pengeluaran, dan laba langsung tampil.
+- **Biaya tetap:** gaji, sewa, listrik & air, internet, dan biaya tetap lain bisa diisi per bulan (disimpan di perangkat) supaya laba bersih sudah dikurangi biaya yang tidak dicatat kasir per shift.
+- **⬇️ Unduh Excel** membuat file `laporan-bulanan-YYYY-MM.xlsx` dengan tiga lembar: *Ringkasan* (pendapatan per metode bayar, pengeluaran per kategori, biaya tetap, laba bersih, margin, tanda tangan), *Harian* (tunai/QRIS/transfer/saldo member, refund, pengeluaran, sisa per hari), dan *Pengeluaran* (rincian + baris kuning untuk pengeluaran tambahan). Semua total memakai rumus Excel, jadi ikut berubah kalau sel kuning diubah. Tata letak sudah A4: di Excel/WPS/Google Sheets pilih **Simpan sebagai / Ekspor → PDF**.
+- **🖨️ Cetak / PDF** membuka dialog cetak dengan laporan A4 (ringkasan, harian, rincian pengeluaran); pilih **Simpan sebagai PDF** untuk menyimpannya.
+- File dibuat langsung di perangkat, tanpa internet. Di APK, unduh Excel butuh APK versi terbaru; APK lama tetap bisa memakai Cetak / PDF.
+
+## Belanja & pengeluaran dari HP
+
+**Kategori pengeluaran** (sama di kasir, halaman Belanja, dan laporan), dikelompokkan supaya laporan mudah dibaca:
+
+| Kelompok | Kategori |
+|---|---|
+| ☕ Bahan & produksi | Bahan baku, Susu & sirup, Bahan ice cream, Buah & bahan segar, Makanan & roti, Es batu, Gas & air galon |
+| 🥤 Kemasan | Cup, tutup & sedotan; Kantong & kemasan bawa pulang; Tisu & serbet |
+| 🏪 Operasional toko | Kebersihan, Listrik / token, Air PDAM, Internet & pulsa, Kertas struk & ATK |
+| 🔧 Perawatan & perbaikan | Upah perawatan / servis, Suku cadang & alat, Perbaikan bangunan |
+| 🛵 Transport | Ongkos bensin, Parkir, Transport / ongkir, Ojek / kurir |
+| 👥 Gaji & pegawai | Gaji harian, Gaji mingguan, Gaji bulanan, Lembur, Uang makan / harian, Bonus & THR |
+| 📣 Pemasaran | Promosi & iklan, Hadiah & event member |
+| 📦 Lain-lain | Iuran keamanan & sampah, Pajak & retribusi, Sumbangan, Lainnya |
+
+**Nama barang & bagian Bar/Dapur:** setiap pengeluaran punya *Nama barang* (di HP belanja dan di form Catat pengeluaran kasir). Kalau kategori tidak dipilih, sistem menebak kategori dan bagian dari nama barang lewat kamus kata (`EXP_GUESS`), mis. *susu UHT* → Susu & sirup · Bar, *telur* → Makanan & roti · Dapur, *gas elpiji* → Dapur, *galon* → Bar. Bagian bisa juga dipilih manual (Bar / Dapur). Biaya yang tidak bisa ditentukan (parkir, bensin, tisu, kebersihan, servis, barang yang tidak dikenal) dicatat sebagai **biaya bersama**, lalu saat laporan dimasukkan ke bagian yang belanjanya paling besar di hari itu (kalau hari itu tidak ada belanja bar/dapur, pakai total bulan). Laporan bulanan menampilkan total belanja Bar dan Dapur beserta biaya bersama yang ikut di dalamnya.
+
+Daftarnya ada di `EXP_GROUPS` (`src/app.html`) dan `GROUPS` (`belanja/index.html`); ubah keduanya bersamaan. Di laporan Excel, lembar *Pengeluaran* punya kolom *Kelompok* (otomatis dari lembar *Kategori*) dan *Ringkasan* menampilkan total per kelompok beserta rincian kategorinya.
+
+- Halaman web **`belanja/`** (https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/belanja/) untuk mencatat belanja dari HP, misalnya saat di pasar atau toko. Bisa dipasang ke layar utama HP.
+- **Sambungkan HP (sekali, oleh pemilik):** email dan kata sandi **akun cloud kasir** (sama dengan Monitor).
+- **Masuk staf:** setiap membuka halaman, staf memilih namanya (tampil dengan ID staf) dan mengetik **PIN kasir**. Nama dan ID staf tercatat di setiap belanja dan ikut ke laporan (Excel kolom *Dicatat oleh*). Keluar dengan tombol **Keluar**, atau otomatis setelah 15 menit tidak dipakai.
+- **Ketik cepat:** 1 sampai 3 angka dianggap ribuan (`35` → Rp35.000), koma untuk ratusan (`35,5` → Rp35.500), dan 4 angka atau lebih dipakai apa adanya untuk angka tidak bulat (`35250` → Rp35.250). Hasilnya tampil di bawah kolom sebelum disimpan.
+- **Catat:** isi jumlah uang, ketuk kategori (sama dengan kategori pengeluaran kasir), keterangan boleh kosong, tanggal (hari ini / kemarin / pilih), lalu **Simpan pengeluaran**. Pilih **Laci kasir** kalau uangnya diambil dari laci saat shift sedang buka: pengeluaran itu ikut dihitung di tutup shift. Selain itu pakai **Uang lain**.
+- Data masuk ke cloud (`kasir_data`, coll `exps`, ditandai `via: "web"`) dan ditarik tablet kasir saat sinkron (paling lambat 30 detik). Belanja ini otomatis masuk ke Laporan → Pendapatan per hari (kolom Pengeluaran) dan **Laporan bulanan** Excel/PDF; di Excel kolom *Sumber uang* menulis *HP belanja*.
+- Halaman menampilkan total pengeluaran bulan ini / bulan lalu per kategori beserta daftarnya. Catatan dari HP bisa dihapus dari HP; catatan dari kasir hanya bisa dihapus di kasir.
+- Sinyal lemah: catatan disimpan dulu di HP lalu dikirim otomatis saat online.
+- **Laporan harian ke WhatsApp owner:** kartu *📲 Laporan harian ke owner* (hari ini / kemarin) menyusun total belanja, Bar vs Dapur, per kelompok, rincian barang beserta staf dan jam, serta uang laci vs uang lain, lalu membuka WhatsApp ke nomor owner dengan pesan siap kirim. Nomor diambil dari pengaturan kasir (Atur → Laporan WhatsApp); kalau belum diisi, nomor bisa diketik sekali di HP itu.
+
+## Deteksi belanja tidak wajar
+
+Setiap belanja dibandingkan otomatis dengan kebiasaan 30 hari sebelumnya dan jumlah pesanan. Ada 4 aturan:
+
+| Temuan | Kapan muncul |
+|---|---|
+| **Dobel** | Barang & nominal yang sama dicatat lagi dalam 3 jam |
+| **Berulang** | Barang yang sama dibeli 3x atau lebih dalam sehari, atau 4 hari dari 7 hari terakhir padahal pesanan di bawah 80% biasanya (hari ini dibandingkan sampai jam yang sama) |
+| **Tidak sebanding pesanan** | Belanja bahan & kemasan hari itu ≥ Rp100.000 dan terlalu besar dibanding penjualan, atau pesanan kurang dari separuh biasanya. Untuk hari ini baru dinilai mulai jam 20.00, karena belanja pagi memang untuk sepanjang hari |
+| **Nominal tidak biasa** | Satu belanja ≥ Rp100.000 dan lebih dari 3x nilai tengah kategori yang sama (60 hari terakhir) |
+
+Gaji, listrik, air, internet, iuran dan pajak tidak ikut diperiksa. Temuan hanya tanda untuk dicek (cocokkan nota, tanyakan ke staf), bukan tuduhan.
+
+Muncul di:
+- **Halaman Belanja**: peringatan langsung setelah staf menyimpan, tanda ⚠️ di rekap, dan bagian "Belanja perlu dicek" di laporan WA harian ke owner.
+- **Monitor pemilik**: pemberitahuan (toast + getar, dan notifikasi HP bila diizinkan lewat tombol 🔔 di tab Pengeluaran) saat ada temuan baru, panel di Ringkasan dan tab Pengeluaran.
+- **Kasir**: bagian "⚠️ Belanja perlu dicek" di laporan WA tutup shift, baris di lembar Ringkasan dan lembar **Perlu dicek** di Excel bulanan, serta kotak peringatan dan halaman rincian di PDF bulanan.
+
+Kode aturannya sama persis di `src/app.html`, `belanja/index.html` dan `monitor/index.html` (blok "deteksi belanja tidak wajar"); kalau diubah, salin ke ketiganya.
 
 ## Refund
 

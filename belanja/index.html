@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#7b1e2b">
+<title>Belanja Batang Garing</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="../logo-192.png">
+<link rel="apple-touch-icon" href="../logo-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Catat belanja / pengeluaran dari HP. Data masuk ke cloud kasir (coll "exps") dan ditarik tablet kasir saat sinkron. */
+[hidden]{display:none!important}
+:root{--bg:#f8f3f1;--surface:#fff;--surface-2:#f1e5e2;--line:#e4d3ce;--fg:#241316;--muted:#6c5558;--brand:#7b1e2b;--brand-ink:#fff;--brand-soft:#f6e2e4;
+  --gold:#f2b705;--gold-ink:#2b2100;--ok:#157a46;--bad:#c0262d;--f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--r:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#160d0f;--surface:#21161a;--surface-2:#2c1e22;--line:#46302f;--fg:#f4e9e8;--muted:#bba2a3;--brand:#e8909c;--brand-ink:#2a0a10;--brand-soft:#3e1a21;--ok:#5fd18a;--bad:#ff7b7b;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f);font-size:16px;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.top{position:sticky;top:0;z-index:5;background:#7b1e2b;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+.top img{width:36px;height:36px;border-radius:50%;background:#fff;flex:none}
+.top .t{flex:1;min-width:0}.top b{display:block;font-size:16px}.top small{opacity:.85;font-size:12.5px}
+.top button{background:rgba(255,255,255,.16);border:0;border-radius:10px;padding:8px 12px;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
+main{max-width:560px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card h2{margin:0 0 12px;font-size:17px}
+label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px}
+input.f,select.f{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:13px 14px}
+.amt{display:flex;align-items:center;border:2px solid var(--brand);border-radius:14px;background:var(--bg);padding:4px 14px}
+.amt span{font-weight:800;font-size:22px;color:var(--muted)}
+.amt input{border:0;background:transparent;font-size:32px;font-weight:800;width:100%;padding:8px 8px;outline:none}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 14px;cursor:pointer;font-weight:600;font-size:14.5px}
+.chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.chip.sm{padding:6px 11px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.grp{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 4px;cursor:pointer;font-weight:700;font-size:11.5px;line-height:1.2;text-align:center}
+.grp i{display:block;font-style:normal;font-size:22px;margin-bottom:3px}
+.grp[aria-pressed="true"]{border:2px solid var(--brand);background:var(--brand-soft)}
+.sublist{margin-top:10px}.recent{margin-bottom:10px}.recent small{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 10px;cursor:pointer;font-weight:700;font-size:14px;text-align:left}
+.seg button small{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}
+.seg button[aria-pressed="true"],.seg3 button[aria-pressed="true"]{border:2px solid var(--brand);background:var(--brand-soft)}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg3 button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 6px;cursor:pointer;font-weight:700;font-size:14px}
+.seg3 button small{display:block;font-weight:500;color:var(--muted);font-size:11.5px}
+.guess{background:var(--brand-soft);border-radius:10px;padding:8px 10px;color:var(--fg)}
+.bagsum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.bagsum div{background:var(--surface-2);border-radius:12px;padding:10px 12px}.bagsum small{display:block;color:var(--muted);font-size:12px}.bagsum b{font-size:18px}
+.seg button:disabled{opacity:.45}
+.btn{border:0;border-radius:14px;padding:15px 16px;font-weight:800;font-size:16px;cursor:pointer;width:100%}
+.btn.p{background:var(--brand);color:var(--brand-ink)}.btn.g{background:var(--surface-2);color:var(--fg)}
+.btn:disabled{opacity:.5}
+.err{color:var(--bad);font-weight:600;font-size:14px;min-height:1em;margin:10px 0 0}
+.hint{color:var(--muted);font-size:13.5px;margin:6px 0 0}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.tot b{font-size:26px}
+.bars{display:grid;gap:8px;margin-bottom:14px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}
+.bar i{grid-column:1/-1;height:8px;border-radius:9px;background:var(--surface-2);overflow:hidden}
+.bar i u{display:block;height:100%;background:var(--gold);border-radius:9px}
+.list{display:grid}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:11px 0;border-top:1px solid var(--line)}
+.it b{font-size:15px}.it small{color:var(--muted);font-size:12.5px}
+.it .r{text-align:right}
+.it.flag{background:#fff7ec;margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:10px}.it .fl{grid-column:1/-1;color:#b45309;font-size:12.5px;font-weight:600}
+.warn{background:#fff4e5;border:1px solid #f0b46a;color:#7a3e00;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.45}.warn ul{margin:6px 0 0;padding-left:18px}
+.it button{border:0;background:none;color:var(--bad);font-weight:700;font-size:12.5px;padding:4px 0;cursor:pointer}
+.pend{background:#fff3cd;color:#5b4300;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
+.users{display:grid;gap:8px}
+.users button{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:14px;text-align:left;font-weight:700;cursor:pointer;display:flex;justify-content:space-between}
+.users button small{color:var(--muted);font-weight:500}
+.pin{letter-spacing:.5em;text-align:center;font-size:26px!important;font-weight:800}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#241316;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:20;max-width:92vw;text-align:center}
+.ok{display:inline-block;background:var(--ok);color:#fff;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;margin-left:4px}
+</style>
+</head>
+<body>
+<header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>Belanja &amp; Pengeluaran</b><small id="who">Batang Garing Coffee</small></div><button id="swap" hidden>Keluar</button></header>
+<main id="app"></main>
+<div class="toast" id="toast" hidden></div>
+<script>
+"use strict";
+// Supabase yang sama dengan aplikasi kasir (kunci publik; data dilindungi login + RLS per akun)
+const CLOUD={url:"https://fxcqmrkrmoyxpblhpnqz.supabase.co",key:"sb_publishable_C5VWXNx6cMD1oddjhOrWMg_Wo4or50q"};
+// sama dengan EXP_GROUPS di aplikasi kasir (src/app.html)
+const GROUPS=[
+  ["Bahan & produksi","☕",["Bahan baku","Susu & sirup","Bahan ice cream","Buah & bahan segar","Makanan & roti","Es batu","Gas & air galon"]],
+  ["Kemasan","🥤",["Cup, tutup & sedotan","Kantong & kemasan bawa pulang","Tisu & serbet"]],
+  ["Operasional toko","🏪",["Kebersihan","Listrik / token","Air PDAM","Internet & pulsa","Kertas struk & ATK"]],
+  ["Perawatan & perbaikan","🔧",["Upah perawatan / servis","Suku cadang & alat","Perbaikan bangunan"]],
+  ["Transport","🛵",["Ongkos bensin","Parkir","Transport / ongkir","Ojek / kurir"]],
+  ["Gaji & pegawai","👥",["Gaji harian","Gaji mingguan","Gaji bulanan","Lembur","Uang makan / harian","Bonus & THR"]],
+  ["Pemasaran","📣",["Promosi & iklan","Hadiah & event member"]],
+  ["Lain-lain","📦",["Iuran keamanan & sampah","Pajak & retribusi","Sumbangan","Lainnya"]]];
+const groupOf=c=>GROUPS.find(g=>g[2].includes(c))||GROUPS[GROUPS.length-1];
+// Tebakan otomatis dari nama barang: kategori + bagian (Bar = minuman, Dapur = makanan, Bersama = tidak bisa ditentukan).
+// Urutan penting: pola yang lebih khusus di atas. Sama persis di src/app.html dan belanja/index.html.
+const EXP_GUESS=[
+  [/uang\s*makan|makan\s*(siang|malam|staf|pegawai)|nasi\s*bungkus\s*staf/i,"Uang makan / harian","Bersama"],
+  [/gaji\s*(harian|per\s*hari)|upah\s*harian|\bharian\b|freelance|\bdw\b|daily\s*worker/i,"Gaji harian","Bersama"],
+  [/gaji\s*(mingguan|per\s*minggu)|upah\s*mingguan|mingguan|weekly/i,"Gaji mingguan","Bersama"],
+  [/gaji|upah\s*bulanan|salary|honor/i,"Gaji bulanan","Bersama"],
+  [/lembur|overtime/i,"Lembur","Bersama"],
+  [/bonus|\bthr\b|insentif/i,"Bonus & THR","Bersama"],
+  [/es\s*krim|ice\s*cream|gelato|\bcone\b|wafer|topping|sprinkle|meses/i,"Bahan ice cream","Dapur"],
+  [/es\s*(batu|kristal|balok|tube)/i,"Es batu","Bar"],
+  [/\bgas\b|elpiji|lpg|tabung/i,"Gas & air galon","Dapur"],
+  [/galon|air\s*mineral|aqua|le\s*minerale/i,"Gas & air galon","Bar"],
+  [/kopi|coffee|espresso|arabika|robusta|\bbeans?\b|teh|\btea\b|matcha|coklat|cokelat|chocolate|cocoa|kakao|gula|aren|palm\s*sugar|madu|bubuk\s*minuman|powder|boba|jelly|nata|selasih|soda|sprite|fanta|coca/i,"Bahan baku","Bar"],
+  [/susu|\buht\b|krimer|creamer|kental\s*manis|\bskm\b|evaporasi|whip|sirup|syrup|perisa|flavou?r|monin|denali/i,"Susu & sirup","Bar"],
+  [/pisang\s*goreng|roti\s*bakar|cireng|risol|lumpia|dimsum|kentang\s*goreng/i,"Makanan & roti","Dapur"],
+  [/jeruk|lemon|lime|nipis|alpukat|pisang|stroberi|strawberry|mangga|melon|semangka|leci|lychee|markisa|anggur|apel|buah|mint|sereh|jahe/i,"Buah & bahan segar","Bar"],
+  [/roti|tepung|terigu|telur|mentega|butter|margarin|keju|cheese|mie|\bmi\b|indomie|nasi|beras|ayam|daging|sapi|ikan|udang|sosis|nugget|kentang|fries|minyak\s*goreng|minyak|bumbu|cabe|cabai|bawang|tomat|sayur|selada|timun|garam|kecap|saus|sambal|mayo|penyedap|micin|santan|kelapa|pisang\s*goreng|cireng|\btahu\b|tempe|snack|kue|pastry|frozen/i,"Makanan & roti","Dapur"],
+  [/\bcup\b|gelas\s*plastik|sedotan|straw|tutup\s*(cup|gelas)|sealer|lid/i,"Cup, tutup & sedotan","Bar"],
+  [/paper\s*bag|kantong|kresek|plastik|\bbox\b|kotak\s*makan|styrofoam|thinwall|mika|bungkus|kemasan/i,"Kantong & kemasan bawa pulang","Bersama"],
+  [/tisu|tissue|serbet|lap\b/i,"Tisu & serbet","Bersama"],
+  [/sabun|deterjen|detergen|pel\b|sapu|pembersih|sunlight|wipol|desinfektan|karbol|kebersihan|sikat|spons|sarung\s*tangan|trash\s*bag|kantong\s*sampah/i,"Kebersihan","Bersama"],
+  [/token|listrik|\bpln\b/i,"Listrik / token","Bersama"],
+  [/pdam|tagihan\s*air/i,"Air PDAM","Bersama"],
+  [/pulsa|kuota|internet|wifi|indihome|paket\s*data/i,"Internet & pulsa","Bersama"],
+  [/alat\s*tulis|kertas\s*(struk|thermal|printer)|thermal|struk|pulpen|bolpoin|spidol|\batk\b|lakban|isolasi|buku\s*catat|nota/i,"Kertas struk & ATK","Bersama"],
+  [/servis|service|tukang|teknisi|perawatan|reparasi|perbaik|upah\s*pasang/i,"Upah perawatan / servis","Bersama"],
+  [/grinder|mesin\s*kopi|blender|shaker|jigger|teko|kettle|milk\s*jug|pitcher|tamper|v60|filter\s*kopi|saringan/i,"Suku cadang & alat","Bar"],
+  [/kompor|wajan|panci|spatula|pisau|talenan|oven|fryer|penggorengan|piring|sendok|garpu|mangkok/i,"Suku cadang & alat","Dapur"],
+  [/spare\s*part|sparepart|suku\s*cadang|alat|baut|lampu|kabel|stop\s*kontak|freezer|kulkas|ac\b/i,"Suku cadang & alat","Bersama"],
+  [/cat\s*tembok|semen|bangunan|atap|plafon|keramik/i,"Perbaikan bangunan","Bersama"],
+  [/bensin|pertalite|pertamax|solar|\bbbm\b|spbu/i,"Ongkos bensin","Bersama"],
+  [/parkir/i,"Parkir","Bersama"],
+  [/ojek|gojek|grab|maxim|kurir/i,"Ojek / kurir","Bersama"],
+  [/ongkir|ongkos\s*kirim|ekspedisi|\bjne\b|\bj&t\b|antar/i,"Transport / ongkir","Bersama"],
+  [/promosi|promo|iklan|\bads\b|banner|spanduk|brosur|stiker|endorse|cetak\s*menu/i,"Promosi & iklan","Bersama"],
+  [/hadiah|doorprize|event|giveaway/i,"Hadiah & event member","Bersama"],
+  [/iuran|keamanan|satpam|sampah|kebersihan\s*lingkungan|\brt\b/i,"Iuran keamanan & sampah","Bersama"],
+  [/pajak|retribusi|pbb|izin/i,"Pajak & retribusi","Bersama"],
+  [/sumbangan|donasi|sedekah|amal/i,"Sumbangan","Bersama"]];
+const CAT_BAG={"Bahan baku":"Bar","Susu & sirup":"Bar","Bahan ice cream":"Dapur","Buah & bahan segar":"Bar","Makanan & roti":"Dapur","Es batu":"Bar","Cup, tutup & sedotan":"Bar"};
+const guessExp=t=>{t=String(t||"");if(!t.trim())return null;const m=EXP_GUESS.find(([re])=>re.test(t));return m?{cat:m[1],bag:m[2]}:null};
+// bagian asli satu catatan (belum dialokasikan): pilihan manual > tebakan dari nama barang/keterangan > bawaan kategori > Bersama
+const expBag=x=>x.bagian==="Bar"||x.bagian==="Dapur"?x.bagian:(guessExp(x.item)||guessExp(x.note)||{}).bag||CAT_BAG[x.cat]||"Bersama";
+// biaya Bersama (parkir, bensin, tidak jelas) dimasukkan ke bagian yang belanjanya paling besar di hari itu; kalau hari itu kosong, pakai total periode
+function allocBag(list){const day={},all={Bar:0,Dapur:0},k=x=>{const d=new Date(x.time);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+  list.forEach(x=>{const b=expBag(x);if(b==="Bersama")return;(day[k(x)]=day[k(x)]||{Bar:0,Dapur:0})[b]+=x.amount;all[b]+=x.amount});
+  return list.map(x=>{const b=expBag(x);if(b!=="Bersama")return{...x,_bag:b,_shared:false};const d=day[k(x)],pick=o=>o.Bar>=o.Dapur?"Bar":"Dapur";
+    return{...x,_bag:d&&(d.Bar||d.Dapur)?pick(d):pick(all),_shared:true}})}
+const BAG_LABEL={Bar:"🍹 Bar",Dapur:"🍳 Dapur"};
+// ---------- deteksi belanja tidak wajar (sama persis di src/app.html, belanja/index.html, monitor/index.html) ----------
+// Aturan sederhana yang bisa dijelaskan, dibandingkan dengan kebiasaan 30 hari sebelumnya:
+//  1) dobel   : barang & nominal sama dicatat lagi dalam 3 jam
+//  2) berulang: barang yang sama dibeli 3x atau lebih dalam sehari, atau 4 hari dari 7 hari terakhir saat pesanan sepi
+//  3) rasio   : belanja bahan & kemasan hari itu terlalu besar dibanding penjualan / jumlah pesanan
+//  4) nominal : satu belanja jauh di atas biasanya untuk kategori yang sama
+const AUD_PROD=["Bahan baku","Susu & sirup","Bahan ice cream","Buah & bahan segar","Makanan & roti","Es batu","Gas & air galon","Cup, tutup & sedotan","Kantong & kemasan bawa pulang","Tisu & serbet"];
+const AUD_SKIP=["Gaji harian","Gaji mingguan","Gaji bulanan","Lembur","Uang makan / harian","Bonus & THR","Listrik / token","Air PDAM","Internet & pulsa","Iuran keamanan & sampah","Pajak & retribusi"];
+const audKey=x=>String(x.item||x.note||x.cat||"").toLowerCase().replace(/\d+([.,]\d+)?\s*(kg|gr|g|ml|l|liter|pcs|dus|pak|pack|bks|kantong|botol|rak|buah|biji|x)?\b/g," ").replace(/[^a-z\u00C0-\u024F ]+/g," ").replace(/\s+/g," ").trim()||String(x.cat||"lainnya").toLowerCase();
+const audDay=t=>{const d=new Date(t);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const audRp=n=>"Rp"+Math.round(+n||0).toLocaleString("id-ID");
+const audMed=a=>{if(!a.length)return 0;const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+// exps & trx: semua data yang ada (minimal 30 hari sebelum periode untuk pembanding). Hasil hanya untuk catatan di [from,to).
+function auditExps(exps,trx,from,to){
+  const inP=x=>{const t=Date.parse(x.time);return t>=+from&&t<+to},E=exps.filter(x=>x&&x.amount>0&&x.time).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+  const mod=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()},today=audDay(Date.now()),cutNow=mod(Date.now());
+  const sales={};trx.forEach(t=>{if(!t||t.sample||!t.time)return;const k=audDay(t.time),o=sales[k]=sales[k]||{n:0,v:0,m:[]};o.n++;o.v+=+t.total||0;o.m.push([mod(t.time),+t.total||0])});
+  const dayStart=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
+  // pembanding = rata-rata hari buka sebelumnya; untuk hari ini dihitung sampai jam yang sama (pagi hari pesanan memang masih sedikit)
+  const base=(k,days=30,cut=1440)=>{const d0=dayStart(k);let n=0,v=0,p=0,open=0;for(let i=1;i<=days;i++){const dk=audDay(new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-i));const s=sales[dk];if(s&&s.n){open++;s.m.forEach(([mm,a])=>{if(mm<=cut){n++;v+=a}})}}
+    E.forEach(x=>{const t=Date.parse(x.time);if(t<+d0&&t>=+d0-days*864e5&&AUD_PROD.includes(x.cat))p+=x.amount});return{n:open?n/open:0,v:open?v/open:0,ratio:v?p/v:0,open}};
+  const out=[],seen=new Set(),add=(o)=>{const id=o.type+"|"+o.ids.join(",");if(seen.has(id))return;seen.add(id);out.push(o)};
+  const P=E.filter(inP);
+  // 1) dobel
+  P.forEach(x=>{if(AUD_SKIP.includes(x.cat))return;const t=Date.parse(x.time),d=E.find(y=>y!==x&&y.amount===x.amount&&audKey(y)===audKey(x)&&Date.parse(y.time)<t&&t-Date.parse(y.time)<3*36e5);
+    if(d)add({type:"dobel",level:"tinggi",day:audDay(x.time),time:x.time,ids:[d.id,x.id],amount:x.amount,title:`Kemungkinan dicatat dua kali: ${x.item||x.cat}`,detail:`${audRp(x.amount)} dicatat lagi dalam ${Math.max(1,Math.round((t-Date.parse(d.time))/6e4))} menit (${d.cashier||"-"} lalu ${x.cashier||"-"}).`})});
+  // 2) berulang
+  const byDayKey={};P.forEach(x=>{if(AUD_SKIP.includes(x.cat))return;const k=audDay(x.time)+"|"+audKey(x);(byDayKey[k]=byDayKey[k]||[]).push(x)});
+  Object.values(byDayKey).forEach(a=>{if(a.length<3)return;const tot=a.reduce((s,x)=>s+x.amount,0),k=audDay(a[0].time),s=sales[k]||{n:0},b=base(k,30,k===today?cutNow:1440);
+    add({type:"berulang",level:b.n&&s.n<b.n*0.8?"tinggi":"sedang",day:k,time:a[a.length-1].time,ids:a.map(x=>x.id),amount:tot,title:`${a[0].item||a[0].cat} dibeli ${a.length}x dalam sehari`,detail:`Total ${audRp(tot)}. Pesanan ${k===today?"hari ini sampai sekarang":"hari itu"} ${s.n}${b.n?` (biasanya ±${Math.round(b.n)}${k===today?" sampai jam ini":" per hari"})`:""}.`})});
+  const lastByKey={};P.forEach(x=>{if(AUD_SKIP.includes(x.cat)||!AUD_PROD.includes(x.cat))return;lastByKey[audKey(x)]=x});
+  Object.values(lastByKey).forEach(x=>{const k=audDay(x.time),d0=dayStart(k),w0=+d0-6*864e5,key=audKey(x),days=new Set(),ids=[];let tot=0;
+    E.forEach(y=>{const t=Date.parse(y.time);if(t>=w0&&t<+d0+864e5&&audKey(y)===key){days.add(audDay(y.time));ids.push(y.id);tot+=y.amount}});
+    if(days.size<4)return;let wn=0;for(let i=0;i<7;i++){const s=sales[audDay(new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-i))];if(s)wn+=s.n}
+    const b=base(audDay(new Date(w0)),30),exp7=b.n*6+(k===today?base(k,30,cutNow).n:b.n);if(!b.n||wn>=exp7*0.8)return;
+    add({type:"berulang",level:"sedang",day:k,time:x.time,ids,amount:tot,title:`${x.item||x.cat} dibeli ${days.size} hari dari 7 hari terakhir`,detail:`Total ${audRp(tot)} dalam 7 hari, padahal pesanan 7 hari ${wn} (biasanya ±${Math.round(exp7)}).`})});
+  // 3) belanja bahan vs pesanan per hari
+  const prodDay={};P.forEach(x=>{if(AUD_PROD.includes(x.cat)){const k=audDay(x.time);(prodDay[k]=prodDay[k]||[]).push(x)}});
+  // dinilai setelah hari selesai (hari ini mulai jam 20.00), karena belanja pagi memang untuk penjualan sepanjang hari
+  Object.entries(prodDay).forEach(([k,a])=>{const p=a.reduce((s,x)=>s+x.amount,0);if(p<100000||(k===today&&cutNow<20*60))return;const s=sales[k]||{n:0,v:0},b=base(k);
+    const lim=Math.max(0.6,(b.ratio||0.3)*2.5),r=s.v?p/s.v:Infinity;
+    if(r<=lim&&!(b.n&&s.n<b.n*0.5&&p>(b.ratio||0.3)*b.v*2))return;
+    add({type:"rasio",level:!s.n||r>lim*1.5?"tinggi":"sedang",day:k,time:a[a.length-1].time,ids:a.map(x=>x.id),amount:p,title:`Belanja bahan ${audRp(p)} tidak sebanding dengan pesanan`,
+      detail:`Penjualan hari itu ${audRp(s.v)} dari ${s.n} pesanan${s.v?` (belanja = ${Math.round(r*100)}% penjualan`:" ("}${b.open?`, biasanya ${Math.round((b.ratio||0)*100)}% dan ±${Math.round(b.n)} pesanan per hari`:""}).`})});
+  // 4) nominal jauh di atas biasanya
+  P.forEach(x=>{if(AUD_SKIP.includes(x.cat)||x.amount<100000)return;const t=Date.parse(x.time),prev=E.filter(y=>y.cat===x.cat&&Date.parse(y.time)<t&&Date.parse(y.time)>=t-60*864e5).map(y=>y.amount);
+    if(prev.length<3)return;const m=audMed(prev);if(x.amount<=m*3)return;
+    add({type:"nominal",level:x.amount>m*6?"tinggi":"sedang",day:audDay(x.time),time:x.time,ids:[x.id],amount:x.amount,title:`${x.item||x.cat} ${audRp(x.amount)} jauh di atas biasanya`,detail:`Biasanya sekitar ${audRp(m)} untuk ${x.cat} (${Math.round(x.amount/m)}x lipat). Dicatat oleh ${x.cashier||"-"}.`})});
+  // dobel yang sudah tercakup temuan "berulang" di hari yang sama tidak ditulis dua kali
+  const rep=new Set();out.forEach(o=>{if(o.type==="berulang")o.ids.forEach(i=>rep.add(i))});
+  return out.filter(o=>o.type!=="dobel"||!o.ids.every(i=>rep.has(i))).sort((a,b)=>String(a.time).localeCompare(String(b.time)))}
+const AUD_TYPE={dobel:"Dobel",berulang:"Berulang",rasio:"Tidak sebanding pesanan",nominal:"Nominal tidak biasa"};
+const audLines=(list,max=8)=>list.slice(0,max).map(o=>`- ${o.level==="tinggi"?"🔴":"🟠"} ${o.title}: ${o.detail}`).concat(list.length>max?[`- …dan ${list.length-max} temuan lain`]:[]);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const rp=n=>(n<0?"-":"")+"Rp"+Math.abs(Math.round(+n||0)).toLocaleString("id-ID");
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const store={get(k,d){try{const v=localStorage.getItem("bgbel."+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("bgbel."+k,JSON.stringify(v))}catch(e){}}};
+function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600)}
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+
+// ---------- cloud ----------
+let sess=store.get("session",null),pending=store.get("pending",[]);
+// staf yang mencatat: wajib masuk (nama + PIN) setiap membuka halaman; keluar otomatis setelah 15 menit tidak dipakai
+const IDLE=15*60*1000;let person=null;try{const p=JSON.parse(sessionStorage.getItem("bgbel.staf")||"null");if(p&&Date.now()-p.at<IDLE)person=p}catch(e){}
+const setPerson=p=>{person=p;try{p?sessionStorage.setItem("bgbel.staf",JSON.stringify(p)):sessionStorage.removeItem("bgbel.staf")}catch(e){}};
+const touch=()=>{if(person){person.at=Date.now();setPerson(person)}};
+async function api(path,opt={},retry=true){
+  const r=await fetch(CLOUD.url+path,{...opt,headers:{apikey:CLOUD.key,"Content-Type":"application/json",...(sess?{Authorization:"Bearer "+sess.access_token}:{}),...(opt.headers||{})}});
+  if(r.status===401&&retry&&sess?.refresh_token&&await refresh())return api(path,opt,false);
+  if(!r.ok){let m=r.status+"";try{const j=await r.json();m=j.msg||j.message||j.error_description||j.error||m}catch(e){}const e=new Error(m);e.status=r.status;throw e}
+  return r.status===204?null:r.json().catch(()=>null)}
+async function auth(body,grant){const s=await api("/auth/v1/token?grant_type="+grant,{method:"POST",body:JSON.stringify(body)},false);
+  if(s&&s.access_token){sess={access_token:s.access_token,refresh_token:s.refresh_token};store.set("session",sess);return true}return false}
+async function refresh(){try{const t=sess.refresh_token;sess=null;return await auth({refresh_token:t},"refresh_token")}catch(e){store.set("session",null);return false}}
+const jwtSub=t=>{try{return JSON.parse(atob(String(t).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).sub||""}catch(e){return""}};
+// beri tahu tablet / monitor bahwa ada data baru (sinyal tanpa isi)
+function ping(){const sub=jwtSub(sess?.access_token);if(sub)api("/realtime/v1/api/broadcast",{method:"POST",body:JSON.stringify({messages:[{topic:"bg-"+sub,event:"sync",payload:{n:1,t:Date.now()}}]})}).catch(()=>{})}
+const upsert=rows=>api("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rows)});
+// PIN kasir di-hash PBKDF2 persis seperti di aplikasi kasir
+async function hashPw(pw,salt){const enc=new TextEncoder(),k=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:120000,hash:"SHA-256"},k,256))))}
+
+// ---------- data ----------
+let exps=[],users=[],bahan=store.get("bahan",[]),openShift=null,month=0,loading=false,loadErr="",audExps=[],audTrx=[],audOk=false,lastWarn=null;
+const monthRange=()=>{const n=new Date(),f=new Date(n.getFullYear(),n.getMonth()-month,1),t=new Date(n.getFullYear(),n.getMonth()-month+1,1);return[f,t]};
+// PostgREST memberi paling banyak 1000 baris per permintaan, jadi diambil per halaman
+async function rowsAll(path){let out=[];for(let off=0;off<20000;off+=1000){const r=await api(path+"&offset="+off+"&limit=1000");out=out.concat(r);if(r.length<1000)break}return out}
+async function load(){if(!sess)return;loading=true;loadErr="";renderList();
+  try{const [f,t]=monthRange(),day=864e5,end=new Date(Math.max(+t,Date.now()+day)),q=d=>encodeURIComponent(d.toISOString());
+    // pengeluaran 60 hari sebelum bulan yang dilihat + penjualan 31 hari sebelumnya: bahan pembanding untuk deteksi belanja tidak wajar
+    const [ex,sh,tr]=await Promise.all([
+      rowsAll(`/rest/v1/kasir_data?select=id,data&coll=eq.exps&deleted=eq.false&data->>time=gte.${q(new Date(+f-60*day))}&data->>time=lt.${q(end)}&order=id`),
+      api(`/rest/v1/kasir_data?select=id,data&coll=eq.shifts&deleted=eq.false&data->>end=is.null&order=updated_at.desc&limit=5`),
+      rowsAll(`/rest/v1/kasir_data?select=t:data->>time,v:data->>total,s:data->>sample&coll=eq.trx&deleted=eq.false&data->>time=gte.${q(new Date(+f-31*day))}&data->>time=lt.${q(end)}&order=id`).catch(()=>null)]);
+    audExps=ex.map(r=>r.data).filter(x=>x&&x.amount);
+    exps=audExps.filter(x=>{const tt=new Date(x.time);return tt>=f&&tt<t}).sort((a,b)=>String(b.time).localeCompare(String(a.time)));
+    if(tr){audTrx=tr.map(r=>({time:r.t,total:+r.v||0,sample:r.s==="true"}));audOk=true}
+    loadBahan();
+    openShift=sh.map(r=>r.data).find(s=>s&&!s.end)||null}
+  catch(e){loadErr=e.message}
+  loading=false;renderList();renderSrc()}
+// semua belanja yang diketahui HP ini (cloud + belum terkirim + daftar tambahan), tanpa dobel id
+function audAll(extra=[]){const m=new Map();[...audExps,...pending.map(r=>r.data),...extra].forEach(x=>{if(x&&x.amount)m.set(x.id,x)});return[...m.values()]}
+const audIn=(from,to,extra)=>audOk?auditExps(audAll(extra),audTrx,from,to):[];
+const dayRange=d=>{const f=new Date(d.getFullYear(),d.getMonth(),d.getDate()),t=new Date(f);t.setDate(t.getDate()+1);return[f,t]};
+// daftar bahan stok dari kasir (hanya dibaca). Stoknya ditambah oleh tablet kasir saat sinkron, bukan oleh HP.
+async function loadBahan(){try{const r=await api("/rest/v1/kasir_data?select=id,data&coll=eq.bahan&deleted=eq.false&limit=1000");
+  bahan=r.map(x=>x.data).filter(b=>b&&b.id&&b.name).sort((a,b)=>a.name.localeCompare(b.name));store.set("bahan",bahan);renderStok()}catch(e){}}
+const packOf=b=>b&&+b.pack>1?+b.pack:0;
+const fq=n=>(+n||0).toLocaleString("id-ID",{maximumFractionDigits:2});
+const num=v=>{v=String(v||"").trim().replace(/\s/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");return Math.max(0,parseFloat(v)||0)};
+// sama dengan matchBahan di aplikasi kasir: nama bahan yang ada di nama barang
+function matchBahan(t,list){t=String(t||"").toLowerCase().trim();if(!t)return null;const L=(list||[]).filter(b=>b&&b.name);
+  const inT=L.filter(b=>t.includes(b.name.toLowerCase())).sort((a,b)=>b.name.length-a.name.length)[0];if(inT)return inT;
+  const w=t.split(/[^a-z0-9]+/).filter(x=>x.length>=3);return L.find(b=>{const bw=b.name.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>=3);return bw.length&&bw.every(x=>w.includes(x))})||null}
+const stokTxt=x=>{if(!x.stok)return"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"";return `📦 +${x.stok.packs?fq(x.stok.packs)+" kemasan":fq(x.stok.q)+" "+u} ${(b&&b.name)||x.stok.name||""}`};
+const staffId=u=>String(u.id||"").slice(-5).toUpperCase();
+async function loadUsers(){const r=await api("/rest/v1/kasir_data?select=id,data&coll=eq.users&deleted=eq.false");users=r.map(x=>x.data).filter(u=>u&&u.active!==false)}
+// belanja yang gagal terkirim (sinyal lemah) disimpan di HP lalu dikirim ulang
+async function flush(){if(!pending.length||!sess||!navigator.onLine)return;
+  try{await upsert(pending);pending=[];store.set("pending",[]);ping();load()}catch(e){}renderPend()}
+
+// ---------- laporan harian ke WhatsApp owner ----------
+// Nomor owner diambil dari pengaturan kasir (Atur → Laporan WhatsApp, cfg.wa yang ikut sinkron ke cloud).
+let ownerCfg=store.get("cfg",null),dayPick=0;
+async function loadCfg(){try{const r=await api("/rest/v1/kasir_data?select=data&coll=eq.cfg&id=eq.cfg&deleted=eq.false");if(r&&r[0]){ownerCfg=r[0].data||{};store.set("cfg",{wa:ownerCfg.wa||"",name:ownerCfg.name||""})}}catch(e){}renderDaily()}
+function waNum(v){let d=String(v||"").replace(/\D/g,"");if(d.startsWith("0"))d="62"+d.slice(1);else if(d.startsWith("8"))d="62"+d;return /^62\d{8,13}$/.test(d)?d:""}
+const ownerWa=()=>waNum(store.get("waOwner",""))||waNum(ownerCfg&&ownerCfg.wa);
+async function dayList(d){const f=new Date(d.getFullYear(),d.getMonth(),d.getDate()),t=new Date(f);t.setDate(t.getDate()+1);
+  const r=await api(`/rest/v1/kasir_data?select=data&coll=eq.exps&deleted=eq.false&data->>time=gte.${encodeURIComponent(f.toISOString())}&data->>time=lt.${encodeURIComponent(t.toISOString())}&limit=1000`);
+  const p=pending.map(x=>x.data).filter(x=>{const tt=new Date(x.time);return tt>=f&&tt<t});
+  const list=r.map(x=>x.data).filter(x=>x&&x.amount);p.forEach(x=>{if(!list.some(y=>y.id===x.id))list.push(x)});
+  return list.sort((a,b)=>String(a.time).localeCompare(String(b.time)))}
+function dailyText(d,list){
+  const shop=(ownerCfg&&ownerCfg.name)||"Batang Garing Coffee",al=allocBag(list),tot=al.reduce((a,x)=>a+x.amount,0),sumB=b=>al.filter(x=>x._bag===b).reduce((a,x)=>a+x.amount,0);
+  const shared=al.filter(x=>x._shared).reduce((a,x)=>a+x.amount,0),laci=al.filter(x=>x.src==="Laci").reduce((a,x)=>a+x.amount,0);
+  const by={};al.forEach(x=>{const g=groupOf(x.cat||"Lainnya");const k=g[1]+" "+g[0];by[k]=(by[k]||0)+x.amount});
+  const jm=x=>new Date(x.time).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
+  return[`*LAPORAN BELANJA HARIAN*`,shop,d.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),``,
+    `Total belanja: *${rp(tot)}* (${al.length} catatan)`,`🍹 Bar (minuman): ${rp(sumB("Bar"))}`,`🍳 Dapur (makanan): ${rp(sumB("Dapur"))}`,...(shared?[`_Termasuk biaya bersama ${rp(shared)} (parkir, bensin, dll.) ke bagian dengan belanja terbesar_`]:[]),
+    ``,`*Per kelompok*`,...Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k}: ${rp(v)}`),
+    ``,`*Rincian*`,...al.map((x,i)=>`${i+1}. ${x.item||x.cat} — ${rp(x.amount)}\n    ${x.cat} · ${x._bag}${x._shared?" (bersama)":""} · ${x.cashier||"-"} ${jm(x)}${x.src==="Laci"?" · laci":""}${x.note?" · "+x.note:""}`),
+    ...(()=>{const fl=audIn(...dayRange(d),list);return fl.length?[``,`*⚠️ Belanja perlu dicek (${fl.length})*`,...audLines(fl),`_Deteksi otomatis, bukan tuduhan: cek nota & tanyakan ke staf._`]:[]})(),
+    ``,`Dari laci kasir: ${rp(laci)} · Uang lain: ${rp(tot-laci)}`,`Dikirim oleh: ${person.name}${person.sid?" (ID "+person.sid+")":""} lewat halaman Belanja`].join("\n")}
+function renderDaily(){const el=$("#daily");if(!el||!person)return;const n=ownerWa();
+  el.innerHTML=`<h2>📲 Laporan harian ke owner</h2>
+    <div class="chips" style="margin-bottom:10px"><button class="chip sm" data-dp="0" aria-pressed="${dayPick===0}">Hari ini</button><button class="chip sm" data-dp="1" aria-pressed="${dayPick===1}">Kemarin</button></div>
+    ${n?`<p class="hint" style="margin:0 0 10px">Dikirim ke WhatsApp owner <b>+${n.slice(0,5)}•••${n.slice(-3)}</b>${store.get("waOwner","")?` · <a href="#" id="waEdit">ubah</a>`:""}</p>`:
+      `<label class="l" for="waIn" style="margin-top:0">No WhatsApp owner</label><input class="f" id="waIn" inputmode="tel" placeholder="0812 3456 7890"><p class="hint">Belum ada nomor di pengaturan kasir (Atur → Laporan WhatsApp). Nomor yang diketik di sini disimpan di HP ini.</p>`}
+    <button class="btn p" id="waSend" style="background:#1f9d55;color:#fff">Kirim laporan ${dayPick?"kemarin":"hari ini"} ke WhatsApp owner</button>
+    <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Lihat isi pesan</summary><pre id="waPrev" style="white-space:pre-wrap;font:13px/1.45 var(--f);background:var(--surface-2);border-radius:12px;padding:10px;margin:8px 0 0">Memuat…</pre></details>`;
+  el.querySelectorAll("[data-dp]").forEach(b=>b.onclick=()=>{dayPick=+b.dataset.dp;renderDaily()});
+  const we=$("#waEdit");if(we)we.onclick=e=>{e.preventDefault();store.set("waOwner","");renderDaily()};
+  const day=new Date(Date.now()-dayPick*864e5);let txt="";
+  const prep=async()=>{try{const l=await dayList(day);txt=l.length?dailyText(day,l):"";$("#waPrev").textContent=txt||"Belum ada belanja di hari ini."}catch(e){$("#waPrev").textContent="Gagal memuat: "+e.message}};
+  el.querySelector("details").ontoggle=e=>{if(e.target.open)prep()};
+  $("#waSend").onclick=async()=>{touch();let num=ownerWa();if(!num){num=waNum($("#waIn")&&$("#waIn").value);if(!num)return toast("Isi nomor WhatsApp owner yang benar");store.set("waOwner",num)}
+    $("#waSend").disabled=true;await prep();$("#waSend").disabled=false;if(!txt)return toast("Belum ada belanja untuk dilaporkan");
+    const u=`https://wa.me/${num}?text=${encodeURIComponent(txt)}`;if(!window.open(u,"_blank","noopener"))location.href=u}}
+
+// ---------- tampilan ----------
+const app=$("#app");
+function screen(){
+  $("#swap").hidden=!sess||!person;$("#who").textContent=person?`👤 ${person.name} · ${person.role==="owner"?"Pemilik":"Staf"}`:"Batang Garing Coffee";
+  if(!sess)return loginView();if(!person)return whoView();formView()}
+function loginView(){
+  app.innerHTML=`<section class="card"><h2>Sambungkan HP ini</h2><p class="hint" style="margin-top:0">Dilakukan <b>sekali oleh pemilik</b>: email dan kata sandi akun cloud kasir (sama dengan aplikasi Monitor). Setelah itu staf cukup masuk dengan nama dan PIN masing-masing.</p>
+    <label class="l" for="em">Email</label><input class="f" id="em" type="email" autocomplete="username" value="${esc(store.get("email",""))}">
+    <label class="l" for="pw">Kata sandi</label><input class="f" id="pw" type="password" autocomplete="current-password">
+    <p class="err" id="er"></p><button class="btn p" id="go">Sambungkan</button></section>`;
+  $("#go").onclick=async()=>{const b=$("#go");b.disabled=true;$("#er").textContent="";
+    try{const em=$("#em").value.trim();if(!await auth({email:em,password:$("#pw").value},"password"))throw new Error("Email atau kata sandi salah");store.set("email",em);screen();load()}
+    catch(e){$("#er").textContent=/invalid/i.test(e.message)?"Email atau kata sandi salah":"Gagal masuk: "+e.message}b.disabled=false}}
+async function whoView(){
+  app.innerHTML=`<section class="card"><h2>Masuk staf</h2><p class="hint" style="margin-top:0">Pilih nama Anda lalu ketik PIN kasir. Nama Anda tercatat di setiap belanja dan ikut ke laporan.</p><div class="users" id="us"><p class="hint">Memuat daftar staf…</p></div></section><button class="btn g" id="out">Putuskan HP ini dari akun cloud</button>`;
+  $("#out").onclick=()=>{sess=null;store.set("session",null);exps=[];screen()};
+  try{await loadUsers()}catch(e){$("#us").innerHTML=`<p class="err">Gagal memuat: ${esc(e.message)}</p><button class="btn g" onclick="screen()">Coba lagi</button>`;return}
+  if(!users.length){$("#us").innerHTML=`<p class="hint">Belum ada akun kasir di cloud. Sambungkan tablet kasir ke cloud dulu (Atur → Simpan data di cloud).</p>`;return}
+  $("#us").innerHTML=users.map(u=>`<button data-u="${esc(u.id)}">${esc(u.name)}<small>${u.role==="owner"?"Pemilik":"Staf"} · ID ${esc(staffId(u))}</small></button>`).join("");
+  $("#us").querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>pinView(users.find(u=>u.id===b.dataset.u)))}
+function pinView(u){
+  app.innerHTML=`<section class="card"><h2>PIN ${esc(u.name)}</h2><p class="hint" style="margin-top:0">ID staf ${esc(staffId(u))}. PIN sama dengan PIN masuk kasir.</p>
+    <input class="f pin" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p class="err" id="er"></p>
+    <div class="seg"><button class="btn g" id="back">Kembali</button><button class="btn p" id="ok">Lanjut</button></div></section>`;
+  $("#pin").focus();const go=async()=>{const v=$("#pin").value;if(!v)return;$("#ok").disabled=true;
+    if(await hashPw(v,u.salt)===u.hash){setPerson({id:u.id,sid:staffId(u),name:u.name,role:u.role,at:Date.now()});screen();load();loadCfg();return}$("#er").textContent="PIN salah";$("#pin").value="";$("#pin").focus();$("#ok").disabled=false};
+  $("#ok").onclick=go;$("#pin").oninput=()=>{if($("#pin").value.length===6&&u.pin)go()};$("#back").onclick=whoView}
+
+let f={item:"",amt:"",cat:"",grp:"",bag:"",note:"",date:"",src:"Lain",sb:"",sq:"",sbAuto:true};
+// 1-3 angka dianggap ribuan (35 -> 35.000); koma untuk ratusan (35,5 -> 35.500); 4 angka atau lebih dipakai apa adanya (35250 -> 35.250)
+function parseAmt(t){t=String(t||"").trim();if(!t)return 0;
+  if(t.includes(",")){const [a,b]=t.split(",");const ia=(a||"").replace(/\D/g,""),fb=(b||"").replace(/\D/g,"").slice(0,3);
+    if(ia.length<=3)return Math.round(parseFloat((ia||"0")+"."+(fb||"0"))*1000);return +ia}
+  const d=t.replace(/\D/g,"");if(!d)return 0;return d.length<=3?+d*1000:+d}
+function formView(){
+  const today=ymd(new Date()),yest=ymd(new Date(Date.now()-864e5));if(!f.date)f.date=today;
+  app.innerHTML=`<div class="pend" id="pend" hidden></div>
+  <section class="card"><h2>🛒 Catat belanja</h2>${lastWarn?`<div class="warn" id="lw"><b>⚠️ ${esc(lastWarn.x.item||lastWarn.x.cat)} ${rp(lastWarn.x.amount)} tetap tersimpan, tapi ditandai perlu dicek</b><ul>${lastWarn.fl.map(o=>`<li><b>${esc(o.title)}</b>. ${esc(o.detail)}</li>`).join("")}</ul><small>Owner mendapat pemberitahuan. Kalau salah catat, hapus di daftar bawah.</small></div>`:""}
+    <label class="l" for="item">Nama barang</label><input class="f" id="item" list="items" placeholder="mis. Susu UHT 1 dus, es batu, bensin" autocomplete="off" value="${esc(f.item)}"><datalist id="items"></datalist><p class="hint" id="guess"></p>
+    <label class="l" for="amt">Jumlah uang</label><div class="amt"><span>Rp</span><input id="amt" class="num" inputmode="decimal" placeholder="0" autocomplete="off" value="${f.amt?(+f.amt).toLocaleString("id-ID"):""}"></div><p class="hint" id="amtHint"></p>
+    <div id="stok"></div>
+    <label class="l">Kategori <span style="text-transform:none;font-weight:500">(boleh dilewati, otomatis dari nama barang)</span></label><div id="catBox"></div>
+    <label class="l">Bagian</label><div class="seg3" id="bag"><button data-b="">🤖 Otomatis</button><button data-b="Bar">🍹 Bar<small>minuman</small></button><button data-b="Dapur">🍳 Dapur<small>makanan</small></button></div>
+    <label class="l" for="note">Catatan <span style="text-transform:none;font-weight:500">(boleh kosong)</span></label><input class="f" id="note" list="notes" placeholder="mis. toko Sinar, 2 kantong" value="${esc(f.note)}"><datalist id="notes"></datalist>
+    <label class="l">Tanggal</label><div class="chips"><button class="chip sm" data-d="${today}">Hari ini</button><button class="chip sm" data-d="${yest}">Kemarin</button><input type="date" id="dt" class="f" style="width:auto;padding:7px 10px" max="${today}" value="${f.date}"></div>
+    <label class="l">Uangnya dari</label><div class="seg" id="src"><button data-s="Lain">Uang lain<small>Uang pribadi / transfer</small></button><button data-s="Laci">Laci kasir<small id="srcHint">Mengurangi uang laci shift</small></button></div>
+    <p class="err" id="er"></p><button class="btn p" id="save">Simpan pengeluaran</button>
+    <p class="hint">Masuk ke laporan kasir (laporan bulanan & pengeluaran) setelah tablet kasir sinkron, biasanya kurang dari 1 menit.</p></section>
+  <section class="card" id="daily"></section>
+  <section class="card" id="rekap"></section>`;
+  const amt=$("#amt"),show=()=>{const v=parseAmt(amt.value);$("#amtHint").innerHTML=v?`Disimpan <b>${rp(v)}</b>`:"Ketik <b>35</b> untuk Rp35.000, <b>35,5</b> untuk Rp35.500. Angka tidak bulat ketik lengkap, mis. <b>35250</b>."};
+  amt.oninput=()=>{let t=amt.value.replace(/[^\d,]/g,"").replace(/,(?=.*,)/g,"");if(!t.includes(","))t=t.replace(/^0+/,"").slice(0,10);if(!t.includes(",")&&t.length>=4)t=(+t).toLocaleString("id-ID");amt.value=t;f.amt=String(parseAmt(t)||"");show()};
+  amt.onblur=()=>{const v=parseAmt(amt.value);f.amt=v?String(v):"";amt.value=v?v.toLocaleString("id-ID"):""};
+  amt.onkeydown=e=>{if(e.key==="Enter"){amt.blur()}};show();
+  $("#catBox").onclick=e=>{const g=e.target.closest("[data-g]"),c=e.target.closest("[data-c]");if(g){f.grp=g.dataset.g;f.cat="";renderCats()}if(c){f.cat=f.cat===c.dataset.c?"":c.dataset.c;if(f.cat)f.grp=groupOf(f.cat)[0];renderCats()}renderGuess()};renderCats();
+  $("#note").oninput=e=>f.note=e.target.value;
+  $("#item").oninput=e=>{f.item=e.target.value;if(f.sbAuto){const m=matchBahan(f.item,bahan);f.sb=m?m.id:""}renderGuess();renderStok()};
+  $("#bag").onclick=e=>{const b=e.target.closest("[data-b]");if(!b)return;f.bag=b.dataset.b;renderGuess()};renderGuess();
+  const setD=v=>{f.date=v;$("#dt").value=v;document.querySelectorAll("[data-d]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.d===v))};
+  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>setD(b.dataset.d));$("#dt").onchange=e=>setD(e.target.value||today);setD(f.date);
+  $("#src").onclick=e=>{const b=e.target.closest("[data-s]");if(!b||b.disabled)return;f.src=b.dataset.s;renderSrc()};
+  $("#save").onclick=save;renderStok();renderSrc();renderList();renderPend();renderDaily()}
+// hasil akhir yang akan disimpan: kategori (pilihan > tebakan > Lainnya) dan bagian (pilihan > tebakan > Bersama)
+function resolved(){const g=guessExp(f.item)||guessExp(f.note);const cat=f.cat||(g&&g.cat)||"Lainnya";const bag=f.bag||(g&&g.bag)||CAT_BAG[cat]||"Bersama";return{cat,bag,auto:!f.cat}}
+function renderGuess(){const el=$("#guess");if(!el)return;document.querySelectorAll("#bag [data-b]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.b===f.bag));
+  if(!f.item.trim()&&!f.cat){el.className="hint";el.textContent="Tulis nama barangnya. Kategori dan bagian (bar/dapur) ditebak otomatis.";return}
+  const r=resolved();el.className="hint guess";el.innerHTML=`🤖 Masuk ke <b>${esc(r.cat)}</b>${r.auto?" (otomatis)":""} · ${r.bag==="Bersama"?"<b>biaya bersama</b>: dihitung ke bagian yang belanjanya paling besar hari itu":"<b>"+BAG_LABEL[r.bag]+"</b>"+(f.bag?"":" (otomatis)")}`}
+// pilih kelompok dulu (8 tombol), lalu kategorinya; kategori yang sering dipakai muncul paling atas
+function renderCats(){const box=$("#catBox");if(!box)return;const rec=store.get("recent",[]).filter(c=>GROUPS.some(g=>g[2].includes(c))).slice(0,4),g=GROUPS.find(x=>x[0]===f.grp);
+  box.innerHTML=(rec.length?`<div class="recent"><small>Sering dipakai</small><div class="chips">${rec.map(c=>`<button class="chip sm" data-c="${esc(c)}" aria-pressed="${f.cat===c}">${esc(c)}</button>`).join("")}</div></div>`:"")+
+    `<div class="grid">${GROUPS.map(([n,e])=>`<button class="grp" data-g="${esc(n)}" aria-pressed="${f.grp===n}"><i>${e}</i>${esc(n)}</button>`).join("")}</div>`+
+    (g?`<div class="chips sublist">${g[2].map(c=>`<button class="chip" data-c="${esc(c)}" aria-pressed="${f.cat===c}">${esc(c)}</button>`).join("")}</div>`:"")}
+// bahan kafe yang dibeli (kopi, susu, cup…) langsung menambah stok di kasir: pilih bahannya + jumlah kemasan
+function renderStok(){const box=$("#stok");if(!box)return;if(!bahan.length){box.innerHTML="";return}
+  const b=bahan.find(x=>x.id===f.sb),p=packOf(b),q=num(f.sq);
+  box.innerHTML=`<label class="l" for="sb">📦 Masuk ke stok bahan? <span style="text-transform:none;font-weight:500">(otomatis dari nama barang)</span></label>
+    <select class="f" id="sb"><option value="">Bukan bahan stok (bensin, gaji, parkir…)</option>${bahan.map(x=>`<option value="${esc(x.id)}" ${x.id===f.sb?"selected":""}>${esc(x.name)} (${esc(x.unit)})</option>`).join("")}</select>
+    ${b?`<label class="l" for="sq">${p?`Jumlah kemasan <span style="text-transform:none;font-weight:500">(1 kemasan = ${fq(p)} ${esc(b.unit)})</span>`:`Jumlah (${esc(b.unit)})`}</label>
+    <input class="f num" id="sq" inputmode="decimal" placeholder="mis. ${p?"2":"500"}" value="${esc(f.sq)}" autocomplete="off">
+    <p class="hint" id="sqH">${q?`Stok ${esc(b.name)} bertambah <b>${fq(p?q*p:q)} ${esc(b.unit)}</b> setelah tablet kasir sinkron.`:`Stok terakhir ±${fq(b.stock)} ${esc(b.unit)}.`}</p>`:""}`;
+  $("#sb").onchange=e=>{f.sb=e.target.value;f.sbAuto=false;renderStok()};
+  if($("#sq"))$("#sq").oninput=e=>{f.sq=e.target.value;const q=num(f.sq);$("#sqH").innerHTML=q?`Stok ${esc(b.name)} bertambah <b>${fq(p?q*p:q)} ${esc(b.unit)}</b> setelah tablet kasir sinkron.`:`Stok terakhir ±${fq(b.stock)} ${esc(b.unit)}.`}}
+function renderSrc(){const box=$("#src");if(!box)return;const laci=box.querySelector('[data-s="Laci"]'),today=f.date===ymd(new Date());
+  laci.disabled=!openShift||!today;if(laci.disabled&&f.src==="Laci")f.src="Lain";
+  $("#srcHint").textContent=openShift&&today?`Shift ${openShift.name||""} sedang buka`:"Hanya saat ada shift buka (hari ini)";
+  box.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===f.src))}
+function renderPend(){const el=$("#pend");if(!el)return;el.hidden=!pending.length;el.textContent=`⏳ ${pending.length} catatan belum terkirim (sinyal lemah). Dikirim otomatis saat online.`}
+async function save(){
+  const er=$("#er"),amount=parseAmt($("#amt").value);er.textContent="";touch();
+  if(!amount)return er.textContent="Isi jumlah uangnya dulu";if(!f.item.trim()&&!f.cat)return er.textContent="Tulis nama barang atau pilih kategori";const rs=resolved();
+  const now=new Date(),[y,m,d]=f.date.split("-").map(Number),t=f.date===ymd(now)?now:new Date(y,m-1,d,12,0);
+  const laci=f.src==="Laci"&&openShift,sb=bahan.find(b=>b.id===f.sb),sq=num(f.sq),sp=packOf(sb);
+  if(sb&&!sq)return er.textContent=`Isi jumlah ${sb.name} yang dibeli, atau pilih "Bukan bahan stok"`;
+  const x={id:uid(),shift:laci?openShift.id:"",cashier:person.name,cashierId:person.id,staffId:person.sid,time:t.toISOString(),amount,cat:rs.cat,item:f.item.trim(),...(f.bag?{bagian:f.bag}:{}),...(rs.auto?{catAuto:true}:{}),note:f.note.trim(),src:laci?"Laci":"Lain",via:"web",...(sb?{stok:{b:sb.id,q:Math.round((sp?sq*sp:sq)*1000)/1000,packs:sp?sq:0,name:sb.name,unit:sb.unit}}:{})};
+  const fl=audIn(...dayRange(t),[x]).filter(o=>o.ids.includes(x.id));if(fl.length)x.flag=[...new Set(fl.map(o=>o.type))];
+  const row={coll:"exps",id:x.id,data:x,deleted:false};$("#save").disabled=true;
+  try{await upsert([row]);ping();toast(`Tersimpan: ${f.item.trim()||rs.cat} ${rp(amount)}`)}
+  catch(e){if(e.status===401||e.status===403){$("#save").disabled=false;return er.textContent="Sesi habis, silakan masuk lagi"}
+    pending.push(row);store.set("pending",pending);toast("Disimpan di HP, dikirim saat online")}
+  store.set("recent",[x.cat,...store.get("recent",[]).filter(c=>c!==x.cat)].slice(0,6));
+  exps.unshift(x);audExps.push(x);lastWarn=fl.length?{x,fl}:null;if(fl.length&&navigator.vibrate)navigator.vibrate([120,80,120]);f={item:"",amt:"",cat:"",grp:"",bag:"",note:"",date:f.date,src:"Lain",sb:"",sq:"",sbAuto:true};formView();$("#item").focus()}
+function renderList(){
+  const el=$("#rekap");if(!el)return;const [fr]=monthRange(),lbl=fr.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+  const all=exps.concat(pending.map(r=>({...r.data,_p:1})).filter(x=>!exps.some(y=>y.id===x.id))),total=all.reduce((a,x)=>a+x.amount,0);
+  const by={};all.forEach(x=>{const g=groupOf(x.cat||"Lainnya");const k=g[1]+" "+g[0];by[k]=(by[k]||0)+x.amount});const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]),max=cats[0]?cats[0][1]:1;
+  const al=allocBag(all),bagOfId=Object.fromEntries(al.map(x=>[x.id,x]));const fl=audIn(...monthRange()),flOf={};fl.forEach(o=>o.ids.forEach(i=>(flOf[i]=flOf[i]||[]).push(o)));const notes=[...new Set(exps.map(x=>x.note).filter(Boolean))].slice(0,30);if($("#notes"))$("#notes").innerHTML=notes.map(n=>`<option value="${esc(n)}">`).join("");if($("#items"))$("#items").innerHTML=[...new Set(exps.map(x=>x.item).filter(Boolean))].slice(0,40).map(n=>`<option value="${esc(n)}">`).join("");
+  el.innerHTML=`<div class="chips" style="margin-bottom:12px"><button class="chip sm" data-m="0" aria-pressed="${month===0}">Bulan ini</button><button class="chip sm" data-m="1" aria-pressed="${month===1}">Bulan lalu</button></div>
+    <div class="tot"><span>Pengeluaran ${esc(lbl)}</span><b class="num">${rp(total)}</b></div>
+    <div class="bagsum">${["Bar","Dapur"].map(b=>{const a=al.filter(x=>x._bag===b),sh=a.filter(x=>x._shared).reduce((s,x)=>s+x.amount,0);return`<div><small>${BAG_LABEL[b]}</small><b class="num">${rp(a.reduce((s,x)=>s+x.amount,0))}</b>${sh?`<small>termasuk bersama ${rp(sh)}</small>`:""}</div>`}).join("")}</div>
+    ${loadErr?`<p class="err">Gagal memuat: ${esc(loadErr)}</p>`:loading&&!all.length?`<p class="hint">Memuat…</p>`:""}
+    ${fl.length?`<div class="warn"><b>⚠️ ${fl.length} belanja perlu dicek ${month?"bulan lalu":"bulan ini"}</b><ul>${fl.slice(-5).reverse().map(o=>`<li>${new Date(o.time).toLocaleDateString("id-ID",{day:"numeric",month:"short"})}: ${esc(o.title)}</li>`).join("")}</ul>${fl.length>5?`<small>…dan ${fl.length-5} lainnya (lengkapnya di laporan bulanan kasir)</small>`:""}</div>`:""}
+    <div class="bars">${cats.map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><b class="num">${rp(v)}</b><i><u style="width:${v/max*100}%"></u></i></div>`).join("")}</div>
+    <div class="list">${all.slice(0,100).map(x=>{const dt=new Date(x.time).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+      const xf=flOf[x.id];return`<div class="it${xf?" flag":""}"><b>${groupOf(x.cat||"Lainnya")[1]} ${esc(x.item||x.cat||"Lainnya")}${x.via==="web"?"":` <span class="ok">kasir</span>`}</b><b class="r num">${rp(x.amount)}</b>
+        <small>${x.item?esc(x.cat)+" · ":""}${(bagOfId[x.id]||{})._bag?BAG_LABEL[bagOfId[x.id]._bag]+((bagOfId[x.id]||{})._shared?" (bersama)":"")+" · ":""}${x.note?esc(x.note)+" · ":""}${dt} · 👤 ${esc(x.cashier||"-")}${x.src==="Laci"?" · laci":""}${x._p?" · ⏳ belum terkirim":""}${x.stok?"<br>"+esc(stokTxt(x)):""}</small>
+        <span class="r">${x.via==="web"&&!x._p?`<button data-del="${esc(x.id)}">Hapus</button>`:""}</span>${xf?`<span class="fl">⚠️ ${esc([...new Set(xf.map(o=>AUD_TYPE[o.type]))].join(", "))}: ${esc(xf[0].title)}</span>`:""}</div>`}).join("")||`<p class="hint">Belum ada pengeluaran di bulan ini.</p>`}</div>`;
+  el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{month=+b.dataset.m;exps=[];load()});
+  el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin hapus?";return}
+    try{await upsert([{coll:"exps",id:b.dataset.del,data:{},deleted:true}]);ping();exps=exps.filter(x=>x.id!==b.dataset.del);audExps=audExps.filter(x=>x.id!==b.dataset.del);if(lastWarn&&lastWarn.x.id===b.dataset.del){lastWarn=null;const w=$("#lw");if(w)w.remove()}renderList();toast("Dihapus")}catch(e){toast("Gagal menghapus: "+e.message)}})}
+
+$("#swap").onclick=()=>{setPerson(null);screen();toast("Sudah keluar")};
+["pointerdown","keydown"].forEach(ev=>addEventListener(ev,touch,{passive:true}));
+setInterval(()=>{if(person&&Date.now()-person.at>IDLE){setPerson(null);screen();toast("Keluar otomatis karena lama tidak dipakai")}},30000);
+addEventListener("online",flush);setInterval(flush,20000);setInterval(()=>{if(sess&&person&&!document.hidden)load()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess&&person)load()});
+screen();if(sess&&person){load();flush();loadCfg()}
+</script>
+</body>
+</html>
