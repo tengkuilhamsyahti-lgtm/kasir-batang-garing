@@ -4253,8 +4253,9 @@ async function cloudSync(manual){
   try{
     // 1) ambil perubahan dari cloud sejak sinkron terakhir
     const gone=[];let changed=false,since=cloud.last?new Date(Date.parse(cloud.last)-15000).toISOString():"1970-01-01T00:00:00Z",newest=cloud.last||since; // mundur 15 detik untuk jaga-jaga
+    // coll "bon" (foto nota dari halaman Belanja) tidak ditarik: besar dan tidak dipakai di tablet
     for(let page=0;page<50;page++){
-      const rows=await clFetch(`/rest/v1/kasir_data?select=coll,id,data,deleted,updated_at&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.asc&limit=1000`);
+      const rows=await clFetch(`/rest/v1/kasir_data?select=coll,id,data,deleted,updated_at&coll=neq.bon&updated_at=gt.${encodeURIComponent(since)}&order=updated_at.asc&limit=1000`);
       if(!rows.length)break;
       const by={};rows.forEach(r=>(by[r.coll]=by[r.coll]||[]).push(r));
       for(const [k,list] of Object.entries(by)){

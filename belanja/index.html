@@ -78,6 +78,19 @@ input.f,select.f{width:100%;border:1px solid var(--line);background:var(--bg);bo
 .users button small{color:var(--muted);font-weight:500}
 .pin{letter-spacing:.5em;text-align:center;font-size:26px!important;font-weight:800}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#241316;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:20;max-width:92vw;text-align:center}
+.bon{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bon .th{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface-2);flex:none}
+.bon .th img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.bon .th button{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-weight:800;font-size:13px;cursor:pointer;line-height:1}
+.bon .add{width:76px;height:76px;border:2px dashed var(--line);border-radius:12px;background:var(--bg);cursor:pointer;font-weight:700;font-size:11.5px;line-height:1.2;color:var(--muted);padding:4px}
+.bon .add i{display:block;font-style:normal;font-size:24px;margin-bottom:2px}
+.it .acts{grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap}.it .acts button{color:var(--brand)}
+.it .acts button.has{color:var(--ok)}
+.view{position:fixed;inset:0;z-index:30;background:rgba(10,4,6,.94);color:#fff;overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom))}
+.view .vh{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto 12px}.view .vh div{flex:1;min-width:0;font-size:14px}.view .vh small{display:block;opacity:.75}
+.view .vh button,.view .va a,.view .va button{background:rgba(255,255,255,.16);border:0;border-radius:10px;padding:9px 13px;color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;text-decoration:none}
+.view figure{max-width:760px;margin:0 auto 14px}.view img{display:block;width:100%;height:auto;border-radius:10px;background:#fff}
+.view .va{display:flex;gap:8px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
 .ok{display:inline-block;background:var(--ok);color:#fff;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;margin-left:4px}
 </style>
 </head>
@@ -85,6 +98,8 @@ input.f,select.f{width:100%;border:1px solid var(--line);background:var(--bg);bo
 <header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>Belanja &amp; Pengeluaran</b><small id="who">Batang Garing Coffee</small></div><button id="swap" hidden>Keluar</button></header>
 <main id="app"></main>
 <div class="toast" id="toast" hidden></div>
+<div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Foto bon belanja"></div>
+<input type="file" id="bonCam" accept="image/*" capture="environment" hidden><input type="file" id="bonGal" accept="image/*" multiple hidden>
 <script>
 "use strict";
 // Supabase yang sama dengan aplikasi kasir (kunci publik; data dilindungi login + RLS per akun)
@@ -248,7 +263,7 @@ async function load(){if(!sess)return;loading=true;loadErr="";renderList();
     audExps=ex.map(r=>r.data).filter(x=>x&&x.amount);
     exps=audExps.filter(x=>{const tt=new Date(x.time);return tt>=f&&tt<t}).sort((a,b)=>String(b.time).localeCompare(String(a.time)));
     if(tr){audTrx=tr.map(r=>({time:r.t,total:+r.v||0,sample:r.s==="true"}));audOk=true}
-    loadBahan();
+    loadBahan();await loadBonIds();
     openShift=sh.map(r=>r.data).find(s=>s&&!s.end)||null}
   catch(e){loadErr=e.message}
   loading=false;renderList();renderSrc()}
@@ -270,8 +285,52 @@ const stokTxt=x=>{if(!x.stok)return"";const b=bahan.find(y=>y.id===x.stok.b),u=(
 const staffId=u=>String(u.id||"").slice(-5).toUpperCase();
 async function loadUsers(){const r=await api("/rest/v1/kasir_data?select=id,data&coll=eq.users&deleted=eq.false");users=r.map(x=>x.data).filter(u=>u&&u.active!==false)}
 // belanja yang gagal terkirim (sinyal lemah) disimpan di HP lalu dikirim ulang
-async function flush(){if(!pending.length||!sess||!navigator.onLine)return;
-  try{await upsert(pending);pending=[];store.set("pending",[]);ping();load()}catch(e){}renderPend()}
+async function flush(){if(!sess||!navigator.onLine)return;
+  if(pending.length){try{await upsert(pending);pending=[];store.set("pending",[]);ping();load()}catch(e){}}
+  await bonFlush();renderPend()}
+
+// ---------- foto bon / struk belanja ----------
+// Foto dikecilkan jadi JPEG (sisi terpanjang 1600 px, ±150-300 KB) lalu disimpan di cloud sebagai baris terpisah:
+// coll "bon", id = id belanja, data {exp, time, imgs:[dataURL…], by}. Baris belanja (exps) cukup diberi tanda bon:jumlah foto.
+// Tablet kasir tidak menarik coll "bon" (supaya sinkron tetap ringan); foto hanya diunduh saat ada yang membukanya.
+// Sinyal lemah: foto disimpan dulu di HP (IndexedDB, muat lebih banyak dari localStorage) lalu dikirim saat online.
+const BON_MAX=3;let bonIds=new Set(),bonPend=0;
+function shrinkImg(file){return new Promise((ok,no)=>{const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{URL.revokeObjectURL(url);const W=im.naturalWidth,H=im.naturalHeight,k=Math.min(1,1600/Math.max(W,H)),w=Math.round(W*k),h=Math.round(H*k),c=document.createElement("canvas");
+    c.width=w;c.height=h;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);
+    let q=.75,d=c.toDataURL("image/jpeg",q);while(d.length>420000&&q>.45){q-=.1;d=c.toDataURL("image/jpeg",q)}ok(d)};
+  im.onerror=()=>{URL.revokeObjectURL(url);no(new Error("Foto tidak bisa dibaca"))};im.src=url})}
+function bonDb(){return bonDb.p=bonDb.p||new Promise((ok,no)=>{const r=indexedDB.open("bgbel",1);r.onupgradeneeded=()=>r.result.createObjectStore("bon");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function bonTx(mode,fn){const db=await bonDb();return new Promise((ok,no)=>{const t=db.transaction("bon",mode),r=fn(t.objectStore("bon"));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})}
+const bonLocalPut=row=>bonTx("readwrite",s=>s.put(row,row.id)),bonLocalDel=id=>bonTx("readwrite",s=>s.delete(id)),bonLocalAll=()=>bonTx("readonly",s=>s.getAll());
+async function bonCount(){try{bonPend=(await bonLocalAll()).length}catch(e){bonPend=0}renderPend()}
+// kirim foto; gagal (sinyal lemah) → simpan di HP. Hasil: true kalau sudah di cloud.
+async function bonSend(row){try{await upsert([row]);bonIds.add(row.id);return true}
+  catch(e){try{await bonLocalPut(row)}catch(e2){toast("Memori HP penuh, foto bon tidak tersimpan")}bonCount();return false}}
+async function bonFlush(){let rows=[];try{rows=await bonLocalAll()}catch(e){return}
+  for(const r of rows){try{await upsert([r]);await bonLocalDel(r.id);bonIds.add(r.id)}catch(e){break}}bonCount()}
+async function loadBonIds(){try{const r=await rowsAll("/rest/v1/kasir_data?select=id&coll=eq.bon&deleted=eq.false&order=id");bonIds=new Set(r.map(x=>x.id))}catch(e){}}
+const hasBon=x=>!!(x&&(x.bon||bonIds.has(x.id)));
+async function bonGet(id){let loc=null;try{loc=await bonTx("readonly",s=>s.get(id))}catch(e){}if(loc)return loc.data;
+  const r=await api("/rest/v1/kasir_data?select=data&coll=eq.bon&deleted=eq.false&id=eq."+encodeURIComponent(id));return r&&r[0]?r[0].data:null}
+// pilih foto lewat kamera / galeri; hasilnya (dataURL JPEG) diberikan ke cb
+function pickBon(cam,room,cb){const inp=$(cam?"#bonCam":"#bonGal");inp.value="";
+  inp.onchange=async()=>{const files=[...inp.files].filter(x=>/^image\//.test(x.type)||!x.type).slice(0,room);if(!files.length)return;if(inp.files.length>room)toast(`Maksimal ${BON_MAX} foto, ${files.length} yang diambil`);
+    const out=[];for(const fl of files){try{out.push(await shrinkImg(fl))}catch(e){toast(e.message)}}if(out.length)cb(out)};inp.click()}
+// layar penuh untuk melihat foto bon (bisa diperbesar dengan cubit, diunduh, atau ditambah)
+async function bonView(x){const v=$("#view"),dt=new Date(x.time).toLocaleString("id-ID",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  const head=`<div class="vh"><div><b>🧾 ${esc(x.item||x.cat||"Belanja")} · ${rp(x.amount)}</b><small>${esc(dt)} · 👤 ${esc(x.cashier||"-")}</small></div><button id="vClose">Tutup ✕</button></div>`;
+  const close=()=>{v.hidden=true;v.innerHTML="";document.body.style.overflow=""};
+  v.innerHTML=head+`<p style="text-align:center;opacity:.8">Memuat foto…</p>`;v.hidden=false;document.body.style.overflow="hidden";$("#vClose").onclick=close;
+  let d=null;try{d=await bonGet(x.id)}catch(e){if(v.hidden)return;v.innerHTML=head+`<p style="text-align:center">Gagal memuat: ${esc(e.message)}</p>`;$("#vClose").onclick=close;return}
+  if(v.hidden)return;const imgs=(d&&d.imgs)||[],nm=n=>`bon-${(x.item||x.cat||"belanja").replace(/[^\w-]+/g,"-").slice(0,30)}-${x.time.slice(0,10)}-${n+1}.jpg`;
+  v.innerHTML=head+(imgs.length?imgs.map((src,i)=>`<figure><img src="${src}" alt="Foto bon ${i+1}"><div class="va"><a href="${src}" download="${esc(nm(i))}">⬇️ Simpan foto ${imgs.length>1?i+1:""}</a></div></figure>`).join(""):`<p style="text-align:center">Belum ada foto bon.</p>`)+
+    (imgs.length<BON_MAX?`<div class="va" style="max-width:760px;margin:0 auto;justify-content:center"><button data-vc="1">📷 Tambah foto</button><button data-vc="0">🖼️ Dari galeri</button></div>`:"")+
+    (d&&d.by?`<p style="text-align:center;opacity:.7;font-size:12.5px">Foto dilampirkan oleh ${esc(d.by)}</p>`:"");
+  $("#vClose").onclick=close;
+  v.querySelectorAll("[data-vc]").forEach(b=>b.onclick=()=>pickBon(b.dataset.vc==="1",BON_MAX-imgs.length,async add=>{touch();
+    const row={coll:"bon",id:x.id,data:{exp:x.id,time:x.time,imgs:imgs.concat(add).slice(0,BON_MAX),by:d&&d.by?d.by:person.name,...(d&&d.by&&d.by!==person.name?{addBy:person.name}:{})},deleted:false};
+    const ok=await bonSend(row);toast(ok?"Foto bon tersimpan":"Foto disimpan di HP, dikirim saat online");bonIds.add(x.id);renderList();bonView(x)}))}
 
 // ---------- laporan harian ke WhatsApp owner ----------
 // Nomor owner diambil dari pengaturan kasir (Atur → Laporan WhatsApp, cfg.wa yang ikut sinkron ke cloud).
@@ -292,9 +351,10 @@ function dailyText(d,list){
   return[`*LAPORAN BELANJA HARIAN*`,shop,d.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),``,
     `Total belanja: *${rp(tot)}* (${al.length} catatan)`,`🍹 Bar (minuman): ${rp(sumB("Bar"))}`,`🍳 Dapur (makanan): ${rp(sumB("Dapur"))}`,...(shared?[`_Termasuk biaya bersama ${rp(shared)} (parkir, bensin, dll.) ke bagian dengan belanja terbesar_`]:[]),
     ``,`*Per kelompok*`,...Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k}: ${rp(v)}`),
-    ``,`*Rincian*`,...al.map((x,i)=>`${i+1}. ${x.item||x.cat} — ${rp(x.amount)}\n    ${x.cat} · ${x._bag}${x._shared?" (bersama)":""} · ${x.cashier||"-"} ${jm(x)}${x.src==="Laci"?" · laci":""}${x.note?" · "+x.note:""}`),
+    ``,`*Rincian*`,...al.map((x,i)=>`${i+1}. ${x.item||x.cat} — ${rp(x.amount)}\n    ${x.cat} · ${x._bag}${x._shared?" (bersama)":""} · ${x.cashier||"-"} ${jm(x)}${x.src==="Laci"?" · laci":""}${x.note?" · "+x.note:""}${hasBon(x)?" · 🧾 ada bon":""}`),
     ...(()=>{const fl=audIn(...dayRange(d),list);return fl.length?[``,`*⚠️ Belanja perlu dicek (${fl.length})*`,...audLines(fl),`_Deteksi otomatis, bukan tuduhan: cek nota & tanyakan ke staf._`]:[]})(),
-    ``,`Dari laci kasir: ${rp(laci)} · Uang lain: ${rp(tot-laci)}`,`Dikirim oleh: ${person.name}${person.sid?" (ID "+person.sid+")":""} lewat halaman Belanja`].join("\n")}
+    ``,`🧾 Foto bon terlampir: ${al.filter(hasBon).length} dari ${al.length} catatan`,
+    `Dari laci kasir: ${rp(laci)} · Uang lain: ${rp(tot-laci)}`,`Dikirim oleh: ${person.name}${person.sid?" (ID "+person.sid+")":""} lewat halaman Belanja`].join("\n")}
 function renderDaily(){const el=$("#daily");if(!el||!person)return;const n=ownerWa();
   el.innerHTML=`<h2>📲 Laporan harian ke owner</h2>
     <div class="chips" style="margin-bottom:10px"><button class="chip sm" data-dp="0" aria-pressed="${dayPick===0}">Hari ini</button><button class="chip sm" data-dp="1" aria-pressed="${dayPick===1}">Kemarin</button></div>
@@ -339,7 +399,7 @@ function pinView(u){
     if(await hashPw(v,u.salt)===u.hash){setPerson({id:u.id,sid:staffId(u),name:u.name,role:u.role,at:Date.now()});screen();load();loadCfg();return}$("#er").textContent="PIN salah";$("#pin").value="";$("#pin").focus();$("#ok").disabled=false};
   $("#ok").onclick=go;$("#pin").oninput=()=>{if($("#pin").value.length===6&&u.pin)go()};$("#back").onclick=whoView}
 
-let f={item:"",amt:"",cat:"",grp:"",bag:"",note:"",date:"",src:"Lain",sb:"",sq:"",sbAuto:true};
+let f={item:"",amt:"",cat:"",grp:"",bag:"",note:"",date:"",src:"Lain",sb:"",sq:"",sbAuto:true,imgs:[]};
 // 1-3 angka dianggap ribuan (35 -> 35.000); koma untuk ratusan (35,5 -> 35.500); 4 angka atau lebih dipakai apa adanya (35250 -> 35.250)
 function parseAmt(t){t=String(t||"").trim();if(!t)return 0;
   if(t.includes(",")){const [a,b]=t.split(",");const ia=(a||"").replace(/\D/g,""),fb=(b||"").replace(/\D/g,"").slice(0,3);
@@ -355,6 +415,7 @@ function formView(){
     <label class="l">Kategori <span style="text-transform:none;font-weight:500">(boleh dilewati, otomatis dari nama barang)</span></label><div id="catBox"></div>
     <label class="l">Bagian</label><div class="seg3" id="bag"><button data-b="">🤖 Otomatis</button><button data-b="Bar">🍹 Bar<small>minuman</small></button><button data-b="Dapur">🍳 Dapur<small>makanan</small></button></div>
     <label class="l" for="note">Catatan <span style="text-transform:none;font-weight:500">(boleh kosong)</span></label><input class="f" id="note" list="notes" placeholder="mis. toko Sinar, 2 kantong" value="${esc(f.note)}"><datalist id="notes"></datalist>
+    <label class="l">Foto bon / struk <span style="text-transform:none;font-weight:500">(boleh kosong, maks ${BON_MAX} foto)</span></label><div class="bon" id="bonBox"></div><p class="hint" id="bonH"></p>
     <label class="l">Tanggal</label><div class="chips"><button class="chip sm" data-d="${today}">Hari ini</button><button class="chip sm" data-d="${yest}">Kemarin</button><input type="date" id="dt" class="f" style="width:auto;padding:7px 10px" max="${today}" value="${f.date}"></div>
     <label class="l">Uangnya dari</label><div class="seg" id="src"><button data-s="Lain">Uang lain<small>Uang pribadi / transfer</small></button><button data-s="Laci">Laci kasir<small id="srcHint">Mengurangi uang laci shift</small></button></div>
     <p class="err" id="er"></p><button class="btn p" id="save">Simpan pengeluaran</button>
@@ -372,6 +433,11 @@ function formView(){
   const setD=v=>{f.date=v;$("#dt").value=v;document.querySelectorAll("[data-d]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.d===v))};
   document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>setD(b.dataset.d));$("#dt").onchange=e=>setD(e.target.value||today);setD(f.date);
   $("#src").onclick=e=>{const b=e.target.closest("[data-s]");if(!b||b.disabled)return;f.src=b.dataset.s;renderSrc()};
+  $("#bonBox").onclick=e=>{const a=e.target.closest("[data-cam]"),r=e.target.closest("[data-rm]"),im=e.target.closest("img");touch();
+    if(a)pickBon(a.dataset.cam==="1",BON_MAX-f.imgs.length,add=>{f.imgs=f.imgs.concat(add).slice(0,BON_MAX);renderBonForm()});
+    else if(r){f.imgs.splice(+r.dataset.rm,1);renderBonForm()}
+    else if(im){const v=$("#view");v.innerHTML=`<div class="vh"><div><b>🧾 Foto bon (belum disimpan)</b></div><button id="vClose">Tutup ✕</button></div><figure><img src="${im.src}" alt="Foto bon"></figure>`;v.hidden=false;document.body.style.overflow="hidden";$("#vClose").onclick=()=>{v.hidden=true;v.innerHTML="";document.body.style.overflow=""}}};
+  renderBonForm();
   $("#save").onclick=save;renderStok();renderSrc();renderList();renderPend();renderDaily()}
 // hasil akhir yang akan disimpan: kategori (pilihan > tebakan > Lainnya) dan bagian (pilihan > tebakan > Bersama)
 function resolved(){const g=guessExp(f.item)||guessExp(f.note);const cat=f.cat||(g&&g.cat)||"Lainnya";const bag=f.bag||(g&&g.bag)||CAT_BAG[cat]||"Bersama";return{cat,bag,auto:!f.cat}}
@@ -397,21 +463,29 @@ function renderSrc(){const box=$("#src");if(!box)return;const laci=box.querySele
   laci.disabled=!openShift||!today;if(laci.disabled&&f.src==="Laci")f.src="Lain";
   $("#srcHint").textContent=openShift&&today?`Shift ${openShift.name||""} sedang buka`:"Hanya saat ada shift buka (hari ini)";
   box.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===f.src))}
-function renderPend(){const el=$("#pend");if(!el)return;el.hidden=!pending.length;el.textContent=`⏳ ${pending.length} catatan belum terkirim (sinyal lemah). Dikirim otomatis saat online.`}
+function renderPend(){const el=$("#pend");if(!el)return;el.hidden=!pending.length&&!bonPend;
+  el.textContent=`⏳ ${[pending.length?pending.length+" catatan":"",bonPend?bonPend+" foto bon":""].filter(Boolean).join(" dan ")} belum terkirim (sinyal lemah). Dikirim otomatis saat online.`}
+function renderBonForm(){const box=$("#bonBox");if(!box)return;
+  box.innerHTML=f.imgs.map((s,i)=>`<div class="th"><img src="${s}" alt="Foto bon ${i+1}"><button data-rm="${i}" aria-label="Hapus foto ${i+1}">✕</button></div>`).join("")+
+    (f.imgs.length<BON_MAX?`<button class="add" data-cam="1"><i>📷</i>Foto bon</button><button class="add" data-cam="0"><i>🖼️</i>Dari galeri</button>`:"");
+  $("#bonH").textContent=f.imgs.length?"Pastikan tulisan dan total di bon terbaca. Ketuk foto untuk memperbesar.":"Foto nota dari toko/pasar sebagai bukti untuk owner. Ikut tersimpan bersama belanja ini."}
 async function save(){
   const er=$("#er"),amount=parseAmt($("#amt").value);er.textContent="";touch();
   if(!amount)return er.textContent="Isi jumlah uangnya dulu";if(!f.item.trim()&&!f.cat)return er.textContent="Tulis nama barang atau pilih kategori";const rs=resolved();
   const now=new Date(),[y,m,d]=f.date.split("-").map(Number),t=f.date===ymd(now)?now:new Date(y,m-1,d,12,0);
   const laci=f.src==="Laci"&&openShift,sb=bahan.find(b=>b.id===f.sb),sq=num(f.sq),sp=packOf(sb);
   if(sb&&!sq)return er.textContent=`Isi jumlah ${sb.name} yang dibeli, atau pilih "Bukan bahan stok"`;
-  const x={id:uid(),shift:laci?openShift.id:"",cashier:person.name,cashierId:person.id,staffId:person.sid,time:t.toISOString(),amount,cat:rs.cat,item:f.item.trim(),...(f.bag?{bagian:f.bag}:{}),...(rs.auto?{catAuto:true}:{}),note:f.note.trim(),src:laci?"Laci":"Lain",via:"web",...(sb?{stok:{b:sb.id,q:Math.round((sp?sq*sp:sq)*1000)/1000,packs:sp?sq:0,name:sb.name,unit:sb.unit}}:{})};
+  const x={id:uid(),shift:laci?openShift.id:"",cashier:person.name,cashierId:person.id,staffId:person.sid,time:t.toISOString(),amount,cat:rs.cat,item:f.item.trim(),...(f.bag?{bagian:f.bag}:{}),...(rs.auto?{catAuto:true}:{}),note:f.note.trim(),src:laci?"Laci":"Lain",via:"web",...(f.imgs.length?{bon:f.imgs.length}:{}),...(sb?{stok:{b:sb.id,q:Math.round((sp?sq*sp:sq)*1000)/1000,packs:sp?sq:0,name:sb.name,unit:sb.unit}}:{})};
   const fl=audIn(...dayRange(t),[x]).filter(o=>o.ids.includes(x.id));if(fl.length)x.flag=[...new Set(fl.map(o=>o.type))];
   const row={coll:"exps",id:x.id,data:x,deleted:false};$("#save").disabled=true;
   try{await upsert([row]);ping();toast(`Tersimpan: ${f.item.trim()||rs.cat} ${rp(amount)}`)}
   catch(e){if(e.status===401||e.status===403){$("#save").disabled=false;return er.textContent="Sesi habis, silakan masuk lagi"}
     pending.push(row);store.set("pending",pending);toast("Disimpan di HP, dikirim saat online")}
+  if(f.imgs.length){const br={coll:"bon",id:x.id,data:{exp:x.id,time:x.time,imgs:f.imgs.slice(0,BON_MAX),by:person.name},deleted:false};
+    if(pending.some(r=>r.id===x.id)){try{await bonLocalPut(br)}catch(e){toast("Memori HP penuh, foto bon tidak tersimpan")}bonCount()}
+    else{$("#save").textContent="Mengirim foto bon…";if(!await bonSend(br))toast("Belanja tersimpan. Foto bon dikirim saat sinyal bagus")}}
   store.set("recent",[x.cat,...store.get("recent",[]).filter(c=>c!==x.cat)].slice(0,6));
-  exps.unshift(x);audExps.push(x);lastWarn=fl.length?{x,fl}:null;if(fl.length&&navigator.vibrate)navigator.vibrate([120,80,120]);f={item:"",amt:"",cat:"",grp:"",bag:"",note:"",date:f.date,src:"Lain",sb:"",sq:"",sbAuto:true};formView();$("#item").focus()}
+  exps.unshift(x);audExps.push(x);lastWarn=fl.length?{x,fl}:null;if(fl.length&&navigator.vibrate)navigator.vibrate([120,80,120]);f={item:"",amt:"",cat:"",grp:"",bag:"",note:"",date:f.date,src:"Lain",sb:"",sq:"",sbAuto:true,imgs:[]};formView();$("#item").focus()}
 function renderList(){
   const el=$("#rekap");if(!el)return;const [fr]=monthRange(),lbl=fr.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
   const all=exps.concat(pending.map(r=>({...r.data,_p:1})).filter(x=>!exps.some(y=>y.id===x.id))),total=all.reduce((a,x)=>a+x.amount,0);
@@ -426,17 +500,21 @@ function renderList(){
     <div class="list">${all.slice(0,100).map(x=>{const dt=new Date(x.time).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
       const xf=flOf[x.id];return`<div class="it${xf?" flag":""}"><b>${groupOf(x.cat||"Lainnya")[1]} ${esc(x.item||x.cat||"Lainnya")}${x.via==="web"?"":` <span class="ok">kasir</span>`}</b><b class="r num">${rp(x.amount)}</b>
         <small>${x.item?esc(x.cat)+" · ":""}${(bagOfId[x.id]||{})._bag?BAG_LABEL[bagOfId[x.id]._bag]+((bagOfId[x.id]||{})._shared?" (bersama)":"")+" · ":""}${x.note?esc(x.note)+" · ":""}${dt} · 👤 ${esc(x.cashier||"-")}${x.src==="Laci"?" · laci":""}${x._p?" · ⏳ belum terkirim":""}${x.stok?"<br>"+esc(stokTxt(x)):""}</small>
-        <span class="r">${x.via==="web"&&!x._p?`<button data-del="${esc(x.id)}">Hapus</button>`:""}</span>${xf?`<span class="fl">⚠️ ${esc([...new Set(xf.map(o=>AUD_TYPE[o.type]))].join(", "))}: ${esc(xf[0].title)}</span>`:""}</div>`}).join("")||`<p class="hint">Belum ada pengeluaran di bulan ini.</p>`}</div>`;
+        <span class="r">${x.via==="web"&&!x._p?`<button data-del="${esc(x.id)}">Hapus</button>`:""}</span>${hasBon(x)?`<span class="acts"><button class="has" data-bon="${esc(x.id)}">🧾 Lihat bon${x.bon>1?` (${x.bon} foto)`:""}</button></span>`:x._p?"":`<span class="acts"><button data-bon="${esc(x.id)}">📷 Lampirkan bon</button></span>`}${xf?`<span class="fl">⚠️ ${esc([...new Set(xf.map(o=>AUD_TYPE[o.type]))].join(", "))}: ${esc(xf[0].title)}</span>`:""}</div>`}).join("")||`<p class="hint">Belum ada pengeluaran di bulan ini.</p>`}</div>`;
   el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{month=+b.dataset.m;exps=[];load()});
+  el.querySelectorAll("[data-bon]").forEach(b=>b.onclick=()=>{touch();const x=all.find(y=>y.id===b.dataset.bon);if(!x)return;
+    if(hasBon(x))return bonView(x);pickBon(true,BON_MAX,async add=>{const ok=await bonSend({coll:"bon",id:x.id,data:{exp:x.id,time:x.time,imgs:add,by:person.name},deleted:false});
+      bonIds.add(x.id);toast(ok?"Foto bon tersimpan":"Foto disimpan di HP, dikirim saat online");renderList()})});
   el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin hapus?";return}
-    try{await upsert([{coll:"exps",id:b.dataset.del,data:{},deleted:true}]);ping();exps=exps.filter(x=>x.id!==b.dataset.del);audExps=audExps.filter(x=>x.id!==b.dataset.del);if(lastWarn&&lastWarn.x.id===b.dataset.del){lastWarn=null;const w=$("#lw");if(w)w.remove()}renderList();toast("Dihapus")}catch(e){toast("Gagal menghapus: "+e.message)}})}
+    const del=b.dataset.del,wb=bonIds.has(del)||exps.some(x=>x.id===del&&x.bon);
+    try{await upsert([{coll:"exps",id:del,data:{},deleted:true},...(wb?[{coll:"bon",id:del,data:{},deleted:true}]:[])]);bonIds.delete(del);bonLocalDel(del).catch(()=>{});ping();exps=exps.filter(x=>x.id!==b.dataset.del);audExps=audExps.filter(x=>x.id!==b.dataset.del);if(lastWarn&&lastWarn.x.id===b.dataset.del){lastWarn=null;const w=$("#lw");if(w)w.remove()}renderList();toast("Dihapus")}catch(e){toast("Gagal menghapus: "+e.message)}})}
 
 $("#swap").onclick=()=>{setPerson(null);screen();toast("Sudah keluar")};
 ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,touch,{passive:true}));
 setInterval(()=>{if(person&&Date.now()-person.at>IDLE){setPerson(null);screen();toast("Keluar otomatis karena lama tidak dipakai")}},30000);
 addEventListener("online",flush);setInterval(flush,20000);setInterval(()=>{if(sess&&person&&!document.hidden)load()},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess&&person)load()});
-screen();if(sess&&person){load();flush();loadCfg()}
+screen();bonCount();if(sess&&person){load();flush();loadCfg()}
 </script>
 </body>
 </html>
