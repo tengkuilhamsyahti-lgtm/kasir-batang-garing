@@ -46,6 +46,9 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **Simpan (bayar nanti):** tombol **Simpan** menyimpan pesanan tanpa dibayar. Pesanan muncul di tombol **Belum bayar** (merah, dengan jumlahnya) di layar kasir, ditandai **BELUM BAYAR**, dan mejanya tampil merah di pilihan meja.
 - **Tambah pesanan:** pilih meja yang merah untuk menambahkan menu ke tagihan meja itu, atau buka dari daftar Belum bayar → **Buka / tambah**, lalu **Simpan ubahan**.
 - **Bayar:** dari daftar Belum bayar → **Bayar**. Setelah dibayar, tanda BELUM BAYAR hilang dan pesanan keluar dari daftar. Nomor meja dan nama pemesan tercetak di struk.
+- **Split bill (satu meja bayar sendiri-sendiri):** dari daftar Belum bayar → **Split bill**. Ada dua cara:
+  - **Per menu:** pilih menu (dan jumlahnya) milik satu orang, lalu **Bayar bagian ini**. Pembayaran memakai layar Bayar biasa (Tunai, QRIS, Transfer, atau saldo member). Setiap orang dapat struk sendiri bertanda *Split bill · bagian N*; menu yang sudah dibayar keluar dari pesanan, sisanya tetap di Belum bayar sampai lunas. Kartu pesanan menampilkan berapa bagian yang sudah dibayar.
+  - **Bagi rata:** pilih jumlah orang (2 sampai 20). Total dibagi rata, dibulatkan ke Rp100 (sisa pembulatan masuk ke orang terakhir). Tiap orang memilih Tunai, QRIS, atau Transfer dan uang tunai yang diterima, lalu **Selesaikan**. Hasilnya satu struk dengan rincian bayar per orang (*Org 1 Tunai, Org 2 QRIS, …*) dan total kembalian. Laporan menu, stok, dan kas laci tetap terhitung benar.
 - **Cetak tagihan:** mencetak tagihan sementara untuk diantar ke meja. **Batalkan** hanya bisa dilakukan pemilik.
 - Saat tutup shift, aplikasi mengingatkan kalau masih ada pesanan belum dibayar dan menyebutkannya di laporan WhatsApp.
 
