@@ -364,7 +364,7 @@ function calc(){
   const exp=exps.reduce((a,x)=>a+(+x.amount||0),0);
   const hpp=trx.reduce((a,t)=>a+(+t.hpp||0),0)-rfs.reduce((a,r)=>a+(+r.hppBack||0),0);
   const netSub=trx.reduce((a,t)=>a+(+t.sub||0),0)-rfs.reduce((a,r)=>a+(+r.sub||0),0);
-  const method={};trx.forEach(t=>method[t.method]=(method[t.method]||0)+(+t.total||0));rfs.forEach(r=>method[r.method]=(method[r.method]||0)-(+r.amount||0));
+  const method={};trx.forEach(t=>payParts(t).forEach(p=>method[p.m]=(method[p.m]||0)+(+p.a||0)));rfs.forEach(r=>method[r.method]=(method[r.method]||0)-(+r.amount||0));
   const items={};trx.forEach(t=>(t.items||[]).forEach(l=>{const o=items[l.name]=items[l.name]||{name:l.name,qty:0,value:0};o.qty+=+l.qty||0;o.value+=(+l.qty||0)*(+l.price||0)}));
   rfs.forEach(r=>(r.items||[]).forEach(l=>{const o=items[l.name];if(o){o.qty-=+l.qty||0;o.value-=(+l.qty||0)*(+l.price||0)}}));
   const top=Object.values(items).filter(x=>x.qty>0).sort((a,b)=>b.qty-a.qty||b.value-a.value);
@@ -402,9 +402,11 @@ function shell(inner){
   document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;store.set("tab",tab);render();scrollTo(0,0)});
   spin(busy)}
 const plabel=()=>PERIODS.find(p=>p[0]===period)[1].toLowerCase();
+// pembayaran campuran / split bill: t.split=[{m,a}], transaksi biasa satu metode
+const payParts=t=>t.split&&t.split.length?t.split:[{m:t.method,a:+t.total||0}];
 const openShift=()=>all("shifts").filter(s=>!s.end).sort(byTime)[0];
 function liveShift(){const s=openShift();if(!s)return `<div class="panel"><div class="live-box"><span class="dot" style="background:var(--muted);box-shadow:none"></span><div><b>Tidak ada shift berjalan</b><div class="chart-note" style="margin:0">Kasir belum membuka shift.</div></div></div></div>`;
-  const t=all("trx").filter(x=>x.shift===s.id&&!x.sample),sum=t.reduce((a,x)=>a+(+x.total||0),0),cash=t.filter(x=>x.method==="Tunai").reduce((a,x)=>a+(+x.total||0),0);
+  const t=all("trx").filter(x=>x.shift===s.id&&!x.sample),sum=t.reduce((a,x)=>a+(+x.total||0),0),cash=t.reduce((a,x)=>a+payParts(x).filter(p=>p.m==="Tunai").reduce((c,p)=>c+(+p.a||0),0),0);
   const ex=all("exps").filter(x=>x.shift===s.id),exL=ex.filter(x=>x.src==="Laci").reduce((a,x)=>a+(+x.amount||0),0);
   const rfC=all("refunds").filter(r=>r.shift===s.id&&r.method==="Tunai").reduce((a,r)=>a+(+r.amount||0),0);
   const dpC=all("deps").filter(d=>d.shift===s.id&&(d.type==="Isi"||d.type==="Tarik")&&d.method==="Tunai").reduce((a,d)=>a+(+d.amount||0),0);

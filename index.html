@@ -207,6 +207,12 @@ button{cursor:pointer}
 .ocard{border:1px solid var(--chili);border-left-width:6px;border-radius:12px;padding:12px;display:grid;gap:8px;background:var(--surface)}
 .ocard .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .ocard .its{font-size:13px;color:var(--muted);line-height:1.4}
+.splist{display:grid;gap:8px;max-height:46vh;overflow:auto}
+.splist .line{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.splist .line .n{font-weight:700}.splist .line .s{font-size:12px;color:var(--muted)}
+.spp{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:8px}.spp .top{display:flex;justify-content:space-between}
+.splist .step .btn{width:auto;padding:0 10px;height:30px}
+.spp .methods button{padding:8px 4px}.spcash{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.spcash input{width:130px}
 .btn{border:0;border-radius:12px;padding:14px 16px;font-weight:700;font-size:15px}
 .btn.primary{background:var(--brand);color:var(--brand-ink)}
 .btn.primary:disabled{opacity:.4;cursor:not-allowed}
@@ -1070,7 +1076,7 @@ function renderCart(){
   $("#taxRow").hidden=!(+cfg.tax);$("#taxLabel").textContent=`Pajak ${cfg.tax}%`;
   $("#payBtn").disabled=!cart.length;$("#holdBtn").disabled=!cart.length;
   $("#tableBtn").innerHTML=cur.table?esc(tableLabel(cur.table)+(cur.name?" · "+cur.name:"")):"Pilih meja &amp; nama";$("#tableBtn").classList.toggle("set",!!cur.table);
-  $("#unpaidTag").hidden=!cur.id;$("#holdBtn").textContent=cur.id?"Simpan ubahan":"Simpan";
+  $("#unpaidTag").hidden=!cur.id&&!cur.splitOf;$("#unpaidTag").textContent=cur.splitOf?"SPLIT BILL":"BELUM BAYAR";$("#holdBtn").textContent=cur.id?"Simpan ubahan":"Simpan";
   updateNet();$("#ordersCount").hidden=!orders.length;$("#ordersBtn").classList.toggle("danger",!!orders.length);$("#ordersBtn").classList.toggle("ghost",!orders.length);$("#ordersCount").textContent=orders.length;
   const n=cart.reduce((a,l)=>a+l.qty,0);
   $("#openCart").hidden=!n;$("#mcCount").textContent=`Lihat pesanan · ${n} item`;$("#mcTotal").textContent=rp(t.total);
@@ -1149,9 +1155,11 @@ $("#payBtn").onclick=()=>{
     if(rm)tr.split=[{m:SALDO,a:sa},{m:rm,a:t.total-sa}];
     tr.table=cur.table;if(cur.name)tr.customer=cur.name;
     if(t.m){tr.member={id:t.m.id,code:t.m.code,name:t.m.name,tier:t.m.tier,pct:t.pct};if(t.bd)tr.member.bday=t.bd}
+    if(cur.splitOf){const so=orders.find(o=>o.id===cur.splitOf);tr.splitBill={part:((so&&so.paidParts)||[]).length+1}}
     if(t.kl&&t.kodeDisc)tr.kode={id:t.m.id,code:maskCode(t.m.code),name:t.m.name,item:t.kl.name,price:t.kl.price,to:kodePrice(),disc:t.kodeDisc};
     if(method===SALDO)tr.saldo=addDep(t.m,"Pakai",-sa,{trxNo:tr.no}).saldo;else if(t.m)tr.saldo=saldoOf(t.m.id);
     tr.seal=sealCalc(tr);applySale(tr);trx.push(tr);saveTrx();cart=[];
+    if(cur.splitOf)splitApply(cur.splitOf,tr);
     if(cur.id){orders=orders.filter(o=>o.id!==cur.id);saveOrders()}cur={id:null,table:"",name:""};$("#cart").classList.remove("open");renderPos();
     syncPending();
     if(tk.length)autoBarista({no:tr.no,table:tr.table,customer:tr.customer,time:tr.time,cashier:tr.cashier,items:tk,add:tkAdd});
@@ -1193,7 +1201,8 @@ function receiptText(tr,copy,short){
   if(kd)out.push(lr("Member Istimewa","-"+n(kd)),...wrap(`${tr.kode.item} jadi ${n(tr.kode.to)}`,W-2).map(x=>"  "+x));
   if(tr.tax)out.push(lr(`Pajak ${cfg.tax}%`,n(tr.tax)));
   out.push(lr("TOTAL","Rp"+n(tr.total)));
-  if(tr.split){tr.split.forEach(p=>out.push(lr(p.m==="Tunai"?"Tunai diterima":p.m,n(p.m==="Tunai"?tr.paid:p.a))));if(tr.split.some(p=>p.m==="Tunai"))out.push(lr("Kembali",n(tr.change)))}
+  if(tr.splitBill)out.push(lr("Split bill",tr.splitBill.even?`bagi rata ${tr.splitBill.even} org`:`bagian ${tr.splitBill.part}`));
+  if(tr.split){tr.split.forEach(p=>out.push(lr((p.who?p.who+" ":"")+(p.m==="Tunai"?(p.who?"Tunai":"Tunai diterima"):p.m),n(p.m==="Tunai"?p.paid??tr.paid:p.a))));if(tr.split.some(p=>p.m==="Tunai"))out.push(lr("Kembali",n(tr.change)))}
   else{out.push(lr(tr.method,n(tr.paid)));if(tr.method==="Tunai")out.push(lr("Kembali",n(tr.change)))}
   if(tr.member&&tr.saldo!=null)out.push(line,lr("Kartu "+tr.member.tier,maskCode(tr.member.code)),lr("Sisa saldo deposit","Rp"+n(tr.saldo)),...wrap("Rahasiakan nomor & QR kartu member Anda.",W).map(center));
   const rfs=tr.no?refunds.filter(r=>r.trxNo===tr.no):[];
@@ -1225,7 +1234,8 @@ function receiptShort(tr,copy){
   if(kd)out.push(lr("Istimewa "+tr.kode.item,"-"+n(kd)));
   if(tr.tax)out.push(lr(`Pajak ${cfg.tax}%`,n(tr.tax)));
   out.push(lr("TOTAL","Rp"+n(tr.total)));
-  if(tr.split){tr.split.forEach(p=>out.push(lr(p.m==="Tunai"?"Tunai":p.m,n(p.m==="Tunai"?tr.paid:p.a))));if(tr.split.some(p=>p.m==="Tunai"))out.push(lr("Kembali",n(tr.change)))}
+  if(tr.splitBill)out.push(lr("Split bill",tr.splitBill.even?`bagi rata ${tr.splitBill.even} org`:`bagian ${tr.splitBill.part}`));
+  if(tr.split){tr.split.forEach(p=>out.push(lr((p.who?p.who+" ":"")+(p.m==="Tunai"?"Tunai":p.m),n(p.m==="Tunai"?p.paid??tr.paid:p.a))));if(tr.split.some(p=>p.m==="Tunai"))out.push(lr("Kembali",n(tr.change)))}
   else if(tr.method==="Tunai")out.push(...pair("Tunai",n(tr.paid),"Kembali",n(tr.change)));
   else out.push(lr(tr.method,n(tr.paid)));
   if(tr.member&&tr.saldo!=null)out.push(lr("Sisa saldo deposit","Rp"+n(tr.saldo)));
@@ -2038,6 +2048,7 @@ const tableLabel=t=>t==="TA"?"Bawa pulang":"Meja "+t;
 const orderTotal=o=>calcBill(o.items,o.member).total;
 const ago=x=>{const m=Math.round((Date.now()-new Date(x))/60000);return m<1?"baru saja":m<60?m+" menit lalu":Math.floor(m/60)+" jam "+(m%60)+" menit lalu"};
 function tablePicker(then){
+  if(cur.splitOf)return toast("Meja bagian split bill mengikuti pesanan asalnya. Kosongkan dulu untuk ganti meja.");
   const n=cfg.tables??12,busy={};orders.forEach(o=>{if(o.id!==cur.id)busy[o.table]=o});
   const opts=[...Array.from({length:n},(_,i)=>String(i+1)),"TA"];
   const names=[...new Set(trx.slice(-200).map(t=>t.customer).concat(orders.map(o=>o.name)).filter(Boolean))].slice(-30);
@@ -2058,6 +2069,7 @@ function tablePicker(then){
 $("#tableBtn").onclick=()=>tablePicker();
 function holdOrder(){
   if(!cart.length)return;
+  if(cur.splitOf)return toast("Ini bagian split bill: ketuk Bayar, atau Kosongkan untuk batal. Sisa pesanan tetap di Belum bayar.",6000);
   if(!openShift())return toast("Buka shift dulu sebelum menerima pesanan");
   if(!cur.table)return tablePicker(holdOrder);
   const now=new Date().toISOString(),tk=baristaNew(cart),items=cart.map(l=>({...l}));
@@ -2071,6 +2083,7 @@ function holdOrder(){
 $("#holdBtn").onclick=holdOrder;
 function loadOrder(id,pay){
   const o=orders.find(x=>x.id===id);if(!o)return;
+  if(cur.splitOf){cart=[];cur={id:null,table:"",name:""}}
   if(cart.length&&cur.id!==id){if(cur.id)holdOrder();else{closeModal();return toast("Simpan atau kosongkan pesanan yang sedang dibuat dulu")}}
   cart=o.items.map(l=>({...l}));cur={id:o.id,table:o.table,name:o.name||"",member:o.member||null};closeModal();renderPos();$("#cart").classList.add("open");
   if(pay)$("#payBtn").click();
@@ -2088,19 +2101,104 @@ function ordersList(){
   modal(`<h3>Pesanan belum dibayar (${orders.length})</h3>
     <div class="olist">${orders.slice().sort((a,b)=>a.time<b.time?-1:1).map(o=>`<div class="ocard">
       <div class="top"><b style="font-size:17px">${esc(tableLabel(o.table))}${o.name?" · "+esc(o.name):""}</b><span class="pill unpaid">BELUM BAYAR</span></div>
-      <div class="its">${o.items.map(i=>`${i.qty}× ${esc(i.name)}`).join(", ")}</div>
+      <div class="its">${o.items.map(i=>`${i.qty}× ${esc(i.name)}`).join(", ")}</div>${o.paidParts&&o.paidParts.length?`<div class="hint">✓ Split bill: ${o.paidParts.length} bagian sudah dibayar (${rp(o.paidParts.reduce((a,x)=>a+x.total,0))}). Di bawah ini sisanya.</div>`:""}
       <div class="top"><span class="hint">${ago(o.updated||o.time)}${o.by?" · "+esc(o.by):""}</span><b class="num">${rp(orderTotal(o))}</b></div>
-      <div class="row">${hasSt(o.items,"bar")?`<button class="btn ghost sm" data-bar="${o.id}" data-st="bar">Struk barista</button>`:""}${hasSt(o.items,"dapur")?`<button class="btn ghost sm" data-bar="${o.id}" data-st="dapur">Struk dapur</button>`:""}<button class="btn ghost sm" data-bill="${o.id}">Cetak tagihan</button><button class="btn ghost sm" data-open="${o.id}">Buka / tambah</button><button class="btn primary sm" data-pay="${o.id}">Bayar</button>${owner?`<button class="btn danger sm" data-del="${o.id}">Batalkan</button>`:""}</div>
+      <div class="row">${hasSt(o.items,"bar")?`<button class="btn ghost sm" data-bar="${o.id}" data-st="bar">Struk barista</button>`:""}${hasSt(o.items,"dapur")?`<button class="btn ghost sm" data-bar="${o.id}" data-st="dapur">Struk dapur</button>`:""}<button class="btn ghost sm" data-bill="${o.id}">Cetak tagihan</button><button class="btn ghost sm" data-open="${o.id}">Buka / tambah</button>${canSplit(o)?`<button class="btn ghost sm" data-split="${o.id}">Split bill</button>`:""}<button class="btn primary sm" data-pay="${o.id}">Bayar</button>${owner?`<button class="btn danger sm" data-del="${o.id}">Batalkan</button>`:""}</div>
     </div>`).join("")||`<p class="empty">Semua pesanan sudah dibayar.</p>`}</div>
     <div class="row"><button class="btn ghost" data-close>Tutup</button></div>`);
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>loadOrder(b.dataset.open));
   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>loadOrder(b.dataset.pay,true));
+  document.querySelectorAll("[data-split]").forEach(b=>b.onclick=()=>splitBill(b.dataset.split));
   document.querySelectorAll("[data-bar]").forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.bar);printLines(baristaLines({table:o.table,customer:o.name,time:o.time,cashier:o.by,items:o.items,re:true},b.dataset.st))});
   document.querySelectorAll("[data-bill]").forEach(b=>b.onclick=()=>printLines(billLines(orders.find(o=>o.id===b.dataset.bill))));
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin batalkan?";return}
     orders=orders.filter(o=>o.id!==b.dataset.del);saveOrders();if(cur.id===b.dataset.del){cart=[];cur={id:null,table:"",name:""}}renderPos();ordersList();toast("Pesanan dibatalkan")});
 }
 $("#ordersBtn").onclick=ordersList;
+
+// ---------- Split bill (satu meja dibayar beberapa orang) ----------
+// Dua cara, seperti di aplikasi kasir umumnya:
+// 1) Per menu: pilih menu (dan jumlahnya) milik satu orang, lalu bayar lewat layar Bayar biasa (bisa Tunai/QRIS/Transfer/Saldo).
+//    Setiap bagian jadi struk sendiri; menu yang dibayar keluar dari pesanan, sisanya tetap di Belum bayar sampai lunas.
+// 2) Bagi rata: total dibagi N orang (dibulatkan ke Rp100, sisa pembulatan ke orang terakhir). Setiap orang memilih cara bayarnya,
+//    lalu jadi SATU struk dengan rincian bayar per orang (tr.split=[{who:"Org 1",m,a,paid,chg}]), jadi laporan menu & stok tetap utuh.
+const canSplit=o=>!isIst(memberOf(o.member))&&o.items.reduce((a,i)=>a+i.qty,0)>1;
+function evenShares(total,n){const each=Math.floor(total/n/100)*100,out=Array(n).fill(each);out[n-1]=total-each*(n-1);return out}
+function splitBill(id,mode,keep){
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  if(!canSplit(o))return toast("Pesanan ini tidak bisa di-split");
+  if(cur.splitOf){cart=[];cur={id:null,table:"",name:""};renderPos()} // bagian split yang belum dibayar dibuang, pesanan asal tetap utuh
+  if(cart.length&&cur.id!==id){if(cur.id)holdOrder();else{closeModal();return toast("Simpan atau kosongkan pesanan yang sedang dibuat dulu")}}
+  if(cur.id===id&&cart.length)holdOrder(); // simpan ubahan pesanan ini dulu supaya yang di-split versi terbaru
+  mode=mode||"menu";const sel=keep||o.items.map(()=>0),tot=orderTotal(o),done=o.paidParts||[];
+  const head=`<h3>Split bill · ${esc(tableLabel(o.table))}${o.name?" · "+esc(o.name):""}</h3>
+    <p class="hint" style="margin:0">Untuk satu meja yang bayar sendiri-sendiri. Sisa tagihan <b class="num">${rp(tot)}</b>${done.length?` · ${done.length} bagian sudah dibayar (${rp(done.reduce((a,x)=>a+x.total,0))})`:""}.</p>
+    <div class="methods" style="grid-template-columns:1fr 1fr"><button data-sm="menu" aria-pressed="${mode==="menu"}">Per menu<small style="display:block;font-size:11px;font-weight:600">tiap orang bayar pesanannya</small></button><button data-sm="even" aria-pressed="${mode==="even"}">Bagi rata<small style="display:block;font-size:11px;font-weight:600">total dibagi jumlah orang</small></button></div>`;
+  if(mode==="menu"){
+    modal(`${head}<p class="hint" style="margin:0">Pilih menu milik <b>satu orang</b>, lalu Bayar. Ulangi untuk orang berikutnya.</p>
+      <div class="splist">${o.items.map((l,i)=>`<div class="line"><div><div class="n">${esc(l.name)}</div><div class="s">${rp(l.price)} · dipesan ${l.qty}${l.note?" · "+esc(l.note):""}</div></div>
+        <div class="step"><button data-sd="-1" data-i="${i}" aria-label="Kurangi">−</button><span class="num">${sel[i]}</span><button data-sd="1" data-i="${i}" aria-label="Tambah">+</button>${l.qty>1?`<button class="btn ghost sm" data-sa="${i}">Semua</button>`:""}</div></div>`).join("")}</div>
+      <div class="change"><span>Bagian orang ini</span><b class="num" id="spAmt">Rp0</b></div><p class="hint" id="spRest" style="margin:0"></p>
+      <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="spPay" disabled>Bayar bagian ini</button></div>`);
+    const upd=()=>{const items=o.items.map((l,i)=>({...l,qty:sel[i]})).filter(l=>l.qty>0),amt=items.length?calcBill(items,o.member).total:0,all=sel.every((q,i)=>q===o.items[i].qty);
+      document.querySelectorAll(".splist .step span").forEach((s,i)=>s.textContent=sel[i]);$("#spAmt").textContent=rp(amt);
+      $("#spRest").textContent=items.length?(all?"Semua menu dipilih: ini sama dengan bayar penuh.":`Sisa di meja setelah ini: ${rp(calcBill(o.items.map((l,i)=>({...l,qty:l.qty-sel[i]})).filter(l=>l.qty>0),o.member).total)}`):"Belum ada menu dipilih.";
+      $("#spPay").disabled=!items.length;$("#spPay").textContent=items.length?`Bayar bagian ini · ${rp(amt)}`:"Bayar bagian ini"};
+    document.querySelectorAll("[data-sd]").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;sel[i]=Math.max(0,Math.min(o.items[i].qty,sel[i]+ +b.dataset.sd));upd()});
+    document.querySelectorAll("[data-sa]").forEach(b=>b.onclick=()=>{const i=+b.dataset.sa;sel[i]=sel[i]===o.items[i].qty?0:o.items[i].qty;upd()});
+    $("#spPay").onclick=()=>{if(!openShift()){closeModal();return toast("Buka shift dulu sebelum menerima pembayaran")}
+      // bagian ini masuk keranjang: tanda sudah dicetak ke barista (tk) ikut dibagi supaya tidak tercetak ulang
+      cart=o.items.map((l,i)=>sel[i]?{...l,qty:sel[i],tk:Math.min(l.tk||0,sel[i])}:null).filter(Boolean);
+      cur={id:null,table:o.table,name:o.name||"",member:o.member||null,splitOf:o.id};closeModal();renderPos();$("#cart").classList.add("open");$("#payBtn").click()};
+    upd();
+  }else{
+    let n=Math.max(2,Math.min(20,+(keep&&keep.n)||2));const cnt=o.items.reduce((a,i)=>a+i.qty,0);
+    const draw=()=>{const sh=evenShares(tot,n),ps=sh.map((a,i)=>({who:"Org "+(i+1),a,m:"Tunai",paid:a}));
+      modal(`${head}<div class="field"><label>Jumlah orang</label><div class="step" style="justify-self:start"><button data-n="-1" aria-label="Kurangi">−</button><span class="num" style="min-width:34px;font-size:18px">${n}</span><button data-n="1" aria-label="Tambah">+</button></div></div>
+        <p class="hint" style="margin:0">± <b class="num">${rp(sh[0])}</b> per orang${sh[n-1]!==sh[0]?` (orang terakhir <b class="num">${rp(sh[n-1])}</b>, sisa pembulatan)`:""}. Pilih cara bayar tiap orang, isi uang yang diterima kalau tunai.</p>
+        <div class="splist">${ps.map((p,i)=>`<div class="spp" data-p="${i}"><div class="top"><b>${p.who}</b><b class="num">${rp(p.a)}</b></div>
+          <div class="methods">${["Tunai","QRIS","Transfer"].map(m=>`<button data-pm="${m}" data-i="${i}" aria-pressed="${m==="Tunai"}">${m}</button>`).join("")}</div>
+          <div class="spcash"><input class="money" inputmode="numeric" data-pc="${i}" value="${p.a.toLocaleString("id-ID")}" aria-label="Uang diterima ${p.who}" autocomplete="off"><button class="btn ghost sm" data-pq="${i}" data-v="${p.a}">Uang pas</button>${[...new Set([Math.ceil(p.a/50000)*50000,Math.ceil(p.a/100000)*100000])].filter(v=>v>p.a).map(v=>`<button class="btn ghost sm" data-pq="${i}" data-v="${v}">${rp(v)}</button>`).join("")}<span class="hint num" data-pk="${i}">Kembali Rp0</span></div></div>`).join("")}</div>
+        <div class="change" id="spChg"><span>Total kembalian</span><b class="num">Rp0</b></div>
+        <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" id="spDone">Selesaikan · ${rp(tot)}</button></div>`);
+      const upd=()=>{let ok=true,chg=0;ps.forEach((p,i)=>{const box=document.querySelector(`[data-p="${i}"] .spcash`);box.hidden=p.m!=="Tunai";
+          const k=document.querySelector(`[data-pk="${i}"]`);if(p.m!=="Tunai")return;const c=p.paid-p.a;k.textContent=c<0?"Kurang "+rp(-c):"Kembali "+rp(c);k.classList.toggle("err",c<0);if(c<0)ok=false;else chg+=c});
+        $("#spChg").innerHTML=ok?`<span>Total kembalian</span><b class="num">${rp(chg)}</b>`:`<span>Ada uang yang kurang</span><b class="num">–</b>`;$("#spChg").classList.toggle("short",!ok);$("#spDone").disabled=!ok};
+      document.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{const v=n+ +b.dataset.n;if(v<2)return;if(v>20)return toast("Maksimal 20 orang");if(tot/v<100)return toast("Tagihan terlalu kecil untuk dibagi sebanyak itu");if(v>cnt*4)return toast("Jumlah orang terlalu banyak untuk pesanan ini");n=v;draw()});
+      document.querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;ps[i].m=b.dataset.pm;document.querySelectorAll(`[data-pm][data-i="${i}"]`).forEach(x=>x.setAttribute("aria-pressed",x===b));upd()});
+      document.querySelectorAll("[data-pc]").forEach(inp=>inp.oninput=()=>{const i=+inp.dataset.pc,v=+String(inp.value).replace(/\D/g,"")||0;ps[i].paid=v;inp.value=v?v.toLocaleString("id-ID"):"";upd()});
+      document.querySelectorAll("[data-pq]").forEach(b=>b.onclick=()=>{const i=+b.dataset.pq;ps[i].paid=+b.dataset.v;document.querySelector(`[data-pc="${i}"]`).value=(+b.dataset.v).toLocaleString("id-ID");upd()});
+      $("#spDone").onclick=()=>splitEvenPay(o.id,ps);
+      document.querySelectorAll("[data-sm]").forEach(b=>b.onclick=()=>b.dataset.sm!=="even"&&splitBill(id,b.dataset.sm));
+      upd()};
+    draw();return;
+  }
+  document.querySelectorAll("[data-sm]").forEach(b=>b.onclick=()=>b.dataset.sm!==mode&&splitBill(id,b.dataset.sm));
+}
+// bagian per menu sudah dibayar: kurangi menu itu dari pesanan; pesanan habis = keluar dari Belum bayar
+function splitApply(oid,tr){const o=orders.find(x=>x.id===oid);if(!o)return;
+  tr.items.forEach(it=>{const x=o.items.find(y=>y.id===it.id);if(!x)return;const take=Math.min(x.qty,it.qty),ptk=Math.min(x.tk||0,take);x.qty-=take;x.tk=(x.tk||0)-ptk});
+  o.items=o.items.filter(l=>l.qty>0);o.paidParts=(o.paidParts||[]).concat({no:tr.no,total:tr.total,time:tr.time});o.updated=tr.time;
+  if(!o.items.length)orders=orders.filter(x=>x.id!==oid);saveOrders();
+  toast(o.items.length?`Bagian ${o.paidParts.length} lunas. Sisa ${rp(orderTotal(o))} masih di Belum bayar.`:`Split bill ${tableLabel(o.table)} lunas semua.`,5000)}
+// bagi rata: semua orang bayar sekaligus, jadi satu transaksi dengan rincian bayar per orang
+function splitEvenPay(oid,ps){
+  const o=orders.find(x=>x.id===oid),sh=openShift();if(!o)return closeModal();
+  if(!sh||!me){closeModal();return toast("Buka shift dulu sebelum menerima pembayaran")}
+  const t=calcBill(o.items,o.member);if(ps.reduce((a,p)=>a+p.a,0)!==t.total){closeModal();return toast("Tagihan berubah, buka split bill lagi")}
+  if(ps.some(p=>p.m==="Tunai"&&p.paid<p.a))return toast("Uang kurang");
+  const split=ps.map(p=>p.m==="Tunai"?{who:p.who,m:p.m,a:p.a,paid:p.paid,chg:p.paid-p.a}:{who:p.who,m:p.m,a:p.a}),ms=[...new Set(ps.map(p=>p.m))];
+  const tk=baristaNew(o.items);
+  const tr={cashier:me.name,cashierId:me.id,shift:sh.id,no:nextNo(true),time:new Date().toISOString(),items:o.items.map(({tk,...l})=>({...l,div:divOf(l)})),gross:t.gross,disc:t.disc,sub:t.sub,tax:t.tax,total:t.total,
+    method:`Split ${ps.length}: ${ms.join("+")}`,paid:split.reduce((a,p)=>a+(p.paid??p.a),0),change:split.reduce((a,p)=>a+(p.chg||0),0),split,splitBill:{even:ps.length},synced:false};
+  tr.table=o.table;if(o.name)tr.customer=o.name;
+  if(t.m){tr.member={id:t.m.id,code:t.m.code,name:t.m.name,tier:t.m.tier,pct:t.pct};if(t.bd)tr.member.bday=t.bd;tr.saldo=saldoOf(t.m.id)}
+  tr.seal=sealCalc(tr);applySale(tr);trx.push(tr);saveTrx();
+  orders=orders.filter(x=>x.id!==oid);saveOrders();if(cur.id===oid){cart=[];cur={id:null,table:"",name:""}}$("#cart").classList.remove("open");renderPos();
+  syncPending();
+  if(tk.length)autoBarista({no:tr.no,table:tr.table,customer:tr.customer,time:tr.time,cashier:tr.cashier,items:tk,add:true});
+  showReceipt(tr,true);
+}
 
 // ---------- Member Istimewa: rekap pemakaian (Laporan & tutup shift) ----------
 function kodeSummary(list){const l=list.filter(t=>t.kode).map(t=>({...t.kode,no:t.no,time:t.time,by:t.cashier}));return{n:l.length,disc:l.reduce((a,x)=>a+(x.disc||0),0),list:l}}
@@ -3521,7 +3619,8 @@ async function receiptRaster(tr,copy){
   // TOTAL blok hitam
   const th=Math.round(50*k);rr(P,y-Math.round(6*k),IW,th,Math.round(12*k));fnt(700,13);txt("TOTAL",P+Math.round(14*k),y+th/2-Math.round(6*k)+Math.round(5*k),"left","#fff");
   fnt(800,26);txt("Rp"+n(tr.total),W-P-Math.round(14*k),y+th/2-Math.round(6*k)+Math.round(9*k),"right","#fff");y+=th+Math.round(14*k);
-  if(tr.split){tr.split.forEach(pp=>{lr(pp.m==="Tunai"?"Tunai diterima":pp.m,n(pp.m==="Tunai"?tr.paid:pp.a),y);y+=Math.round(20*k)});if(tr.split.some(pp=>pp.m==="Tunai")){lr("Kembali",n(tr.change),y);y+=Math.round(20*k)}}
+  if(tr.splitBill){lr("Split bill",tr.splitBill.even?`bagi rata ${tr.splitBill.even} orang`:`bagian ${tr.splitBill.part}`,y);y+=Math.round(20*k)}
+  if(tr.split){tr.split.forEach(pp=>{lr((pp.who?pp.who+" ":"")+(pp.m==="Tunai"?(pp.who?"Tunai":"Tunai diterima"):pp.m),n(pp.m==="Tunai"?pp.paid??tr.paid:pp.a),y);y+=Math.round(20*k)});if(tr.split.some(pp=>pp.m==="Tunai")){lr("Kembali",n(tr.change),y);y+=Math.round(20*k)}}
   else{lr(tr.method,n(tr.paid),y);y+=Math.round(20*k);if(tr.method==="Tunai"){lr("Kembali",n(tr.change),y);y+=Math.round(20*k)}}
   const rfs=tr.no?refunds.filter(r=>r.trxNo===tr.no):[];
   if(rfs.length){rfs.forEach(r=>{lr("Refund "+new Date(r.time).toLocaleDateString("id-ID",{day:"2-digit",month:"short"}),"-"+n(r.amount),y);y+=Math.round(20*k)});lr("BERSIH","Rp"+n(tr.total-rfs.reduce((a,r)=>a+r.amount,0)),y,800,800);y+=Math.round(22*k)}
@@ -4339,7 +4438,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setTimeout(()=>{try{expsToStock()}catch(e){}},1500);setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-14-101";
+const BUILD="2026-12-19-102";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
