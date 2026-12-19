@@ -2626,7 +2626,9 @@ const stockPill=b=>b.stock<=0?`<span class="pill wait">Habis</span>`:isLow(b)?`<
 // Satu angka stok per bahan (satuan dasar: gram/ml/pcs). Belanja menambah kemasan UTUH; penjualan memotong dari yang TERBUKA.
 // Terbuka = stok − utuh × isi kemasan. Kalau bagian terbuka habis, satu kemasan utuh otomatis dianggap dibuka (tanpa tombol apa pun).
 // Bahan lama tanpa catatan kemasan: semua kelipatan isi kemasan dianggap utuh, sisanya terbuka.
-const packOf=b=>b&&+b.pack>1?+b.pack:0;
+// satuan besar (kg / liter): isi kemasan boleh 1 atau pecahan (mis. 1 kg, 0,5 kg); satuan lain baru dianggap kemasan kalau isinya > 1
+const bigUnit=b=>/^(kg|kilo|kilogram|l|lt|ltr|liter|litre)$/i.test(String(b&&b.unit||"").trim());
+const packOf=b=>{const v=+(b&&b.pack)||0;return v>1||(v>0&&bigUnit(b))?v:0};
 function sealedOf(b){const p=packOf(b);if(!p)return 0;const max=Math.floor(Math.max(0,+b.stock||0)/p+1e-9);return Math.max(0,Math.min(b.sealed??max,max))}
 function fixSealed(b){if(packOf(b))b.sealed=sealedOf(b);else delete b.sealed}
 const openOf=b=>r3(Math.max(0,+b.stock||0)-sealedOf(b)*packOf(b));
@@ -2770,7 +2772,9 @@ function bahanForm(id){
     if(!c)return $("#bErr").textContent="Isi harga beli dan isi per kemasan untuk menghitung HPP";
     if(bahan.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()))return $("#bErr").textContent="Nama bahan sudah ada";
     const v={name,unit,pack:num($("#bPack").value),packPrice:+String($("#bPackPrice").value).replace(/\D/g,""),cost:c,min:num($("#bMin").value),div:$("#bDiv").value};
-    if(kG()){v.kopi=$("#bKopi").checked;const t=num($("#bTare").value);if(v.kopi&&t)v.tare=t;else if(b)delete b.tare;if(v.kopi&&!(v.pack>1))return $("#bErr").textContent="Biji kopi: isi per kemasan wajib diisi (mis. 1000)"}
+    if(kG()){v.kopi=$("#bKopi").checked;const t=num($("#bTare").value);if(v.kopi&&t)v.tare=t;else if(b)delete b.tare;if(v.kopi&&!packOf(v))return $("#bErr").textContent=`Biji kopi: isi per kemasan wajib diisi (mis. ${bigUnit(v)?"1":"1000"})`}
+    if(bigUnit(v)&&v.pack>=100)return $("#bErr").textContent=`Isi per kemasan ${fq(v.pack)} ${unit} terlalu besar. Satuannya ${unit}: 1 bungkus 1 kg diketik 1. Kalau ingin mengetik dalam gram/ml, ganti satuan ke gram atau ml.`;
+    if(!id&&bigUnit(v)&&v.kopi&&num($("#bStock").value)>=100)return $("#bErr").textContent=`Stok ${fq(num($("#bStock").value))} ${unit} terlalu besar untuk biji kopi. Satuannya ${unit}: 2 kg diketik 2, atau ganti satuan ke gram.`
     if(id){Object.assign(b,v)}else{const nb={id:uid(),...v,stock:r3(num($("#bStock").value))};bahan.push(nb);if(nb.stock)addMove(nb,nb.stock,"Stok awal","",c)}
     saveBahan();closeModal();renderStock();toast(`${name} disimpan`)};
   if(id)$("#bDel").onclick=()=>{const used=menu.filter(m=>(m.recipe||[]).some(r=>r.b===id));
@@ -2965,8 +2969,37 @@ const kopiStat=r=>r.first?"Patokan awal":r.selisih<-kopiTol(r)?"Kurang":r.selisi
 const kopiCups=g=>fq(Math.round(Math.abs(g)/kopiDefG()*10)/10);
 const gTxt=g=>fq(Math.round(g*10)/10)+" g";
 const sgTxt=g=>(g>0?"+":g<0?"−":"")+gTxt(Math.abs(g));
+// Perbaikan data: biji kopi bersatuan kg tetapi angkanya diketik dalam gram (isi kemasan 1000 "kg", stok 2000 "kg").
+// Akibatnya 1 bungkus dihitung 1.000.000 g dan sisa kopi tampil jutaan gram. Isi kemasan >= 100 kg pasti salah ketik,
+// jadi satuan bahan diganti ke gram (angka stok, kemasan, harga per satuan tetap) lalu resep, riwayat stok dan timbangan dihitung ulang.
+function kopiFixKg(){let fixed=0;
+  bahan.filter(b=>bDiv(b)==="Kafe"&&gUnit(b)===1000&&+b.pack>=100&&(b.kopi??kopiBeanGuess(b))).forEach(b=>{fixed++;
+    const SALE=["Terjual","Konsumsi","Refund","Rusak / terbuang"]; // dulu dalam kg sungguhan (resep / gram diketik ÷ 1000)
+    const L=moves.filter(m=>m.bahan===b.id).sort((x,y)=>String(x.time).localeCompare(String(y.time)));
+    let st=r3((+b.stock||0)-L.reduce((a,m)=>a+(+m.qty||0),0)),prevW=null,prevK=null;
+    b.unit="gram";menu.forEach(m=>(m.recipe||[]).forEach(r=>{if(r.b===b.id)r.q=r3((+r.q||0)*1000)}));
+    L.forEach(m=>{m.unit="gram";
+      if(SALE.includes(m.type))m.qty=r3((+m.qty||0)*1000);
+      if(m.type==="Timbang kopi"&&m.kopi){const k=m.kopi,d=x=>r3((+x||0)/1000);
+        k.pg=k.noSeal?0:d(k.pg);k.masuk=d(k.masuk);k.koreksi=d(k.koreksi);
+        const w=k.noSeal?r3(+k.openG||0):r3((+k.sealed||0)*k.pg+(+k.openG||0));
+        k.awal=k.first?d(k.awal):prevW!=null?prevW:d(k.awal);
+        if(prevK){k.sealedPrev=prevK.noSeal?null:+prevK.sealed;k.openPrev=+prevK.openG||0}
+        k.bought=k.pg?Math.floor(Math.max(0,k.masuk)/k.pg+1e-9):0;
+        m.expect=r3(k.awal+k.masuk-k.terjual-k.konsumsi+k.refund-k.rusak+k.koreksi);m.weighed=w;m.selisih=r3(w-m.expect);
+        k.nilai=Math.round(m.selisih*(+m.cost||+b.cost||0));
+        const row={...k,expect:m.expect,weighed:w,selisih:m.selisih};k.stat=kopiStat(row);const ko=kopiOpen(row);k.opened=ko.opened;k.flag=ko.flag;
+        m.qty=r3(w-st);m.note=`${k.recount?"Hitung ulang pagi":"Timbang sisa kopi"} · seharusnya ${gTxt(m.expect)}, ditimbang ${gTxt(w)}, selisih ${sgTxt(m.selisih)}${k.first?" (patokan awal)":""}`;
+        prevW=w;prevK=k;
+        shifts.forEach(s=>["kopi","kopiPagi"].forEach(f=>{const sk=s[f];if(!sk||sk.time!==m.time)return;
+          (sk.rows||[]).forEach(r=>{if(r.name!==b.name)return;Object.assign(r,{sealed:k.noSeal?null:k.sealed,openG:k.openG,opened:k.opened,flag:k.flag,awal:k.awal,masuk:k.masuk,terjual:k.terjual,konsumsi:k.konsumsi,refund:k.refund,rusak:k.rusak,koreksi:k.koreksi,expect:m.expect,weighed:w,selisih:m.selisih,nilai:k.nilai,stat:k.stat})})}))}
+      st=r3(st+(+m.qty||0))});
+    b.stock=st;fixSealed(b)});
+  if(fixed){saveBahan();saveMenu();saveMoves();saveShifts()}return fixed}
 function kopiWeighForm(s,then,o={}){
   const beans=kopiBeans().filter(b=>!o.only||b.id===o.only);if(!beans.length)return toast("Belum ada jenis kopi. Pemilik bisa menandainya di Stok → Timbang sisa kopi → Gramasi & aturan");
+  kopiFixKg();const bad=beans.find(b=>packOf(b)*gUnit(b)>20000);
+  if(bad)return toast(`Isi kemasan ${bad.name} tercatat ${gTxt(packOf(bad)*gUnit(bad))} per bungkus. Perbaiki dulu di Stok → Ubah bahan (satuan ${bad.unit}).`);
   modal(`<h3>☕ Timbang sisa kopi</h3>
     <p class="hint">${o.recount?"<b>Hitung kembali sisa kopi semalam.</b> ":then?"<b>Wajib sebelum tutup shift.</b> ":""}Kumpulkan semua biji kopi yang <b>sudah dibuka</b> (isi hopper grinder, toples, bungkus terbuka) lalu timbang, ketik dalam <b>gram</b>. Bungkus yang masih tersegel cukup dihitung jumlahnya. Angka dari sistem baru ditampilkan setelah disimpan.</p>
     ${beans.map(b=>{const p=packOf(b),u=gUnit(b);return `<div class="panel" style="padding:12px 14px;display:grid;gap:8px;margin:0 0 10px"><b>${esc(b.name)}</b><div class="form-grid">
@@ -3042,7 +3075,7 @@ function kopiWasteForm(id){const b=bahan.find(x=>x.id===id);if(!b)return;const u
     closeModal();if(!$("#v-stock").hidden)renderStock();renderPosSoft();toast(`Kopi terbuang ${gTxt(g)} dicatat`)}}
 // ---------- panel timbang kopi di halaman Stok (pemilik) ----------
 const kopiWeighs=()=>moves.filter(m=>m.type==="Timbang kopi"&&m.kopi);
-function renderKopi(){const P=$("#kopiPanel");if(!P)return;const owner=me&&me.role==="owner";P.hidden=!owner||div!=="Kafe";if(P.hidden)return;
+function renderKopi(){const P=$("#kopiPanel");if(!P)return;kopiFixKg();const owner=me&&me.role==="owner";P.hidden=!owner||div!=="Kafe";if(P.hidden)return;
   const n=kopiAutoGram();if(n)toast(`Gramasi kopi ${kopiDefG()} g dipasang ke ${n} menu kopi. Cek di Gramasi & aturan.`);
   const beans=kopiBeans(),rg=$("#kopiRange").value,now=new Date(),from=rg==="month"?new Date(now.getFullYear(),now.getMonth(),1):rg==="lastmonth"?new Date(now.getFullYear(),now.getMonth()-1,1):new Date(now.getFullYear(),now.getMonth(),now.getDate()-(+rg||7)+1),
     to=rg==="lastmonth"?new Date(now.getFullYear(),now.getMonth(),1):new Date(+now+DAY_MS);
@@ -3103,7 +3136,7 @@ function kopiSetForm(){
     if(n)saveMenu();closeModal();if(!$("#v-stock").hidden)renderStock();if(!$("#v-settings").hidden)kopiAturInfo();renderPosSoft();toast(n?`Gramasi kopi ${n} menu disimpan`:"Aturan timbang kopi disimpan")};
 }
 // ---------- buka shift: tampilkan sisa kopi hasil timbangan shift sebelumnya (layar penuh, wajib diketuk Oke) ----------
-function kopiMorning(sh,next){const prev=shifts.filter(x=>x.end&&x.id!==sh.id).slice(-1)[0];
+function kopiMorning(sh,next){kopiFixKg();const prev=shifts.filter(x=>x.end&&x.id!==sh.id).slice(-1)[0];
   if(!kopiBeans().length||!prev||!prev.kopi||!prev.kopi.rows.length||Date.now()-new Date(prev.kopi.time)>48*3600e3)return next();
   const k=prev.kopi,t=new Date(k.time).toLocaleString("id-ID",{weekday:"long",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
   modal(`<div style="min-height:calc(100dvh - 60px);display:flex;flex-direction:column;justify-content:center;gap:16px;text-align:center">
@@ -3120,6 +3153,7 @@ function kopiMorning(sh,next){const prev=shifts.filter(x=>x.end&&x.id!==sh.id).s
 }
 function kopiAturInfo(){const beans=kopiBeans();$("#kopiAturInfo").innerHTML=beans.length?`Kasir ${esc(kopiModeTxt())}. Jenis kopi: <b>${beans.map(b=>esc(b.name)+(+b.tare?` (toples ${gTxt(+b.tare)})`:"")).join(", ")}</b>. Gramasi rata-rata ${kopiDefG()} g, toleransi ${fq(kopiTolPct())}%. Bungkus baru yang dibuka dihitung otomatis dari jumlah bungkus tersegel.`:`Belum ada jenis kopi. Tambah bahan biji kopi bersatuan <b>gram</b> di Stok, isi <b>isi per kemasan</b> (mis. 1000 g), lalu atur di sini.`}
 $("#kopiAtur").onclick=kopiSetForm;$("#kopiAturLap").onclick=()=>{div="Kafe";show("stock");setTimeout(()=>$("#kopiPanel").scrollIntoView({behavior:"smooth"}),100)};
+kopiFixKg(); // sekali saat aplikasi dibuka (data lama kg yang diketik gram)
 $("#kopiRange").onchange=renderKopi;$("#kopiStaffWaste").onclick=()=>$("#kopiWaste").onclick();$("#kopiWaste").onclick=()=>{const bs=kopiBeans();if(!bs.length)return toast("Belum ada jenis kopi");if(bs.length===1)return kopiWasteForm(bs[0].id);
   modal(`<h3>Kopi mana yang terbuang?</h3><div class="row" style="flex-wrap:wrap">${bs.map(b=>`<button class="btn ghost" data-w="${b.id}">${esc(b.name)}</button>`).join("")}</div>`);document.querySelectorAll("#modal [data-w]").forEach(x=>x.onclick=()=>kopiWasteForm(x.dataset.w))};$("#kopiSet").onclick=kopiSetForm;$("#kopiNow").onclick=()=>kopiWeighForm(openShift(),null);
 
@@ -4274,7 +4308,7 @@ async function cloudSync(manual){
       if(rows[rows.length-1].updated_at>newest)newest=rows[rows.length-1].updated_at;since=rows[rows.length-1].updated_at;if(rows.length<1000)break}
     cloud.last=newest;
     // belanja dari HP yang ditandai "masuk stok" → stok bahan bertambah; belanja yang dihapus → stoknya ditarik lagi
-    gone.forEach(expUnstock);if(expsToStock()||gone.some(x=>x&&x.stok))changed=true;
+    gone.forEach(expUnstock);if(kopiFixKg())changed=true;if(expsToStock()||gone.some(x=>x&&x.stok))changed=true;
     // 2) kirim catatan lokal yang berubah atau terhapus
     const up=[];
     CLOUD_COLLS.forEach(k=>{const hs=cloud.hash[k]=cloud.hash[k]||{},seen=new Set();
