@@ -369,7 +369,7 @@ function renderDaily(){const el=$("#daily");if(!el||!person)return;const n=owner
   el.querySelector("details").ontoggle=e=>{if(e.target.open)prep()};
   $("#waSend").onclick=async()=>{touch();let num=ownerWa();if(!num){num=waNum($("#waIn")&&$("#waIn").value);if(!num)return toast("Isi nomor WhatsApp owner yang benar");store.set("waOwner",num)}
     $("#waSend").disabled=true;await prep();$("#waSend").disabled=false;if(!txt)return toast("Belum ada belanja untuk dilaporkan");
-    const u=`https://wa.me/${num}?text=${encodeURIComponent(txt)}`;if(!window.open(u,"_blank","noopener"))location.href=u}}
+    const u=`https://wa.me/${num}?text=${encodeURIComponent(txt)}`;const w=window.open(u,"_blank");if(w)w.opener=null;else location.href=u}}
 
 // ---------- tampilan ----------
 const app=$("#app");
