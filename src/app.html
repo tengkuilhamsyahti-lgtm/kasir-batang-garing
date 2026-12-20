@@ -380,6 +380,7 @@ td.r,th.r{text-align:right}
 .imgpick{margin:4px 0 10px}.imgpick img{display:block;max-width:100%;max-height:200px;border-radius:12px;margin:0 0 8px;border:1px solid var(--line)}
 .pwwrap{position:relative}.pwwrap input{width:100%;padding-right:48px}.pweye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px;cursor:pointer}
 .wachat{background:#25d366;color:#05310f;padding:8px 12px}
+.wasave{padding:8px 10px;margin-right:6px}.wasave.done{color:var(--ok);border-color:currentColor}
 .wapager{justify-content:center;align-items:center;gap:12px;margin-top:10px}.wapager .hint{margin:0;min-width:120px;text-align:center}.wapager .btn{flex:0 0 auto;min-width:150px}
 .pill.sent{background:#d9f7e3;color:#11612f;white-space:nowrap}.pill.unsent{background:var(--surface-2);color:var(--muted,#888);font-weight:600;white-space:nowrap}
 .wabox{display:flex;gap:8px}.wabox input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 12px}.wabox .btn{flex:none;background:#25d366;color:#05310f}.wabox .wa-txt{background:var(--surface-2);color:var(--fg)}
@@ -564,7 +565,7 @@ td.r,th.r{text-align:right}
       <div><h1>Pelanggan</h1><p class="lead">Daftar pelanggan yang pernah dikirimi struk digital lewat WhatsApp, ditambah member aktif. Dari sini Batang Garing bisa mengirim pesan WhatsApp satu per satu atau promo ke banyak pelanggan sekaligus.</p></div>
       <div class="panel" id="waPanel">
         <div class="row" style="justify-content:space-between;align-items:center"><div><h3 style="margin:0;font-size:16px">Kontak WhatsApp pelanggan (<span id="waCount">0</span>)</h3>
-          <p class="hint" style="margin:4px 0 0">Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp, ditambah member aktif. Untuk broadcast: simpan file kontak (.vcf), buka di tablet/HP agar masuk ke Kontak, lalu buat daftar siaran di WhatsApp Business. Pesan siaran hanya sampai ke pelanggan yang juga menyimpan nomor toko.</p></div>
+          <p class="hint" style="margin:4px 0 0">Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp, ditambah member aktif. Untuk broadcast: simpan file kontak (.vcf), buka di tablet/HP agar masuk ke Kontak, lalu buat daftar siaran di WhatsApp Business. Pesan siaran hanya sampai ke pelanggan yang juga menyimpan nomor toko. Satu nomor saja? Ketuk <b>👤 Simpan</b> di barisnya: layar Tambah kontak terbuka dengan nama &amp; nomor terisi, ketuk Simpan, dan nomor itu langsung muncul di WhatsApp kafe.</p></div>
           <div class="row" id="waExport" style="gap:8px"><button class="btn ghost" id="waVcf">Simpan kontak (.vcf)</button><button class="btn ghost" id="waCsv">Simpan daftar (CSV)</button></div></div>
         <label class="search" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="waQ" type="search" placeholder="Cari nama atau nomor…" autocomplete="off"></label>
         <div class="row" style="gap:8px;margin-top:8px;align-items:center"><select id="waF" style="width:auto;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:10px 12px" aria-label="Saring status pesan"><option value="">Semua nomor</option><option value="no">Belum dikirimi pesan</option><option value="yes">Sudah dikirimi pesan</option></select><span class="hint" id="waSentInfo" style="margin:0"></span></div>
@@ -3325,11 +3326,14 @@ function waContacts(){const map=new Map();(contacts||[]).forEach(c=>map.set(c.id
   members.forEach(m=>{const n=waNum(m.phone);if(!n||m.active===false)return;const c=map.get(n)||{id:n,name:"",sends:0,total:0,last:""};c.name=m.name||c.name;c.member=m.tier||"Member";map.set(n,c)});
   return [...map.values()].sort((a,b)=>String(b.last||"").localeCompare(String(a.last||"")))}
 const fmtWa=n=>"+"+n.slice(0,2)+" "+n.slice(2,5)+"-"+n.slice(5,9)+"-"+n.slice(9);
+// nama kontak di HP/tablet kafe: "Rina (Batang Garing)"; tanpa nama: "Pelanggan 7890 (Batang Garing)"
+const ctLabel=c=>c.name||("Pelanggan "+c.id.slice(-4)),ctName=c=>`${ctLabel(c)} (${cfg.name})`,ctNote=c=>`Pelanggan ${cfg.name}${c.member?" · Member "+c.member:""}`;
+const vcard=c=>["BEGIN:VCARD","VERSION:3.0",`FN:${ctName(c)}`,`N:${ctLabel(c)};;;;`,`TEL;TYPE=CELL:+${c.id}`,`NOTE:${ctNote(c)}`,"END:VCARD"].join("\r\n");
 function exportContacts(kind){const list=waContacts();if(!list.length)return toast("Belum ada kontak");
-  const d=new Date().toISOString().slice(0,10),label=c=>c.name||("Pelanggan "+c.id.slice(-4));
+  const d=new Date().toISOString().slice(0,10);
   let txt,name,mime;
   if(kind==="vcf"){name=`kontak-pelanggan-${d}.vcf`;mime="text/vcard";
-    txt=list.map(c=>["BEGIN:VCARD","VERSION:3.0",`FN:${label(c)} (${cfg.name})`,`N:${label(c)};;;;`,`TEL;TYPE=CELL:+${c.id}`,`NOTE:Pelanggan ${cfg.name}${c.member?" · Member "+c.member:""}`,"END:VCARD"].join("\r\n")).join("\r\n")+"\r\n"}
+    txt=list.map(vcard).join("\r\n")+"\r\n"}
   else{name=`kontak-pelanggan-${d}.csv`;mime="text/csv";const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
     txt="\ufeff"+[["Nama","No WhatsApp","Member","Struk dikirim","Total belanja","Terakhir"].map(q).join(","),
       ...list.map(c=>[c.name,"+"+c.id,c.member,c.sends||0,Math.round(c.total||0),c.last?String(c.last).slice(0,10):""].map(q).join(","))].join("\r\n")}
@@ -3337,6 +3341,15 @@ function exportContacts(kind){const list=waContacts();if(!list.length)return toa
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:mime}));a.download=name;document.body.append(a);a.click();a.remove();toast("Diunduh ke folder Download: "+name)}
 // waktu pesan WhatsApp terakhir per nomor (dari catatan kirim pesan: promo, ajakan, chat satu per satu)
 function waLastMsg(){const o={};for(const k in waLog){const n=k.slice(k.lastIndexOf(":")+1),t=waLog[k];if(t&&(!o[n]||t>o[n]))o[n]=t}return o}
+// simpan SATU nomor ke Kontak tablet kafe supaya muncul di WhatsApp (Business) kafe.
+// APK baru: layar "Tambah kontak" Android terbuka dengan nama & nomor terisi, kasir tinggal ketuk Simpan.
+// APK lama / browser: file .vcf satu kontak, dibuka dari folder Download agar masuk ke Kontak.
+let waSaved=store.get("wasaved",{});const saveSaved=()=>store.set("wasaved",waSaved); // nomor -> waktu disimpan
+async function saveToPhone(c){const mark=()=>{waSaved[c.id]=new Date().toISOString();saveSaved();renderContacts()};
+  if(APP&&typeof APP.addContact==="function"){try{await nat("addContact",ctName(c),"+"+c.id,ctNote(c));mark();toast("Ketuk Simpan di layar kontak. Nomor langsung muncul di WhatsApp kafe.")}catch(e){toast(e.message||String(e))}return}
+  const name=`kontak-${c.id}.vcf`,txt=vcard(c)+"\r\n";
+  if(APP)return nat("saveFile",name,"text/vcard",txt).then(p=>{mark();toast("Disimpan: "+p+". Buka file itu (Download) lalu pilih Kontak. Perbarui APK agar langsung tersimpan.")},e=>toast(e.message));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/vcard"}));a.download=name;document.body.append(a);a.click();a.remove();mark();toast("Buka file "+name+" yang terunduh lalu pilih Kontak untuk menyimpan")}
 const WA_PER=10;let waPg=0;
 function renderContacts(){const box=$("#waContacts");if(!box)return;const list=waContacts(),owner=me&&me.role==="owner",sent=waLastMsg();
   $("#waCount").textContent=list.length;$("#waExport").hidden=!owner;
@@ -3345,8 +3358,9 @@ function renderContacts(){const box=$("#waContacts");if(!box)return;const list=w
   const pages=Math.max(1,Math.ceil(rows.length/WA_PER));waPg=Math.min(Math.max(0,waPg),pages-1);
   $("#waPager").hidden=rows.length<=WA_PER;$("#waPage").textContent=`Halaman ${waPg+1} dari ${pages} · ${rows.length} nomor`;$("#waPrev").disabled=waPg===0;$("#waNext").disabled=waPg>=pages-1;
   const dShort=t=>new Date(t).toLocaleDateString("id-ID",{day:"2-digit",month:"short"});
-  box.innerHTML=rows.slice(waPg*WA_PER,waPg*WA_PER+WA_PER).map(c=>`<tr><td>${esc(c.name||"-")}${c.member?` <span class="pill ok">${esc(c.member)}</span>`:""}</td><td class="num">${esc(fmtWa(c.id))}</td><td>${sent[c.id]?`<span class="pill sent" title="Pesan terakhir ${esc(new Date(sent[c.id]).toLocaleString("id-ID"))}">✓ Terkirim ${esc(dShort(sent[c.id]))}</span>`:`<span class="pill unsent">Belum</span>`}</td><td class="r num">${c.sends||0}</td><td class="r num">${rp(c.total||0)}</td><td>${c.last?esc(new Date(c.last).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})):"-"}</td><td class="r"><button class="btn sm wachat" data-wc="${c.id}">💬 Chat</button></td></tr>`).join("")
+  box.innerHTML=rows.slice(waPg*WA_PER,waPg*WA_PER+WA_PER).map(c=>`<tr><td>${esc(c.name||"-")}${c.member?` <span class="pill ok">${esc(c.member)}</span>`:""}</td><td class="num">${esc(fmtWa(c.id))}</td><td>${sent[c.id]?`<span class="pill sent" title="Pesan terakhir ${esc(new Date(sent[c.id]).toLocaleString("id-ID"))}">✓ Terkirim ${esc(dShort(sent[c.id]))}</span>`:`<span class="pill unsent">Belum</span>`}</td><td class="r num">${c.sends||0}</td><td class="r num">${rp(c.total||0)}</td><td>${c.last?esc(new Date(c.last).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"})):"-"}</td><td class="r" style="white-space:nowrap"><button class="btn ghost sm wasave${waSaved[c.id]?" done":""}" data-ws="${c.id}" title="${waSaved[c.id]?esc("Sudah disimpan "+new Date(waSaved[c.id]).toLocaleString("id-ID")+". Ketuk untuk simpan ulang."):"Simpan nomor ini ke Kontak tablet supaya muncul di WhatsApp kafe"}">${waSaved[c.id]?"✓ Tersimpan":"👤 Simpan"}</button><button class="btn sm wachat" data-wc="${c.id}">💬 Chat</button></td></tr>`).join("")
     ||`<tr><td colspan="7" class="hint" style="padding:18px 8px">${list.length?"Tidak ada yang cocok.":"Belum ada kontak. Nomor tersimpan otomatis setiap kali struk dikirim ke WhatsApp pelanggan."}</td></tr>`;
+  box.querySelectorAll("[data-ws]").forEach(b=>b.onclick=()=>saveToPhone(list.find(x=>x.id===b.dataset.ws)));
   box.querySelectorAll("[data-wc]").forEach(b=>b.onclick=()=>{const c=list.find(x=>x.id===b.dataset.wc);openWa(waLink(c.id,`Halo Kak ${firstName(c.name)||""} 👋\n\n`.replace("Kak  ","Kak ")));waLog["chat:"+c.id]=new Date().toISOString();saveLog();renderContacts()});
   renderMsgCards()}
 // ---------- kirim pesan WhatsApp: MEMBER (boleh memuat saldo) dan PELANGGAN UMUM (tanpa saldo) dipisah ----------
