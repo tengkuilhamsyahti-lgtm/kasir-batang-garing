@@ -26,6 +26,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.ContactsContract;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -265,6 +266,32 @@ public class NativeBridge {
                 }
             }
             fail(id, "WhatsApp tidak terpasang");
+        });
+    }
+
+    // Simpan satu nomor pelanggan ke Kontak tablet: membuka layar "Tambah kontak" Android dengan nama,
+    // nomor, dan catatan sudah terisi; kasir tinggal ketuk Simpan. WhatsApp (Business) membaca Kontak
+    // tablet, jadi nomor itu langsung muncul sebagai kontak di WhatsApp kafe. Tanpa izin tambahan.
+    @JavascriptInterface
+    public void addContact(String name, String phone, String note, String id) {
+        String num = waNum(phone);
+        if (num.isEmpty()) { fail(id, "No WhatsApp kosong"); return; }
+        ui.post(() -> {
+            Intent i = new Intent(ContactsContract.Intents.Insert.ACTION);
+            i.setType(ContactsContract.RawContacts.CONTENT_TYPE);
+            i.putExtra(ContactsContract.Intents.Insert.NAME, name);
+            i.putExtra(ContactsContract.Intents.Insert.PHONE, "+" + num);
+            i.putExtra(ContactsContract.Intents.Insert.PHONE_TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE);
+            if (note != null && !note.isEmpty()) i.putExtra(ContactsContract.Intents.Insert.NOTES, note);
+            i.putExtra("finishActivityOnSaveCompleted", true); // kembali ke kasir setelah Simpan
+            try {
+                act.startActivity(i);
+                ok(id, "true");
+            } catch (ActivityNotFoundException e) {
+                fail(id, "Aplikasi Kontak tidak ditemukan di tablet ini");
+            } catch (Exception e) {
+                fail(id, "Layar kontak gagal dibuka: " + e.getMessage());
+            }
         });
     }
 
