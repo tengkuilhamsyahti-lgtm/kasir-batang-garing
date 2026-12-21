@@ -360,3 +360,9 @@ Kalau dua perangkat mengubah catatan yang sama, perubahan terakhir yang menang.
 - Pemilik menontonnya di **aplikasi Monitor** di HP, buka tab **Kamera**. Monitor bergabung ke channel hanya saat tab Kamera dibuka (hemat data). Karena Monitor memuat halaman dari GitHub Pages, tab Kamera langsung muncul tanpa pasang ulang APK Monitor.
 - Pengaturan tersembunyi di tablet: **Atur → Data**, ketuk baris info penyimpanan **7 kali**, lalu masukkan kata sandi pemilik. Di panel itu kamera bisa diaktif/matikan, pilih kamera depan/belakang, dan atur jeda.
 - Syarat: akun cloud Supabase tersambung (sama antara tablet dan Monitor). Hanya aktif saat aplikasi kasir di depan dan layar tidak terkunci (hemat baterai saat tidak dipakai), dan tidak bentrok dengan pindai QR. Beri tahu karyawan bahwa area kasir dipantau kamera.
+
+## Arsip Pegawai (Perjanjian Kerja & Rekap Absen)
+- Aplikasi Absen Batang Garing mengirim otomatis ke Supabase kasir: **Perjanjian Kerja** (PDF) saat staf tanda tangan dan saat pemilik menyetujui, dan **Rekap Absen** bulanan setiap malam 23.45 WIB (bulan berjalan ditandai "Sementara", bulan lalu menjadi "Final" pada tanggal 1-3).
+- Disimpan di tabel `arsip_pegawai` (lihat `supabase/arsip_pegawai.sql`), terpisah dari `kasir_data`, jadi tidak ikut disinkron ke tablet dan tidak membebani kasir. Dilindungi RLS: hanya akun cloud pemilik yang bisa membaca.
+- Membuka: masuk sebagai pemilik → **Laporan → 🗂️ Arsip Pegawai → Buka arsip**. Tab **Perjanjian Kerja** (unduh PDF) dan **Rekap Absen** (lihat matriks per hari, unduh Excel). Butuh akun cloud tersambung dan internet.
+- Kiriman dari aplikasi Absen memakai fungsi `arsip_terima` dengan token rahasia (hash-nya di tabel `arsip_kunci`). Kalau token perlu diganti, ganti hash di `arsip_kunci` dan nilai `kasir_arsip_token` di tabel `rahasia` proyek absen.
