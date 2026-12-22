@@ -230,6 +230,16 @@ Daftarnya ada di `EXP_GROUPS` (`src/app.html`) dan `GROUPS` (`belanja/index.html
 - Sinyal lemah: catatan disimpan dulu di HP lalu dikirim otomatis saat online.
 - **Laporan harian ke WhatsApp owner:** kartu *📲 Laporan harian ke owner* (hari ini / kemarin) menyusun total belanja, Bar vs Dapur, per kelompok, rincian barang beserta staf dan jam, serta uang laci vs uang lain, lalu membuka WhatsApp ke nomor owner dengan pesan siap kirim. Nomor diambil dari pengaturan kasir (Atur → Laporan WhatsApp); kalau belum diisi, nomor bisa diketik sekali di HP itu.
 
+### Tab Stok di halaman Belanja
+
+Halaman `belanja/` punya dua tab: **🛒 Belanja** dan **📦 Stok**. Tab Stok memakai data yang sama dengan halaman Stok di aplikasi kasir, bukan catatan terpisah.
+
+- **Pantau:** sisa tiap barang, kemasan utuh dan terbuka, status (Aman / Menipis / Habis), masuk dan keluar (hari ini / 7 / 28 hari), perkiraan cukup berapa hari, saran beli, dan riwayat per barang (ketuk barangnya). Nilai stok hanya terlihat oleh pemilik. Tombol **Kirim rekap stok ke WhatsApp owner** menyusun daftar yang perlu dibeli dan semua sisa stok.
+- **Isi stok (semua staf):** *Baru dibeli* melanjutkan ke form Belanja supaya harganya ikut tercatat; *Tanpa belanja* untuk kiriman atau belanja yang sudah dicatat. **Terbuang** wajib diberi alasan.
+- **Hanya pemilik:** **Hitung ulang** (opname) dan **+ Barang baru**. Biji kopi tetap ditimbang di tablet kasir.
+- **Cara tersambung:** web tidak menulis angka stok langsung, supaya potongan penjualan di tablet tidak tertimpa. Isian dikirim sebagai catatan `kasir_data` coll `stokreq`; tablet kasir memprosesnya saat sinkron (tiap 30 detik, `webStokApply` di `src/app.html`), mengubah stok dan riwayatnya, lalu menandai catatan itu `ok` atau `tolak` (dengan alasan). Selama belum diproses, isian tampil di *Menunggu tablet kasir* dan masih bisa dibatalkan. Hitung ulang dihitung menurut jam isian, jadi penjualan sesudahnya tetap memotong stok.
+- Tablet kasir harus online dan memakai versi aplikasi yang sudah mengenal `stokreq`. Isian yang dikirim sebelum tablet diperbarui tidak hilang, hanya menunggu.
+
 ## Deteksi belanja tidak wajar
 
 Setiap belanja dibandingkan otomatis dengan kebiasaan 30 hari sebelumnya dan jumlah pesanan. Ada 4 aturan:

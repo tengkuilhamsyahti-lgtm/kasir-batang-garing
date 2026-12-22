@@ -92,10 +92,27 @@ input.f,select.f{width:100%;border:1px solid var(--line);background:var(--bg);bo
 .view figure{max-width:760px;margin:0 auto 14px}.view img{display:block;width:100%;height:auto;border-radius:10px;background:#fff}
 .view .va{display:flex;gap:8px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
 .ok{display:inline-block;background:var(--ok);color:#fff;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;margin-left:4px}
+/* halaman Stok */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface-2);border-radius:14px;padding:4px}
+.tabs button{border:0;background:none;border-radius:11px;padding:11px;font-weight:700;cursor:pointer;color:var(--muted)}
+.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--brand);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.bagsum .w{grid-column:1/-1}.lc{text-transform:none;font-weight:500;letter-spacing:0}
+.sbtn{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.perrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 4px}.perrow small{color:var(--muted);font-size:12.5px}
+.sk{border-top:1px solid var(--line)}.sk:first-child{border-top:0}
+.skh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;border:0;background:none;text-align:left;padding:13px 0;cursor:pointer}
+.skh b{font-size:15.5px}.skh small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.skh .r{text-align:right}
+.skh .r b{display:block;white-space:nowrap}.pl{display:inline-block;font-style:normal;font-weight:700;font-size:11.5px;border-radius:999px;padding:2px 9px;margin-top:3px}
+.pl.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.pl.low,.pl.out{background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad)}.pl.out{background:var(--bad);color:var(--surface)}
+.skh .fl2{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px}.skh .fl2 b{font-size:12.5px;color:var(--fg)}.skh .buy{color:var(--brand);font-weight:700}
+.skh .wt{grid-column:1/-1;color:var(--fg);font-weight:600}
+.skb{padding:0 0 14px}.acts3{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.acts3 button{border:1px solid var(--line);background:var(--surface-2);border-radius:12px;padding:12px 6px;font-weight:700;font-size:14px;cursor:pointer}
+.hist{margin-top:10px;background:var(--bg);border-radius:12px;padding:2px 12px}.hist div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hist div:first-child{border-top:0}
+.hist small{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.hist b{white-space:nowrap}.hist .mn{color:var(--bad)}.hist .pls{color:var(--ok)}
 </style>
 </head>
 <body>
-<header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>Belanja &amp; Pengeluaran</b><small id="who">Batang Garing Coffee</small></div><button id="swap" hidden>Keluar</button></header>
+<header class="top"><img src="../logo-192.png" alt=""><div class="t"><b>Belanja &amp; Stok</b><small id="who">Batang Garing Coffee</small></div><button id="swap" hidden>Keluar</button></header>
 <main id="app"></main>
 <div class="toast" id="toast" hidden></div>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Foto bon belanja"></div>
@@ -271,12 +288,14 @@ async function load(){if(!sess)return;loading=true;loadErr="";renderList();
 function audAll(extra=[]){const m=new Map();[...audExps,...pending.map(r=>r.data),...extra].forEach(x=>{if(x&&x.amount)m.set(x.id,x)});return[...m.values()]}
 const audIn=(from,to,extra)=>audOk?auditExps(audAll(extra),audTrx,from,to):[];
 const dayRange=d=>{const f=new Date(d.getFullYear(),d.getMonth(),d.getDate()),t=new Date(f);t.setDate(t.getDate()+1);return[f,t]};
-// daftar bahan stok dari kasir (hanya dibaca). Stoknya ditambah oleh tablet kasir saat sinkron, bukan oleh HP.
-async function loadBahan(){try{const r=await api("/rest/v1/kasir_data?select=id,data&coll=eq.bahan&deleted=eq.false&limit=1000");
-  bahan=r.map(x=>x.data).filter(b=>b&&b.id&&b.name).sort((a,b)=>a.name.localeCompare(b.name));store.set("bahan",bahan);renderStok()}catch(e){}}
-const packOf=b=>b&&+b.pack>1?+b.pack:0;
+// daftar bahan stok dari kasir. Angka stoknya hanya diubah oleh tablet kasir saat sinkron, bukan langsung oleh HP.
+async function loadBahan(strict){try{const r=await api("/rest/v1/kasir_data?select=id,data&coll=eq.bahan&deleted=eq.false&limit=1000");
+  bahan=r.map(x=>x.data).filter(b=>b&&b.id&&b.name).sort((a,b)=>a.name.localeCompare(b.name));store.set("bahan",bahan);renderStok()}catch(e){if(strict)throw e}}
+// sama dengan packOf di aplikasi kasir: kg / liter boleh berisi 1 atau pecahan per kemasan
+const bigUnit=b=>/^(kg|kilo|kilogram|l|lt|ltr|liter|litre)$/i.test(String(b&&b.unit||"").trim());
+const packOf=b=>{const v=+(b&&b.pack)||0;return v>1||(v>0&&bigUnit(b))?v:0};
 const fq=n=>(+n||0).toLocaleString("id-ID",{maximumFractionDigits:2});
-const num=v=>{v=String(v||"").trim().replace(/\s/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");return Math.max(0,parseFloat(v)||0)};
+const num=v=>{v=String(v||"").trim().replace(/\s/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(v))v=v.replace(/\./g,"");return Math.max(0,parseFloat(v)||0)};
 // sama dengan matchBahan di aplikasi kasir: nama bahan yang ada di nama barang
 function matchBahan(t,list){t=String(t||"").toLowerCase().trim();if(!t)return null;const L=(list||[]).filter(b=>b&&b.name);
   const inT=L.filter(b=>t.includes(b.name.toLowerCase())).sort((a,b)=>b.name.length-a.name.length)[0];if(inT)return inT;
@@ -285,7 +304,7 @@ const stokTxt=x=>{if(!x.stok)return"";const b=bahan.find(y=>y.id===x.stok.b),u=(
 const staffId=u=>String(u.id||"").slice(-5).toUpperCase();
 async function loadUsers(){const r=await api("/rest/v1/kasir_data?select=id,data&coll=eq.users&deleted=eq.false");users=r.map(x=>x.data).filter(u=>u&&u.active!==false)}
 // belanja yang gagal terkirim (sinyal lemah) disimpan di HP lalu dikirim ulang
-async function flush(){if(!sess||!navigator.onLine)return;
+async function flush(){if(!sess||!navigator.onLine)return;stokFlush();
   if(pending.length){try{await upsert(pending);pending=[];store.set("pending",[]);ping();load()}catch(e){}}
   await bonFlush();renderPend()}
 
@@ -335,7 +354,7 @@ async function bonView(x){const v=$("#view"),dt=new Date(x.time).toLocaleString(
 // ---------- laporan harian ke WhatsApp owner ----------
 // Nomor owner diambil dari pengaturan kasir (Atur → Laporan WhatsApp, cfg.wa yang ikut sinkron ke cloud).
 let ownerCfg=store.get("cfg",null),dayPick=0;
-async function loadCfg(){try{const r=await api("/rest/v1/kasir_data?select=data&coll=eq.cfg&id=eq.cfg&deleted=eq.false");if(r&&r[0]){ownerCfg=r[0].data||{};store.set("cfg",{wa:ownerCfg.wa||"",name:ownerCfg.name||""})}}catch(e){}renderDaily()}
+async function loadCfg(){try{const r=await api("/rest/v1/kasir_data?select=data&coll=eq.cfg&id=eq.cfg&deleted=eq.false");if(r&&r[0]){ownerCfg=r[0].data||{};store.set("cfg",{wa:ownerCfg.wa||"",name:ownerCfg.name||"",stockCover:ownerCfg.stockCover})}}catch(e){}renderDaily()}
 function waNum(v){let d=String(v||"").replace(/\D/g,"");if(d.startsWith("0"))d="62"+d.slice(1);else if(d.startsWith("8"))d="62"+d;return /^62\d{8,13}$/.test(d)?d:""}
 const ownerWa=()=>waNum(store.get("waOwner",""))||waNum(ownerCfg&&ownerCfg.wa);
 async function dayList(d){const f=new Date(d.getFullYear(),d.getMonth(),d.getDate()),t=new Date(f);t.setDate(t.getDate()+1);
@@ -375,7 +394,7 @@ function renderDaily(){const el=$("#daily");if(!el||!person)return;const n=owner
 const app=$("#app");
 function screen(){
   $("#swap").hidden=!sess||!person;$("#who").textContent=person?`👤 ${person.name} · ${person.role==="owner"?"Pemilik":"Staf"}`:"Batang Garing Coffee";
-  if(!sess)return loginView();if(!person)return whoView();formView()}
+  if(!sess)return loginView();if(!person)return whoView();if(tab==="stok"){stokView();loadStok();return}formView()}
 function loginView(){
   app.innerHTML=`<section class="card"><h2>Sambungkan HP ini</h2><p class="hint" style="margin-top:0">Dilakukan <b>sekali oleh pemilik</b>: email dan kata sandi akun cloud kasir (sama dengan aplikasi Monitor). Setelah itu staf cukup masuk dengan nama dan PIN masing-masing.</p>
     <label class="l" for="em">Email</label><input class="f" id="em" type="email" autocomplete="username" value="${esc(store.get("email",""))}">
@@ -386,7 +405,7 @@ function loginView(){
     catch(e){$("#er").textContent=/invalid/i.test(e.message)?"Email atau kata sandi salah":"Gagal masuk: "+e.message}b.disabled=false}}
 async function whoView(){
   app.innerHTML=`<section class="card"><h2>Masuk staf</h2><p class="hint" style="margin-top:0">Pilih nama Anda lalu ketik PIN kasir. Nama Anda tercatat di setiap belanja dan ikut ke laporan.</p><div class="users" id="us"><p class="hint">Memuat daftar staf…</p></div></section><button class="btn g" id="out">Putuskan HP ini dari akun cloud</button>`;
-  $("#out").onclick=()=>{sess=null;store.set("session",null);exps=[];screen()};
+  $("#out").onclick=()=>{sess=null;store.set("session",null);exps=[];reqs=[];mv.clear();mvLast="";stokAt=0;screen()};
   try{await loadUsers()}catch(e){$("#us").innerHTML=`<p class="err">Gagal memuat: ${esc(e.message)}</p><button class="btn g" onclick="screen()">Coba lagi</button>`;return}
   if(!users.length){$("#us").innerHTML=`<p class="hint">Belum ada akun kasir di cloud. Sambungkan tablet kasir ke cloud dulu (Atur → Simpan data di cloud).</p>`;return}
   $("#us").innerHTML=users.map(u=>`<button data-u="${esc(u.id)}">${esc(u.name)}<small>${u.role==="owner"?"Pemilik":"Staf"} · ID ${esc(staffId(u))}</small></button>`).join("");
@@ -407,7 +426,7 @@ function parseAmt(t){t=String(t||"").trim();if(!t)return 0;
   const d=t.replace(/\D/g,"");if(!d)return 0;return d.length<=3?+d*1000:+d}
 function formView(){
   const today=ymd(new Date()),yest=ymd(new Date(Date.now()-864e5));if(!f.date)f.date=today;
-  app.innerHTML=`<div class="pend" id="pend" hidden></div>
+  app.innerHTML=tabBar()+`<div class="pend" id="pend" hidden></div>
   <section class="card"><h2>🛒 Catat belanja</h2>${lastWarn?`<div class="warn" id="lw"><b>⚠️ ${esc(lastWarn.x.item||lastWarn.x.cat)} ${rp(lastWarn.x.amount)} tetap tersimpan, tapi ditandai perlu dicek</b><ul>${lastWarn.fl.map(o=>`<li><b>${esc(o.title)}</b>. ${esc(o.detail)}</li>`).join("")}</ul><small>Owner mendapat pemberitahuan. Kalau salah catat, hapus di daftar bawah.</small></div>`:""}
     <label class="l" for="item">Nama barang</label><input class="f" id="item" list="items" placeholder="mis. Susu UHT 1 dus, es batu, bensin" autocomplete="off" value="${esc(f.item)}"><datalist id="items"></datalist><p class="hint" id="guess"></p>
     <label class="l" for="amt">Jumlah uang</label><div class="amt"><span>Rp</span><input id="amt" class="num" inputmode="decimal" placeholder="0" autocomplete="off" value="${f.amt?(+f.amt).toLocaleString("id-ID"):""}"></div><p class="hint" id="amtHint"></p>
@@ -509,11 +528,151 @@ function renderList(){
     const del=b.dataset.del,wb=bonIds.has(del)||exps.some(x=>x.id===del&&x.bon);
     try{await upsert([{coll:"exps",id:del,data:{},deleted:true},...(wb?[{coll:"bon",id:del,data:{},deleted:true}]:[])]);bonIds.delete(del);bonLocalDel(del).catch(()=>{});ping();exps=exps.filter(x=>x.id!==b.dataset.del);audExps=audExps.filter(x=>x.id!==b.dataset.del);if(lastWarn&&lastWarn.x.id===b.dataset.del){lastWarn=null;const w=$("#lw");if(w)w.remove()}renderList();toast("Dihapus")}catch(e){toast("Gagal menghapus: "+e.message)}})}
 
+// ---------- halaman Stok: isi & pantau stok, satu data dengan aplikasi kasir ----------
+// Angka stok dibaca dari cloud (coll "bahan" + riwayat "moves") yang dikirim tablet kasir. HP TIDAK menulis angka stok langsung,
+// karena tablet terus memotongnya setiap ada penjualan dan salah satu angka bisa tertimpa. Isian dari sini dikirim sebagai catatan
+// coll "stokreq" {kind: in|waste|count|awal, b, q | real+sealed, time, by…}; tablet kasir memprosesnya saat sinkron (webStokApply di src/app.html),
+// mengubah stok + riwayatnya, lalu menandai st:"ok" / "tolak".
+let tab="belanja",reqs=[],sPend=store.get("stokPend",[]),mv=new Map(),mvLast="",stokAt=0,stokErr="",stokBusy=false,sf=null,sOpen="",sq={q:"",flt:"all",per:1};
+const FLOW=28,HR=864e5,r3=n=>Math.round(n*1000)/1000,isOwner=()=>!!person&&person.role==="owner";
+const isLow=b=>(+b.stock||0)<=(+b.min||0),bDiv=b=>b.div||"Kafe";
+const sealedOf=b=>{const p=packOf(b);if(!p)return 0;const max=Math.floor(Math.max(0,+b.stock||0)/p+1e-9);return Math.max(0,Math.min(b.sealed??max,max))};
+const splitTxt=b=>{const p=packOf(b);if(!p)return"";const s=sealedOf(b),o=r3(Math.max(0,+b.stock||0)-s*p);return`${s} kemasan utuh`+(o>0?` · ${fq(o)} ${b.unit} terbuka`:"")};
+// biji kopi hanya boleh dihitung dengan timbang di tablet (sama dengan kopiBeans di aplikasi kasir)
+const isKopi=b=>bDiv(b)==="Kafe"&&/^(g|gr|gram|grams|kg)$/i.test(String(b.unit||"").trim())&&!!(b.kopi??(/kopi|coffee|bean|biji|arabi[ck]a|robusta|liberi[ck]a|espresso|blend/i.test(b.name)&&!/susu|creamer|krimer|gula|sirup|syrup|instan|sachet|coklat|cokelat|choco|cup|gelas|filter|paper/i.test(b.name)));
+const dayStart=(n=0)=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)};
+async function loadStok(){if(!sess||!person||stokBusy)return;stokBusy=true;
+  try{const q=encodeURIComponent,from=dayStart(FLOW-1).toISOString(),sel="select=id,deleted,updated_at,b:data->>bahan,q:data->>qty,ty:data->>type,t:data->>time,n:data->>note,by:data->>by,ref:data->>ref";
+    await loadBahan(true);const rq=await api("/rest/v1/kasir_data?select=id,data&coll=eq.stokreq&deleted=eq.false&order=updated_at.desc&limit=200");reqs=rq.map(r=>({...r.data,id:r.id}));renderStokList();
+    // riwayat 28 hari diambil sekali, sesudahnya hanya yang baru berubah
+    const rows=await rowsAll(`/rest/v1/kasir_data?${sel}&coll=eq.moves&`+(mvLast?`updated_at=gt.${q(new Date(Date.parse(mvLast)-15000).toISOString())}`:`deleted=eq.false&data->>time=gte.${q(from)}`)+"&order=updated_at,id");
+    rows.forEach(r=>{if(r.updated_at>mvLast)mvLast=r.updated_at;if(r.deleted||!r.b)mv.delete(r.id);else if(r.t>=from)mv.set(r.id,{...r,q:+r.q||0})});
+    stokAt=Date.now();stokErr=""}
+  catch(e){stokErr=e.message}
+  stokBusy=false;renderStokList()}
+async function stokFlush(){if(!sPend.length||!sess||!navigator.onLine)return;const part=sPend.slice();
+  try{await upsert(part);const ids=new Set(part.map(r=>r.id));sPend=sPend.filter(r=>!ids.has(r.id));store.set("stokPend",sPend);ping();loadStok()}catch(e){}}
+const waiting=()=>{const m=new Map();reqs.filter(r=>!r.st).forEach(r=>m.set(r.id,r));sPend.filter(r=>r.coll==="stokreq").forEach(r=>m.set(r.id,{...r.data,id:r.id,_p:1}));return[...m.values()].sort((a,b)=>String(a.time).localeCompare(String(b.time)))};
+const reqTxt=r=>r.kind==="count"?`hitung stok: jadi ${fq(r.real)} ${r.unit}`:r.kind==="waste"?`−${fq(r.q)} ${r.unit} terbuang`:`+${r.packs?fq(r.packs)+" kemasan ("+fq(r.q)+" "+r.unit+")":fq(r.q)+" "+r.unit}`;
+// masuk/keluar satu bahan; rumus pemakaian sama dengan stockFlow di aplikasi kasir
+function flows(){const by={},cancel=new Set(),all=[...mv.values()];all.forEach(m=>{if(m.ty==="Batal belanja"&&m.ref)cancel.add(m.ref)});
+  const from=+dayStart(sq.per-1);all.forEach(m=>{const o=by[m.b]=by[m.b]||{in:0,out:0,out28:0,first:Infinity,list:[]},t=Date.parse(m.t);o.list.push(m);o.first=Math.min(o.first,t);
+    const isIn=m.ty==="Masuk"&&!(m.ref&&cancel.has(m.ref)),out=m.q<0&&["Terjual","Konsumsi","Rusak / terbuang","Timbang kopi"].includes(m.ty)?-m.q:m.ty==="Refund"?-m.q:0;
+    o.out28+=out;if(t>=from){if(isIn)o.in+=m.q;o.out+=out}});
+  return b=>{const o=by[b.id]||{in:0,out:0,out28:0,first:Infinity,list:[]},span=Math.max(1,Math.min(FLOW,Math.ceil((Date.now()-Math.max(+dayStart(FLOW-1),o.first))/HR)||1));
+    const avg=o.first===Infinity?0:Math.max(0,o.out28)/span,left=Math.max(0,+b.stock||0),cover=+(ownerCfg&&ownerCfg.stockCover)||7,p=packOf(b),need=Math.max(0,avg*cover+(+b.min||0)-left);
+    const buy=need>0?(p?Math.ceil(need/p-1e-9)+" kemasan":fq(Math.ceil(need))+" "+b.unit):"";
+    return{in:r3(o.in),out:r3(Math.max(0,o.out)),avg,days:avg>0?left/avg:Infinity,buy,list:o.list}}}
+const daysTxt=d=>d===Infinity?"":d<1?"kurang dari 1 hari":d<60?`± ${Math.floor(d)} hari`:"lebih dari 2 bulan";
+const stat=b=>(+b.stock||0)<=0?["out","Habis"]:isLow(b)?["low","Menipis"]:["ok","Aman"];
+const tabBar=()=>`<nav class="tabs" aria-label="Halaman"><button data-tab="belanja" aria-pressed="${tab==="belanja"}">🛒 Belanja</button><button data-tab="stok" aria-pressed="${tab==="stok"}">📦 Stok</button></nav>`;
+app.addEventListener("click",e=>{const t=e.target.closest("[data-tab]");if(!t||t.dataset.tab===tab)return;tab=t.dataset.tab;sf=null;screen();scrollTo(0,0)});
+function stokView(){if(sf)return stokForm();
+  app.innerHTML=tabBar()+`<section class="card" id="sSum"></section><div id="sWait"></div>
+  <section class="card"><input class="f" id="sQ" type="search" placeholder="Cari barang" aria-label="Cari barang" autocomplete="off" value="${esc(sq.q)}">
+    <div class="chips" id="sF" style="margin-top:10px"></div>
+    <div class="perrow"><small>Masuk dan keluar:</small><div class="chips" id="sPer">${[[1,"Hari ini"],[7,"7 hari"],[28,"28 hari"]].map(([n,l])=>`<button class="chip sm" data-per="${n}">${l}</button>`).join("")}</div></div>
+    <div id="sList"></div></section>
+  <button class="btn g" id="sWa">Kirim rekap stok ke WhatsApp owner</button>`;
+  $("#sQ").oninput=e=>{sq.q=e.target.value;renderStokList()};
+  $("#sPer").onclick=e=>{const b=e.target.closest("[data-per]");if(b){sq.per=+b.dataset.per;renderStokList()}};
+  $("#sF").onclick=e=>{const b=e.target.closest("[data-flt]");if(b){sq.flt=b.dataset.flt;renderStokList()}};
+  $("#sWa").onclick=()=>{if(!bahan.length)return toast("Belum ada barang stok");const n=ownerWa(),u=`https://wa.me/${n}?text=${encodeURIComponent(stokText())}`,w=window.open(u,"_blank");if(w)w.opener=null;else location.href=u};
+  $("#sSum").onclick=e=>{const b=e.target.closest("[data-sf]");if(b)openSf(b.dataset.sf)};
+  $("#sWait").onclick=e=>{const b=e.target.closest("[data-cx]");if(b)cancelReq(b)};
+  $("#sList").onclick=e=>{const a=e.target.closest("[data-act]"),r=e.target.closest("[data-row]");if(a)return openSf(a.dataset.act,a.dataset.b);if(r){sOpen=sOpen===r.dataset.row?"":r.dataset.row;renderStokList()}};
+  renderStokList()}
+function renderStokList(){const box=$("#sList");if(!box)return;const fl=flows(),W=waiting(),low=bahan.filter(isLow),divs=[...new Set(bahan.map(bDiv))];
+  const val=bahan.reduce((a,b)=>a+Math.max(0,+b.stock||0)*(+b.cost||0),0);
+  $("#sSum").innerHTML=`<div class="tot" style="margin-bottom:4px"><h2 style="margin:0">Stok sekarang</h2><small class="hint" style="margin:0">${stokAt?`diperbarui ${new Date(stokAt).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}`:stokErr?"":"memuat…"}</small></div>
+    <p class="hint" style="margin:0 0 12px">Sama dengan stok di aplikasi kasir, dan berkurang otomatis setiap menu terjual.</p>
+    <div class="bagsum ${isOwner()?"":"b2"}"><div><small>Jumlah barang</small><b class="num">${bahan.length}</b></div><div><small>Menipis atau habis</small><b class="num"${low.length?' style="color:var(--bad)"':""}>${low.length}</b></div>${isOwner()?`<div class="w"><small>Nilai stok</small><b class="num">${rp(val)}</b></div>`:""}</div>
+    ${stokErr?`<p class="err" style="margin:0 0 10px">Gagal memuat: ${esc(stokErr)}. Angka di bawah adalah yang terakhir tersimpan di HP ini.</p>`:""}
+    <div class="sbtn">${bahan.length?`<button class="btn p" data-sf="in">+ Isi stok</button>`:""}${isOwner()?`<button class="btn g" data-sf="new">+ Barang baru</button>`:""}</div>`;
+  const old=W.some(r=>!r._p&&Date.now()-Date.parse(r.time)>5*6e4),rej=reqs.filter(r=>r.st==="tolak"&&Date.now()-Date.parse(r.doneAt)<2*HR);
+  $("#sWait").innerHTML=(W.length?`<section class="card"><h2>⏳ Menunggu tablet kasir (${W.length})</h2><p class="hint" style="margin:0 0 6px">${old?"<b>Sudah lebih dari 5 menit.</b> Pastikan tablet kasir menyala, online, dan aplikasinya versi terbaru.":"Angka stok berubah setelah tablet kasir sinkron, biasanya kurang dari 1 menit."}</p>
+    <div class="list">${W.map(r=>`<div class="it"><b>${esc(r.name)}</b><span class="r"><button data-cx="${esc(r.id)}">Batalkan</button></span><small>${esc(reqTxt(r))} · 👤 ${esc(r.by)}${r._p?" · belum terkirim (sinyal lemah)":""}</small></div>`).join("")}</div></section>`:"")+
+    rej.map(r=>`<div class="warn" style="margin:${W.length?"14px":"0"} 0 0"><b>${esc(r.name)}: ${esc(reqTxt(r))} tidak diproses.</b> ${esc(r.why||"")}</div>`).join("");
+  $("#sWait").hidden=!W.length&&!rej.length;
+  const F=[["all","Semua"],["low",`Perlu dibeli`],...(divs.length>1?divs.map(d=>[d,d]):[])];if(!F.some(x=>x[0]===sq.flt))sq.flt="all";
+  $("#sF").innerHTML=F.map(([k,l])=>`<button class="chip sm" data-flt="${esc(k)}" aria-pressed="${sq.flt===k}">${esc(l)}</button>`).join("");
+  document.querySelectorAll("#sPer [data-per]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.per===sq.per));
+  const t=sq.q.toLowerCase().trim(),L=bahan.map(b=>({b,f:fl(b)})).filter(({b,f})=>(!t||b.name.toLowerCase().includes(t))&&(sq.flt==="all"||(sq.flt==="low"?isLow(b)||!!f.buy:bDiv(b)===sq.flt)));
+  const rank=b=>({out:0,low:1,ok:2})[stat(b)[0]];L.sort((x,y)=>rank(x.b)-rank(y.b)||x.b.name.localeCompare(y.b.name));
+  box.innerHTML=L.map(({b,f})=>{const [sc,sl]=stat(b),w=W.filter(r=>r.b===b.id),op=sOpen===b.id,u=esc(b.unit);
+    return`<div class="sk"><button class="skh" data-row="${esc(b.id)}" aria-expanded="${op}"><span><b>${esc(b.name)}</b><small>${packOf(b)?esc(splitTxt(b)):`batas menipis ${fq(b.min)} ${u}`}</small></span><span class="r"><b class="num">${fq(b.stock)} ${u}</b><i class="pl ${sc}">${sl}</i></span>
+      <small class="fl2"><span class="num">Masuk <b>${fq(f.in)}</b></span><span class="num">Keluar <b>${fq(f.out)}</b></span>${f.days!==Infinity&&b.stock>0?`<span>cukup ${daysTxt(f.days)}</span>`:""}${f.buy?`<span class="buy">Beli ${esc(f.buy)}</span>`:""}</small>
+      ${w.length?`<small class="wt">⏳ ${w.map(r=>esc(reqTxt(r))).join(", ")}</small>`:""}</button>
+      ${op?`<div class="skb"><div class="acts3"><button data-act="in" data-b="${esc(b.id)}">+ Masuk</button><button data-act="waste" data-b="${esc(b.id)}">Terbuang</button>${isOwner()&&!isKopi(b)?`<button data-act="count" data-b="${esc(b.id)}">Hitung ulang</button>`:""}</div>
+        <p class="hint">${f.avg?`Rata-rata keluar ${fq(f.avg)} ${u} per hari. `:""}Batas menipis ${fq(b.min)} ${u}${packOf(b)?`, isi 1 kemasan ${fq(b.pack)} ${u}`:""}.${isKopi(b)?" Sisa biji kopi ditimbang di tablet saat tutup shift.":""}</p>
+        <div class="hist">${f.list.sort((x,y)=>String(y.t).localeCompare(String(x.t))).slice(0,12).map(m=>`<div><span>${esc(m.ty)}<small>${new Date(m.t).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${m.by?" · "+esc(m.by):""}${m.n?" · "+esc(m.n):""}</small></span><b class="num ${m.q<0?"mn":"pls"}">${m.q>0?"+":""}${fq(m.q)}</b></div>`).join("")||`<p class="hint">Belum ada riwayat 28 hari terakhir.</p>`}</div></div>`:""}</div>`}).join("")
+    ||`<p class="hint" style="margin-top:14px">${bahan.length?(sq.flt==="low"&&!t?"Tidak ada barang yang perlu dibeli sekarang.":"Tidak ada barang yang cocok."):isOwner()?"Belum ada barang stok. Ketuk <b>+ Barang baru</b>, misalnya Susu UHT (ml) atau Cup 16 oz (pcs).":"Belum ada barang stok. Minta pemilik menambahkan barang."}</p>`}
+function stokText(){const fl=flows(),d=new Date(),L=bahan.map(b=>({b,f:fl(b)})),nm=x=>`${x.b.name}: *${fq(x.b.stock)} ${x.b.unit}*${packOf(x.b)?` (${splitTxt(x.b)})`:""}`,need=L.filter(x=>isLow(x.b)||x.f.buy);
+  return["*REKAP STOK*",(ownerCfg&&ownerCfg.name)||"Batang Garing Coffee",d.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+", "+d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),
+    "",`*Perlu dibeli (${need.length})*`,...(need.length?need.map(x=>`- ${nm(x)} · ${stat(x.b)[1]}${x.f.buy?` · beli ${x.f.buy}`:""}`):["Tidak ada, semua cukup."]),
+    ...[...new Set(bahan.map(bDiv))].flatMap(v=>["",`*Semua stok ${v}*`,...L.filter(x=>bDiv(x.b)===v).map(x=>"- "+nm(x))]),
+    ...(waiting().length?["",`_${waiting().length} isian stok masih menunggu tablet kasir._`]:[]),"",`Dikirim oleh: ${person.name}${person.sid?" (ID "+person.sid+")":""}`].join("\n")}
+async function cancelReq(btn){const id=btn.dataset.cx;if(!btn.dataset.sure){btn.dataset.sure=1;btn.textContent="Yakin batalkan?";return}touch();
+  if(sPend.some(r=>r.id===id)){sPend=sPend.filter(r=>r.id!==id);store.set("stokPend",sPend);renderStokList();return toast("Dibatalkan")}
+  try{const r=await api(`/rest/v1/kasir_data?coll=eq.stokreq&id=eq.${encodeURIComponent(id)}&data->>st=is.null`,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({deleted:true})});
+    toast(r&&r.length?"Dibatalkan":"Sudah telanjur diproses tablet kasir");loadStok()}catch(e){toast("Gagal membatalkan: "+e.message)}}
+function openSf(kind,b){touch();sf={kind,b:b||"",q:"",s:"",o:"",note:"",buy:true};stokForm();scrollTo(0,0)}
+function closeSf(){sf=null;stokView()}
+async function sendStok(rows,msg){try{await upsert(rows);ping();toast(msg)}
+  catch(e){if(e.status===401||e.status===403)throw e;sPend.push(...rows);store.set("stokPend",sPend);toast("Disimpan di HP, dikirim saat online")}
+  rows.forEach(r=>{if(r.coll==="stokreq"&&!sPend.some(x=>x.id===r.id))reqs.unshift({...r.data,id:r.id})});
+  closeSf();[6000,20000,40000].forEach(t=>setTimeout(()=>{if(tab==="stok"&&person)loadStok()},t))}
+const reqRow=(kind,b,o)=>({coll:"stokreq",id:uid(),data:{kind,b:b.id,name:b.name,unit:b.unit,time:new Date().toISOString(),by:person.name,byId:person.id,staffId:person.sid,via:"web",...o},deleted:false});
+function stokForm(){const k=sf.kind;if(k==="new")return barangForm();
+  const b=bahan.find(x=>x.id===sf.b),p=packOf(b),u=b?esc(b.unit):"",T={in:"Isi stok masuk",waste:"Catat terbuang",count:"Hitung ulang stok"}[k];
+  const qty=(id,l)=>`<label class="l" for="${id}">${l}</label><input class="f num" id="${id}" inputmode="decimal" autocomplete="off" placeholder="0">`;
+  app.innerHTML=tabBar()+`<section class="card"><h2>${T}</h2>
+    <label class="l" for="fB">Barang</label><select class="f" id="fB"><option value="">Pilih barang</option>${bahan.filter(x=>k!=="count"||!isKopi(x)).map(x=>`<option value="${esc(x.id)}" ${x.id===sf.b?"selected":""}>${esc(x.name)} (sisa ${fq(x.stock)} ${esc(x.unit)})</option>`).join("")}</select>
+    ${!b?"":k==="count"?`<p class="hint">Hitung yang benar-benar ada sekarang. Menurut sistem: <b>${fq(b.stock)} ${u}</b>${p?` (${esc(splitTxt(b))})`:""}.</p>${p?qty("fS",`Kemasan utuh <span class="lc">(isi ${fq(p)} ${u})</span>`)+qty("fO",`Sisa yang terbuka (${u})`)+`<div class="quick">${[[0,"Habis"],[.25,"¼"],[.5,"½"],[.75,"¾"]].map(([f,l])=>`<button class="chip sm" data-fr="${f}">${l}</button>`).join("")}</div>`:qty("fQ",`Jumlah sebenarnya (${u})`)}`:
+      k==="in"&&p?qty("fQ",`Jumlah kemasan <span class="lc">(1 kemasan = ${fq(p)} ${u})</span>`):qty("fQ",`Jumlah (${u})`)}
+    ${b&&k==="in"?`<label class="l">Asal barang</label><div class="seg" id="fBuy"><button data-buy="1">Baru dibeli<small>Lanjut isi harga di Belanja</small></button><button data-buy="0">Tanpa belanja<small>Kiriman, atau belanjanya sudah dicatat</small></button></div>`:""}
+    ${b?`<div id="fNb"><label class="l" for="fN">Keterangan${k==="waste"?"":` <span class="lc">(boleh kosong)</span>`}</label><input class="f" id="fN" autocomplete="off" placeholder="${k==="waste"?"mis. susu basi, cup sobek, tumpah":k==="count"?"mis. hitung akhir minggu":"mis. kiriman pemasok"}" value="${esc(sf.note)}"></div>`:""}
+    <p class="hint" id="fH"></p><p class="err" id="er"></p>
+    <div class="seg"><button class="btn g" id="fX" style="text-align:center">Batal</button><button class="btn p" id="fGo" style="text-align:center"></button></div></section>`;
+  $("#fX").onclick=closeSf;$("#fB").onchange=e=>{sf.b=e.target.value;stokForm()};
+  const val=()=>{if(!b)return null;if(k==="count"&&p){const s=$("#fS").value.trim(),o=$("#fO").value.trim();return s===""&&o===""?null:r3(Math.floor(num(s))*p+num(o))}const v=$("#fQ").value.trim();return v===""?null:r3(num(v)*(k==="in"&&p?p:1))};
+  const upd=()=>{const v=val();$("#fGo").textContent=k==="in"&&sf.buy&&b?"Lanjut isi harga":"Simpan";if($("#fBuy")){$("#fBuy").querySelectorAll("[data-buy]").forEach(x=>x.setAttribute("aria-pressed",(x.dataset.buy==="1")===sf.buy));$("#fNb").hidden=sf.buy}
+    if(!b||v==null){$("#fH").textContent="";return}const s=+b.stock||0,d=r3(v-s);
+    $("#fH").innerHTML=k==="count"?`Total <b>${fq(v)} ${u}</b>, selisih <b>${d>0?"+":""}${fq(d)} ${u}</b> dari sistem.`:`Stok ${esc(b.name)}: ${fq(s)} menjadi <b>${fq(r3(k==="in"?s+v:s-v))} ${u}</b>.`};
+  app.querySelectorAll("#fQ,#fS,#fO").forEach(i=>i.oninput=upd);app.querySelectorAll("[data-fr]").forEach(x=>x.onclick=()=>{$("#fO").value=String(r3(p*x.dataset.fr)).replace(".",",");upd()});
+  if($("#fN"))$("#fN").oninput=e=>sf.note=e.target.value;if($("#fBuy"))$("#fBuy").onclick=e=>{const x=e.target.closest("[data-buy]");if(x){sf.buy=x.dataset.buy==="1";upd()}};
+  upd();const first=$("#fS")||$("#fQ");if(first)first.focus();
+  $("#fGo").onclick=async()=>{const er=$("#er"),v=val(),note=sf.note.trim();er.textContent="";touch();
+    if(!b)return er.textContent="Pilih barangnya dulu";if(v==null||(k!=="count"&&!v))return er.textContent=k==="count"?"Isi jumlah yang ada (boleh 0)":"Isi jumlahnya dulu";
+    if(k==="waste"&&!note)return er.textContent="Tulis alasannya, supaya jelas di riwayat";if(k==="waste"&&v>Math.max(0,+b.stock||0))return er.textContent=`Lebih banyak dari stok yang ada (${fq(b.stock)} ${b.unit})`;
+    if(k==="in"&&sf.buy){f={...f,item:b.name,cat:"",grp:"",sb:b.id,sq:$("#fQ").value.trim(),sbAuto:false};tab="belanja";sf=null;formView();scrollTo(0,0);$("#amt").focus();return}
+    const o=k==="count"?{real:v,...(p?{sealed:Math.floor(num($("#fS").value))}:{})}:{q:v,...(k==="in"&&p?{packs:num($("#fQ").value)}:{})};
+    $("#fGo").disabled=true;try{await sendStok([reqRow(k,b,{...o,note})],`${b.name}: terkirim ke kasir`)}catch(e){$("#fGo").disabled=false;er.textContent="Sesi habis, silakan masuk lagi"}}}
+// barang baru (hanya pemilik): catatan baru di coll "bahan" dengan stok 0, lalu stok awalnya lewat stokreq supaya tercatat di riwayat
+function barangForm(){
+  const I=(id,l,ph,mode)=>`<label class="l" for="${id}">${l}</label><input class="f" id="${id}" autocomplete="off" placeholder="${ph}"${mode?` inputmode="${mode}"`:""}>`;
+  app.innerHTML=tabBar()+`<section class="card"><h2>Tambah barang baru</h2>${I("nN","Nama barang","mis. Susu UHT")}
+    <label class="l" for="nU">Satuan</label><select class="f" id="nU">${["gram","ml","pcs","kg","liter","butir","lembar","sachet"].map(x=>`<option>${x}</option>`).join("")}</select>
+    ${I("nP",`Isi 1 kemasan (<span class="bu"></span>)`,"mis. 1000","decimal")}${I("nH","Harga beli 1 kemasan (Rp)","mis. 180.000","numeric")}
+    ${I("nS",`Stok sekarang (<span class="bu"></span>)`,"mis. 2000","decimal")}${I("nM",`Batas menipis (<span class="bu"></span>)`,"mis. 300","decimal")}
+    <label class="l" for="nD">Bagian</label><select class="f" id="nD"><option>Kafe</option><option>Ice Cream</option></select>
+    <p class="hint">Supaya stoknya berkurang otomatis saat menu terjual, masukkan barang ini ke resep menu di aplikasi kasir (Menu, lalu Ubah).</p>
+    <p class="err" id="er"></p><div class="seg"><button class="btn g" id="fX" style="text-align:center">Batal</button><button class="btn p" id="fGo" style="text-align:center">Simpan</button></div></section>`;
+  const uu=()=>app.querySelectorAll(".bu").forEach(x=>x.textContent=$("#nU").value);$("#nU").onchange=uu;uu();$("#fX").onclick=closeSf;$("#nN").focus();
+  $("#nH").oninput=e=>{const d=e.target.value.replace(/\D/g,"");e.target.value=d?(+d).toLocaleString("id-ID"):""};
+  $("#fGo").onclick=async()=>{const er=$("#er"),name=$("#nN").value.trim(),unit=$("#nU").value,pack=num($("#nP").value),packPrice=+$("#nH").value.replace(/\D/g,""),st=r3(num($("#nS").value));er.textContent="";touch();
+    if(!isOwner())return er.textContent="Hanya pemilik yang bisa menambah barang";if(!name)return er.textContent="Isi nama barangnya";
+    if(bahan.some(x=>x.name.toLowerCase()===name.toLowerCase()))return er.textContent="Nama barang sudah ada";if(!pack||!packPrice)return er.textContent="Isi 1 kemasan dan harga belinya wajib diisi";
+    if(bigUnit({unit})&&pack>=100)return er.textContent=`Satuannya ${unit}: kemasan 1 ${unit} diketik 1. Atau ganti satuannya ke gram / ml.`;
+    const b={id:uid(),name,unit,pack,packPrice,cost:packPrice/pack,min:num($("#nM").value),div:$("#nD").value,stock:0},rows=[{coll:"bahan",id:b.id,data:b,deleted:false}];if(st)rows.push(reqRow("awal",b,{q:st,note:"Barang baru dari web"}));
+    $("#fGo").disabled=true;try{await sendStok(rows,`${name} ditambahkan`);bahan=bahan.filter(x=>x.id!==b.id).concat(b).sort((x,y)=>x.name.localeCompare(y.name));store.set("bahan",bahan);renderStokList()}catch(e){$("#fGo").disabled=false;er.textContent="Sesi habis, silakan masuk lagi"}}}
+
 $("#swap").onclick=()=>{setPerson(null);screen();toast("Sudah keluar")};
 ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,touch,{passive:true}));
 setInterval(()=>{if(person&&Date.now()-person.at>IDLE){setPerson(null);screen();toast("Keluar otomatis karena lama tidak dipakai")}},30000);
-addEventListener("online",flush);setInterval(flush,20000);setInterval(()=>{if(sess&&person&&!document.hidden)load()},60000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess&&person)load()});
+addEventListener("online",flush);setInterval(flush,20000);setInterval(()=>{if(sess&&person&&!document.hidden)refreshAll()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess&&person)refreshAll()});
+function refreshAll(){load();if(tab==="stok")loadStok()}
 screen();bonCount();if(sess&&person){load();flush();loadCfg()}
 </script>
 </body>

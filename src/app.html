@@ -2623,6 +2623,33 @@ function expUnstock(x){if(!x)return;const m=moves.find(y=>y.ref===x.id&&y.type==
   const b=bahan.find(y=>y.id===m.bahan);if(!b)return;const p=packOf(b);
   if(p)b.sealed=Math.max(0,sealedOf(b)-Math.floor(m.qty/p+1e-9));b.stock=r3(b.stock-m.qty);fixSealed(b);saveBahan();
   addMove(b,-m.qty,"Batal belanja","Belanja dihapus"+(x.item?" · "+x.item:""),m.cost,{ref:x.id})}
+// ---------- isian stok dari web Belanja (tab Stok) ----------
+// Web menulis catatan coll "stokreq"; tablet yang mengubah stok, supaya angkanya tetap satu dan tidak menimpa potongan penjualan.
+// Dihitung menurut jam isian (x.time): penjualan sesudah jam itu tetap memotong. Move diberi ref = id catatan supaya tidak diproses dua kali.
+// Hasil: data catatan yang sudah ditandai st "ok"/"tolak", atau null kalau belum bisa diproses.
+function webStokApply(id,x){x=x||{};const now=new Date().toISOString(),end=(st,o)=>({...x,st,doneAt:now,...(o||{})}),no=why=>end("tolak",{why});
+  if(moves.some(m=>m.ref===id))return end("ok");
+  const b=bahan.find(y=>y.id===x.b),t0=Date.parse(x.time);if(!t0)return no("Jam isian tidak terbaca");
+  if(!b)return Date.now()-t0<6e5?null:no("Barangnya sudah tidak ada di daftar stok");
+  if(x.unit!==b.unit)return no(`Satuan barang sudah diganti ke ${b.unit}. Isi ulang.`);
+  const t=new Date(Math.min(t0,Date.now())).toISOString(),q=r3(+(x.kind==="count"?x.real:x.q)),mine=moves.filter(m=>m.bahan===b.id),p=packOf(b),ex={ref:id,time:t,by:x.by||"",shift:""},note="Web"+(x.note?" · "+x.note:"");
+  if(!(q>=0&&q<1e8)||(!q&&x.kind!=="count"))return no("Jumlahnya tidak benar");
+  // stok sudah dihitung / ditimbang sesudah isian ini: hasil hitungan itu sudah mencakupnya
+  if(mine.some(m=>(m.type==="Opname"||m.type==="Timbang kopi")&&m.time>t))return no("Stoknya sudah dihitung ulang sesudah isian ini, jadi yang dipakai hasil hitungan terakhir.");
+  if(x.kind==="in")stockAdd(b,q,0,note,ex);
+  else if(x.kind==="awal"){b.stock=r3((+b.stock||0)+q);delete b.sealed;fixSealed(b);addMove(b,q,"Stok awal",note,b.cost,ex)}
+  else if(x.kind==="waste"){b.stock=r3(b.stock-q);fixSealed(b);addMove(b,-q,"Rusak / terbuang",note,b.cost,ex)}
+  else if(x.kind==="count"){
+    if((users.find(u=>u.id===x.byId)||{}).role!=="owner")return no("Hitung ulang stok hanya untuk pemilik");
+    if(kopiBeans().some(k=>k.id===b.id))return no("Biji kopi dihitung lewat Timbang di tablet kasir");
+    const later=mine.filter(m=>m.time>t),at=r3(b.stock-later.reduce((a,m)=>a+m.qty,0)),d=r3(q-at);b.stock=r3(b.stock+d);
+    if(p)b.sealed=Math.max(0,(+x.sealed||0)+later.reduce((a,m)=>a+(m.type==="Masuk"?1:m.type==="Batal belanja"?-1:0)*Math.floor(Math.abs(m.qty)/p+1e-9),0));
+    fixSealed(b);if(d)addMove(b,d,"Opname",note,b.cost,ex)}
+  else return no("Jenis isian tidak dikenal");
+  saveBahan();return end("ok",{after:b.stock})}
+async function webStokPull(){let rows;try{rows=await clFetch("/rest/v1/kasir_data?select=id,data&coll=eq.stokreq&deleted=eq.false&data->>st=is.null&limit=300")}catch(e){return[]}
+  const out=[];(rows||[]).sort((a,b)=>String(a.data?.time||"").localeCompare(String(b.data?.time||""))).forEach(r=>{const d=webStokApply(r.id,r.data);if(d)out.push({coll:"stokreq",id:r.id,data:d,deleted:false})});
+  if(out.length){moves.sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));saveMoves()}return out}
 const expStokTxt=x=>{if(!x.stok)return"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"",nm=(b&&b.name)||x.stok.name||"?";
   return `📦 +${x.stok.packs?fq(x.stok.packs)+" kemasan ("+fq(x.stok.q)+" "+u+")":fq(x.stok.q)+" "+u} ${nm}${moves.some(m=>m.ref===x.id&&m.type==="Masuk")?"":" · menunggu"}`};
 function portions(m){if(!m.recipe||!m.recipe.length)return null;let p=Infinity;m.recipe.forEach(r=>{const b=bahan.find(x=>x.id===r.b);if(b&&r.q>0)p=Math.min(p,Math.floor(b.stock/r.q+1e-9))});return p===Infinity?null:Math.max(0,p)}
@@ -4283,6 +4310,7 @@ async function cloudSync(manual){
     cloud.last=newest;
     // belanja dari HP yang ditandai "masuk stok" → stok bahan bertambah; belanja yang dihapus → stoknya ditarik lagi
     gone.forEach(expUnstock);if(kopiFixKg())changed=true;if(expsToStock()||gone.some(x=>x&&x.stok))changed=true;
+    const webDone=await webStokPull();if(webDone.length)changed=true;
     // 2) kirim catatan lokal yang berubah atau terhapus
     const up=[];
     CLOUD_COLLS.forEach(k=>{const hs=cloud.hash[k]=cloud.hash[k]||{},seen=new Set();
@@ -4292,6 +4320,8 @@ async function cloudSync(manual){
     for(let i=0;i<up.length;i+=300){const part=up.slice(i,i+300);
       await clFetch("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(part.map(({_h,...r})=>r))});
       part.forEach(r=>{const hs=cloud.hash[r.coll]=cloud.hash[r.coll]||{};if(r.deleted)delete hs[r.id];else hs[r.id]=r._h})}
+    // isian stok web ditandai selesai setelah stok barunya terkirim; kalau gagal, diulang di sinkron berikutnya (tidak dobel karena ref)
+    if(webDone.length)await clFetch("/rest/v1/kasir_data?on_conflict=owner,coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(webDone)});
     clSave();if(up.length)clPing(up.length);
     if(changed&&!document.querySelector("#modal .scrim")&&me){const v=["pos","menu","stock","report"].find(k=>!$("#v-"+k).hidden);if(v)show(v)}
     clUi(`Tersambung sebagai ${cloud.email}. Sinkron terakhir ${jam(new Date())}${up.length?`, ${up.length} perubahan dikirim`:""}.`,true);
@@ -4447,7 +4477,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setTimeout(()=>{try{expsToStock()}catch(e){}},1500);setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-19-102";
+const BUILD="2026-12-22-103";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
