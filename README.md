@@ -298,6 +298,14 @@ Aplikasi terpisah untuk HP pemilik: hanya melihat, tidak bisa mengubah data kasi
 - APK: folder `android-monitor/`, dibangun oleh `.github/workflows/apk-monitor.yml`, diterbitkan di rilis tetap `monitor-apk`: https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/download/monitor-apk/BatangGaringMonitor.apk
 - Paket `id.batanggaring.monitor`, ditandatangani dengan kunci yang sama dengan APK kasir. Agar bilah alamat tidak muncul, paket ini harus tercantum di `.well-known/assetlinks.json` pada repo tengkuilhamsyahti-lgtm.github.io.
 
+## Catatan belanja (APK HP staf)
+
+Aplikasi **Belanja BG** untuk HP staf: membuka halaman catatan belanja `belanja/` (https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/belanja/) di WebView milik aplikasi sendiri, tanpa Chrome dan tanpa bilah alamat. Halaman selalu diambil dari internet, jadi perubahan di `belanja/index.html` langsung ikut tanpa memasang ulang APK. Tombol kirim ke WhatsApp membuka aplikasi WhatsApp.
+
+- APK: folder `android-belanja/`, dibangun dan diuji di emulator Android 7 dan 14 oleh `.github/workflows/apk-belanja.yml`, diterbitkan di rilis tetap `belanja-apk`: https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/download/belanja-apk/BelanjaBG.apk
+- Paket `id.batanggaring.belanja`, ditandatangani dengan kunci yang sama dengan APK kasir, jadi versi baru bisa dipasang di atas versi lama.
+- Data login di aplikasi terpisah dari Chrome: staf yang sebelumnya memakai halaman belanja di Chrome perlu masuk sekali lagi di aplikasi.
+
 ## Mode offline
 
 - Setelah aplikasi pernah dibuka sekali saat online, kasir bisa dibuka dan dipakai penuh tanpa internet: login, transaksi, simpan pesanan, cetak struk Bluetooth, stok, pengeluaran, dan tutup shift.
