@@ -2701,10 +2701,12 @@ function stockAdd(b,q,price,note,extra){const base=Math.max(0,b.stock);if(price)
 function matchBahan(t,list){t=String(t||"").toLowerCase().trim();if(!t)return null;const L=(list||[]).filter(b=>b&&b.name);
   const inT=L.filter(b=>t.includes(b.name.toLowerCase())).sort((a,b)=>b.name.length-a.name.length)[0];if(inT)return inT;
   const w=t.split(/[^a-z0-9]+/).filter(x=>x.length>=3);return L.find(b=>{const bw=b.name.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>=3);return bw.length&&bw.every(x=>w.includes(x))})||null}
+// belanja online yang belum sampai memakai x.kirim (st "jalan") tanpa x.stok, jadi stok belum bertambah. Saat ditandai sampai di web,
+// x.stok terisi beserta jam (at) dan nama penerimanya (by).
 // belanja yang ditandai "masuk stok" (dari HP atau tablet) dijadikan pergerakan stok Masuk sekali saja (ditandai ref = id belanja)
 function expToStock(x){if(!x||!x.stok||!(+x.stok.q>0)||moves.some(m=>m.ref===x.id))return false;
   const b=bahan.find(y=>y.id===x.stok.b)||bahan.find(y=>y.name.toLowerCase()===String(x.stok.name||"").toLowerCase());if(!b)return false;
-  stockAdd(b,r3(+x.stok.q),+x.amount||0,`Belanja${x.via==="web"?" HP":""}${x.item&&x.item.toLowerCase()!==b.name.toLowerCase()?" · "+x.item:""}${x.note?" · "+x.note:""} · ${rp(x.amount)}`,{ref:x.id,time:x.time,by:x.cashier||"",shift:x.shift||""});return true}
+  stockAdd(b,r3(+x.stok.q),+x.amount||0,`Belanja${x.via==="web"?" HP":""}${x.item&&x.item.toLowerCase()!==b.name.toLowerCase()?" · "+x.item:""}${x.note?" · "+x.note:""} · ${rp(x.amount)}`,{ref:x.id,time:x.stok.at||x.time,by:x.stok.by||x.cashier||"",shift:x.stok.at?"":x.shift||""});return true}
 function expsToStock(){let n=0;exps.forEach(x=>{if(expToStock(x))n++});if(n&&!$("#v-stock").hidden)renderStock();return n}
 // belanja dihapus: stok yang tadi masuk ditarik lagi
 function expUnstock(x){if(!x)return;const m=moves.find(y=>y.ref===x.id&&y.type==="Masuk");if(!m||moves.some(y=>y.ref===x.id&&y.type==="Batal belanja"))return;
@@ -2715,8 +2717,15 @@ function expUnstock(x){if(!x)return;const m=moves.find(y=>y.ref===x.id&&y.type==
 // Web menulis catatan coll "stokreq"; tablet yang mengubah stok, supaya angkanya tetap satu dan tidak menimpa potongan penjualan.
 // Dihitung menurut jam isian (x.time): penjualan sesudah jam itu tetap memotong. Move diberi ref = id catatan supaya tidak diproses dua kali.
 // Hasil: data catatan yang sudah ditandai st "ok"/"tolak", atau null kalau belum bisa diproses.
+// hitung akhir bulan (x.opn="YYYY-MM"): rincian sejak hitungan bulan sebelumnya, atau sejak awal bulan kalau belum pernah.
+// Seharusnya = stok awal + masuk − terjual sesuai resep − konsumsi − terbuang ± koreksi lain. Selisih = dihitung − seharusnya.
+// Hitungan ulang di bulan yang sama tidak ikut "seharusnya", jadi salah ketik bisa diperbaiki dengan menghitung lagi.
+function opnRep(b,opn,t,at,q){const L=moves.filter(m=>m.bahan===b.id&&m.time<=t),prev=L.filter(m=>m.type==="Opname"&&m.opn&&m.opn!==opn).map(m=>m.time).sort().pop(),[y,mo]=opn.split("-").map(Number);
+  const from=prev||new Date(y,mo-1,1).toISOString(),W=L.filter(m=>m.time>from),X=W.filter(m=>m.opn!==opn),S=(A,...ty)=>r3(A.filter(m=>!ty.length||ty.includes(m.type)).reduce((a,m)=>a+m.qty,0));
+  const awal=r3(at-S(W)),harus=r3(awal+S(X)),masuk=S(X,"Masuk","Batal belanja"),jual=r3(-S(X,"Terjual","Refund")),kons=r3(-S(X,"Konsumsi")),rusak=r3(-S(X,"Rusak / terbuang"));
+  return{from,awal,masuk,jual,kons,rusak,lain:r3(harus-awal-masuk+jual+kons+rusak),harus,sel:r3(q-harus),cost:b.cost||0}}
 function webStokApply(id,x){x=x||{};const now=new Date().toISOString(),end=(st,o)=>({...x,st,doneAt:now,...(o||{})}),no=why=>end("tolak",{why});
-  if(moves.some(m=>m.ref===id))return end("ok");
+  const dah=moves.find(m=>m.ref===id);if(dah)return end("ok",dah.rep?{rep:dah.rep}:{});
   const b=bahan.find(y=>y.id===x.b),t0=Date.parse(x.time);if(!t0)return no("Jam isian tidak terbaca");
   if(!b)return Date.now()-t0<6e5?null:no("Barangnya sudah tidak ada di daftar stok");
   if(x.unit!==b.unit)return no(`Satuan barang sudah diganti ke ${b.unit}. Isi ulang.`);
@@ -2728,11 +2737,13 @@ function webStokApply(id,x){x=x||{};const now=new Date().toISOString(),end=(st,o
   else if(x.kind==="awal"){b.stock=r3((+b.stock||0)+q);delete b.sealed;fixSealed(b);addMove(b,q,"Stok awal",note,b.cost,ex)}
   else if(x.kind==="waste"){b.stock=r3(b.stock-q);fixSealed(b);addMove(b,-q,"Rusak / terbuang",note,b.cost,ex)}
   else if(x.kind==="count"){
-    if((users.find(u=>u.id===x.byId)||{}).role!=="owner")return no("Hitung ulang stok hanya untuk pemilik");
+    // hitung akhir bulan boleh oleh semua staf; hitung ulang satuan tetap hanya pemilik
+    const opn=/^\d{4}-\d{2}$/.test(x.opn||"")?x.opn:"",who=users.find(u=>u.id===x.byId);
+    if(!who||(!opn&&who.role!=="owner"))return no(opn?"Akun penghitung tidak dikenal":"Hitung ulang stok hanya untuk pemilik");
     if(kopiBeans().some(k=>k.id===b.id))return no("Biji kopi dihitung lewat Timbang di tablet kasir");
-    const later=mine.filter(m=>m.time>t),at=r3(b.stock-later.reduce((a,m)=>a+m.qty,0)),d=r3(q-at);b.stock=r3(b.stock+d);
+    const later=mine.filter(m=>m.time>t),at=r3(b.stock-later.reduce((a,m)=>a+m.qty,0)),d=r3(q-at),rep=opn?opnRep(b,opn,t,at,q):null;b.stock=r3(b.stock+d);
     if(p)b.sealed=Math.max(0,(+x.sealed||0)+later.reduce((a,m)=>a+(m.type==="Masuk"?1:m.type==="Batal belanja"?-1:0)*Math.floor(Math.abs(m.qty)/p+1e-9),0));
-    fixSealed(b);if(d)addMove(b,d,"Opname",note,b.cost,ex)}
+    fixSealed(b);if(d||opn)addMove(b,d,"Opname",note,b.cost,opn?{...ex,opn,rep}:ex);if(opn){saveBahan();return end("ok",{after:b.stock,rep})}}
   else return no("Jenis isian tidak dikenal");
   saveBahan();return end("ok",{after:b.stock})}
 // barang diubah / dihapus pemilik dari web (coll "stokedit"). Hanya kolom yang berubah yang diterapkan; angka stok tidak disentuh.
@@ -2754,7 +2765,7 @@ function webBarangApply(id,x){x=x||{};const end=(st,o)=>({...x,st,doneAt:new Dat
 async function webStokPull(){let rows;try{rows=await clFetch("/rest/v1/kasir_data?select=coll,id,data&coll=in.(stokreq,stokedit)&deleted=eq.false&data->>st=is.null&limit=300")}catch(e){return[]}
   const out=[];(rows||[]).sort((a,b)=>String(a.data?.time||"").localeCompare(String(b.data?.time||""))).forEach(r=>{const d=(r.coll==="stokedit"?webBarangApply:webStokApply)(r.id,r.data);if(d)out.push({coll:r.coll,id:r.id,data:d,deleted:false})});
   if(out.length){moves.sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));saveMoves()}return out}
-const expStokTxt=x=>{if(!x.stok)return"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"",nm=(b&&b.name)||x.stok.name||"?";
+const expStokTxt=x=>{if(!x.stok)return x.kirim&&x.kirim.st==="jalan"?"🚚 Dibeli online, belum sampai":"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"",nm=(b&&b.name)||x.stok.name||"?";
   return `📦 +${x.stok.packs?fq(x.stok.packs)+" kemasan ("+fq(x.stok.q)+" "+u+")":fq(x.stok.q)+" "+u} ${nm}${moves.some(m=>m.ref===x.id&&m.type==="Masuk")?"":" · menunggu"}`};
 function portions(m){if(!m.recipe||!m.recipe.length)return null;let p=Infinity;m.recipe.forEach(r=>{const b=bahan.find(x=>x.id===r.b);if(b&&r.q>0)p=Math.min(p,Math.floor(b.stock/r.q+1e-9))});return p===Infinity?null:Math.max(0,p)}
 function portionsHtml(m){const p=portions(m);return p===null?"":`<span class="stk ${p<=5?"low":""}">${p<=0?(m.item?"Stok habis":"Stok bahan habis"):"Sisa "+p+(m.item?" pcs":" porsi")}</span>`}
@@ -2947,15 +2958,16 @@ const resepQ=(q,u)=>`${fq(q)} ${u}`;
 const RESEP_STEP=[["Siapkan","Siapkan gelas … oz dan alat yang dipakai."],["Giling","Giling biji kopi sesuai takaran, ratakan & tamping."],["Ekstrak","Ekstrak espresso … ml dalam 25–30 detik."],["Steam","Steam susu sampai 60–65°C, busa … cm."],["Tuang","Tuang … ml … ke dalam gelas."],["Es","Isi gelas dengan es batu sampai penuh."],["Aduk","Aduk/kocok … kali sampai rata."],["Sajikan","Tutup, beri sedotan, sajikan."]];
 let b4save=0;
 let resepState={q:"",cat:"Semua"};
-function resepOpen(){const ms=menu.filter(m=>mDiv(m)==="Kafe"&&!m.item);if(!ms.length)return toast("Belum ada menu");
+const noTakar=m=>!(m.recipe||[]).some(r=>r.q>0&&bahan.some(b=>b.id===r.b));
+function resepOpen(){const ms=menu.filter(m=>!m.item);if(!ms.length)return toast("Belum ada menu");
   const cats=["Semua",...new Set(ms.map(m=>m.cat||"Lainnya"))],st=resepState;if(!cats.includes(st.cat))st.cat="Semua";
   const list=ms.filter(m=>(st.cat==="Semua"||(m.cat||"Lainnya")===st.cat)&&(!st.q||m.name.toLowerCase().includes(st.q.toLowerCase()))).sort((a,b)=>(a.cat||"").localeCompare(b.cat||"")||a.name.localeCompare(b.name));
   const done=ms.filter(m=>String(m.how||"").trim()).length;
   modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">📖 Buku resep</h3><button class="btn ghost sm" data-close>Tutup</button></div>
-    <p class="hint" style="margin:0">Takaran bahan diambil dari resep menu (sama dengan yang memotong stok). ${done}/${ms.length} menu sudah punya cara membuat.</p>
+    <p class="hint" style="margin:0">Takaran bahan diambil dari resep menu (sama dengan yang memotong stok). ${done}/${ms.length} menu sudah punya cara membuat.</p>${ms.some(noTakar)?`<p class="hint" style="margin:0"><b class="diff-bad">${ms.filter(noTakar).length} menu belum ada takaran</b>, jadi penjualannya belum memotong stok.</p>`:""}
     <div class="field" style="margin:0"><input id="rsQ" placeholder="Cari menu…" value="${esc(st.q)}" autocomplete="off" aria-label="Cari resep"></div>
     <div class="row" style="flex-wrap:wrap;gap:6px">${cats.map(c=>`<button class="btn ${c===st.cat?"primary":"ghost"} sm" data-rc="${esc(c)}">${esc(c)}</button>`).join("")}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;max-height:55vh;overflow:auto">${list.map(m=>{const kp=kopiBeans().some(b=>kopiG(m,b)>0);return `<button class="btn ghost" data-rm="${m.id}" style="text-align:left;display:block;padding:12px;min-height:64px"><b style="display:block">${esc(m.name)}</b><span class="hint">${kp?"☕ kopi":esc(m.cat||"")}${String(m.how||"").trim()?"":"<br><span class=\"diff-bad\">cara membuat belum diisi</span>"}</span></button>`}).join("")||`<p class="hint">Tidak ada menu yang cocok.</p>`}</div>`);
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;max-height:55vh;overflow:auto">${list.map(m=>{const kp=kopiBeans().some(b=>kopiG(m,b)>0);return `<button class="btn ghost" data-rm="${m.id}" style="text-align:left;display:block;padding:12px;min-height:64px"><b style="display:block">${esc(m.name)}</b><span class="hint">${kp?"☕ kopi":esc(m.cat||"")}${String(m.how||"").trim()?"":"<br><span class=\"diff-bad\">cara membuat belum diisi</span>"}${noTakar(m)?"<br><span class=\"diff-bad\">takaran belum diisi</span>":""}</span></button>`}).join("")||`<p class="hint">Tidak ada menu yang cocok.</p>`}</div>`);
   const sh=$("#modal .sheet");if(sh)sh.style.width="min(760px,100%)";
   $("#rsQ").oninput=e=>{st.q=e.target.value;const pos=e.target.selectionStart;resepOpen();const i=$("#rsQ");i.focus();i.setSelectionRange(pos,pos)};
   document.querySelectorAll("#modal [data-rc]").forEach(b=>b.onclick=()=>{st.cat=b.dataset.rc;resepOpen()});
@@ -2965,15 +2977,30 @@ function resepShow(id){const m=menu.find(x=>x.id===id);if(!m)return resepOpen();
   const extra=String(m.rx||"").split("\n").map(x=>x.trim()).filter(Boolean),steps=String(m.how||"").split("\n").map(x=>x.trim()).filter(Boolean);
   modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="btn ghost sm" id="rsBack">← Semua resep</button>${canEdit?`<button class="btn ghost sm" id="rsEdit">${String(m.how||"").trim()?"Ubah cara membuat":"Tulis cara membuat"}</button>`:""}</div>
     <div><h3 style="margin:0;font-size:24px">${esc(m.name)}</h3><p class="hint" style="margin:2px 0 0">${esc(m.cat||"")} · per 1 porsi</p></div>
-    <div class="panel" style="margin:0;padding:14px"><b>Bahan &amp; takaran</b>
-      ${ing.length||extra.length?`<div class="recap" style="margin-top:6px">${ing.map(i=>`<div><span>${i.kopi?"☕ ":""}${esc(i.n)}</span><b class="num">${esc(i.q)}</b></div>`).join("")}${extra.map(x=>`<div><span>${esc(x)}</span><span></span></div>`).join("")}</div>`:`<p class="hint">Belum ada bahan.${owner?" Isi takaran di Menu → Ubah → Resep per porsi.":""}</p>`}</div>
+    <div class="panel" style="margin:0;padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>Bahan &amp; takaran</b>${owner?`<button class="btn ghost sm" id="rsTk">${ing.length?"Ubah takaran":"Isi takaran"}</button>`:""}</div>
+      ${ing.length||extra.length?`<div class="recap" style="margin-top:6px">${ing.map(i=>`<div><span>${i.kopi?"☕ ":""}${esc(i.n)}</span><b class="num">${esc(i.q)}</b></div>`).join("")}${extra.map(x=>`<div><span>${esc(x)}</span><span></span></div>`).join("")}</div>`:`<p class="hint">Belum ada bahan.${owner?" Ketuk <b>Isi takaran</b> supaya setiap penjualan memotong stok.":" Minta pemilik mengisi takarannya."}</p>`}</div>
     <div class="panel" style="margin:0;padding:14px"><b>Cara membuat</b>
       ${steps.length?`<ol style="margin:8px 0 0;padding-left:22px;display:grid;gap:8px;font-size:16px">${steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:`<p class="hint">Belum diisi. Ketuk <b>Tulis cara membuat</b> di atas.</p>`}</div>
     ${String(m.serve||"").trim()?`<div class="banner" style="font-size:15px;padding:12px 14px"><b>Penyajian:</b> ${esc(m.serve)}</div>`:""}
     ${m.howBy?`<p class="hint" style="margin:0">Terakhir diubah ${esc(m.howBy)} · ${new Date(m.howAt).toLocaleString("id-ID",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}${owner&&m.howPrev?` · <button class="linkbtn" id="rsUndo" style="display:inline;padding:0">Kembalikan versi sebelumnya (${esc(m.howPrev.by||"-")})</button>`:""}</p>`:""}`);
   const sh=$("#modal .sheet");if(sh)sh.style.width="min(640px,100%)";
-  $("#rsBack").onclick=resepOpen;if($("#rsEdit"))$("#rsEdit").onclick=()=>resepEdit(id);
+  $("#rsBack").onclick=resepOpen;if($("#rsEdit"))$("#rsEdit").onclick=()=>resepEdit(id);if($("#rsTk"))$("#rsTk").onclick=()=>takaranForm(id);
   if($("#rsUndo"))$("#rsUndo").onclick=()=>{const p=m.howPrev;Object.assign(m,{how:p.how,rx:p.rx,serve:p.serve,howBy:p.by,howAt:p.at});delete m.howPrev;saveMenu();toast("Versi sebelumnya dikembalikan");resepShow(id)}}
+// takaran per porsi, data yang sama dengan Menu → Ubah → Resep per porsi (memotong stok dan menghitung HPP). Hanya pemilik.
+function takaranForm(id){const m=menu.find(x=>x.id===id);if(!m||!me||me.role!=="owner")return;if(!bahan.length)return toast("Belum ada bahan. Tambahkan dulu di halaman Stok");
+  modal(`<h3>Takaran ${esc(m.name)}</h3><p class="hint" style="margin:0">Untuk 1 porsi. Setiap menu ini terjual, stok bahannya berkurang sebanyak ini. Berlaku untuk penjualan berikutnya.</p>
+    <div class="field"><div id="tk" style="display:grid;gap:8px"></div></div><div><button class="btn ghost sm" id="tkAdd" type="button">+ Bahan</button></div><div class="recap" id="tkH"></div><p class="err" id="tkErr"></p>
+    <div class="row"><button class="btn ghost" id="tkX">Batal</button><button class="btn primary" id="tkOk">Simpan takaran</button></div>`);
+  const all=()=>[...$("#tk").children].map(d=>({b:d.querySelector("select").value,q:num(d.querySelector("input").value)})),read=()=>all().filter(r=>r.b&&r.q>0);
+  const hpp=()=>{$("#tkErr").textContent="";const h=hppOf({recipe:read()});$("#tkH").innerHTML=read().length?`<div><span>HPP per porsi</span><span>${rp(h)}</span></div><div><span>Margin</span><span>${rp(m.price-h)} · ${marginTxt(m.price,h)}</span></div>`:""};
+  const add=(r={})=>{const d=document.createElement("div");d.className="rcp-row";
+    d.innerHTML=`<select aria-label="Bahan"><option value="">Pilih bahan</option>${bahan.filter(b=>!b.menu||b.id===r.b).map(b=>`<option value="${esc(b.id)}" ${b.id===r.b?"selected":""}>${esc(b.name)}</option>`).join("")}</select><input aria-label="Jumlah per porsi" inputmode="decimal" placeholder="mis. 18" value="${r.q!=null?String(r.q).replace(".",","):""}"><span class="u"></span><button class="btn ghost sm" type="button" aria-label="Hapus bahan">✕</button>`;
+    const u=()=>{d.querySelector(".u").textContent=bahan.find(b=>b.id===d.querySelector("select").value)?.unit||"";hpp()};
+    d.querySelector("select").onchange=u;d.querySelector("input").oninput=hpp;d.querySelector("button").onclick=()=>{d.remove();hpp()};$("#tk").append(d);u()};
+  const old=(m.recipe||[]).filter(r=>bahan.some(b=>b.id===r.b));old.length?old.forEach(add):add();
+  $("#tkAdd").onclick=()=>add();$("#tkX").onclick=()=>resepShow(id);
+  $("#tkOk").onclick=()=>{const R=all(),er=$("#tkErr"),half=R.find(r=>!!r.b!==r.q>0);if(half)return er.textContent=half.b?`Isi jumlah ${bahan.find(b=>b.id===half.b).name}`:"Pilih bahannya dulu";
+    const ids=read().map(r=>r.b);if(new Set(ids).size<ids.length)return er.textContent="Ada bahan yang ditulis dua kali";m.recipe=read();saveMenu();if(!$("#v-menu").hidden)renderMenu();toast(`Takaran ${m.name} disimpan`);resepShow(id)}}
 function resepEdit(id){const m=menu.find(x=>x.id===id);if(!m||!me)return;b4save=0;
   const ta=(i,v,r,ph)=>`<textarea id="${i}" rows="${r}" placeholder="${ph}" style="border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;width:100%;font:inherit;font-size:16px;color:inherit">${esc(v||"")}</textarea>`;
   const ing=(m.recipe||[]).map(r=>{const b=bahan.find(x=>x.id===r.b);return b?`${b.name} ${resepQ(r.q,b.unit)}`:""}).filter(Boolean);
@@ -2991,7 +3018,7 @@ function resepEdit(id){const m=menu.find(x=>x.id===id);if(!m||!me)return;b4save=
         <div><span>✅ Steam susu sampai 60–65°C, busa tipis ±0,5 cm.</span><span></span></div><div><span>❌ Panaskan susu lalu tuang ke kopi dan kasih es dan gula aduk sajikan.</span><span class="hint">banyak langkah dalam satu baris</span></div></div>
       <p class="hint" style="margin:0">Bingung mulai dari mana? Ketuk salah satu <b>contoh</b> di bawah, lalu ubah angkanya sesuai cara kafe kita.</p></div>
     ${ing.length?`<p class="hint" style="margin:0">Takaran stok (tampil otomatis): <b>${esc(ing.join(" · "))}</b></p>`:""}
-    <p class="hint" style="margin:0">Tulis seperti mengajari barista baru. Takaran bahan yang memotong stok (biji kopi, susu, sirup, cup) hanya bisa diubah pemilik di <b>Menu → Ubah → Resep per porsi</b>. Nama Anda tercatat sebagai pengubah, dan pemilik bisa mengembalikan versi sebelumnya.</p>
+    <p class="hint" style="margin:0">Tulis seperti mengajari barista baru. Takaran bahan yang memotong stok (biji kopi, susu, sirup, cup) hanya bisa diubah pemilik lewat tombol <b>Ubah takaran</b> di resep ini. Nama Anda tercatat sebagai pengubah, dan pemilik bisa mengembalikan versi sebelumnya.</p>
     <div class="row" style="flex-wrap:wrap;gap:6px"><span class="hint">Pakai contoh:</span>${RESEP_TPL.map((t,i)=>`<button class="btn ghost sm" type="button" data-tp="${i}" style="flex:0 0 auto">${esc(t[0])}</button>`).join("")}</div>
     <div class="field"><label for="reHow">Cara membuat (satu langkah per baris)</label>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:4px"><span class="hint">Tambah langkah:</span>${RESEP_STEP.map((t,i)=>`<button class="btn ghost sm" type="button" data-st="${i}" style="flex:0 0 auto">+ ${esc(t[0])}</button>`).join("")}</div>
@@ -3380,7 +3407,7 @@ function renderExps(){
   const s=openShift();$("#expPanel").hidden=!s;if(!s)return;
   const list=shiftExps(s),hm=x=>new Date(x).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
   $("#expTotal").textContent=list.length?"· "+rp(list.reduce((a,x)=>a+x.amount,0)):"";
-  $("#expRows").innerHTML=list.slice().reverse().map(x=>`<tr><td class="num">${hm(x.time)}</td><td>${esc(x.cat)}<br><small class="hint">${(BAG_LABEL[expBag(x)]||"Bersama")}${x.via==="web"?" · HP":""}</small></td><td>${esc([x.item,x.note].filter(Boolean).join(" · ")||"-")}${x.stok?`<br><small class="hint">${esc(expStokTxt(x))}</small>`:""}</td><td>${x.src==="Laci"?"Laci kasir":"Uang lain"}</td><td class="r num">${rp(x.amount)}</td>
+  $("#expRows").innerHTML=list.slice().reverse().map(x=>`<tr><td class="num">${hm(x.time)}</td><td>${esc(x.cat)}<br><small class="hint">${(BAG_LABEL[expBag(x)]||"Bersama")}${x.via==="web"?" · HP":""}</small></td><td>${esc([x.item,x.note].filter(Boolean).join(" · ")||"-")}${expStokTxt(x)?`<br><small class="hint">${esc(expStokTxt(x))}</small>`:""}</td><td>${x.src==="Laci"?"Laci kasir":"Uang lain"}</td><td class="r num">${rp(x.amount)}</td>
     <td class="r"><button class="btn ghost sm" data-x="${x.id}">Hapus</button></td></tr>`).join("")||`<tr><td colspan="6" class="hint">Belum ada pengeluaran di shift ini.</td></tr>`;
   $("#expRows").querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin?";return}
     const x=exps.find(y=>y.id===b.dataset.x);expUnstock(x);exps=exps.filter(y=>y.id!==b.dataset.x);saveExps();renderExps();toast(x&&x.stok?"Pengeluaran dihapus, stok bahannya ikut ditarik":"Pengeluaran dihapus")});
@@ -4587,7 +4614,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setTimeout(()=>{try{expsToStock()}catch(e){}},1500);setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-28-105";
+const BUILD="2026-12-28-107";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
