@@ -141,7 +141,11 @@ input::placeholder{color:var(--muted);opacity:.75}
 /* halaman Stok */
 .sbtn{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .perrow{margin:12px 0 4px}.perrow small{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
-.sk{border-top:1px solid var(--line)}.sk:first-child{border-top:0}
+.lc1{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--brand-soft);text-align:left;cursor:pointer}
+.lc1 .g{flex:1;min-width:0}.lc1 b{display:block;font-size:16px}.lc1 small{display:block;color:var(--muted);font-size:13.5px;margin-top:2px}.lc1 small em{font-style:normal;font-weight:700;color:var(--bad)}
+.lc1 svg,.al .lcA svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}[aria-expanded="true"]>svg.cv{transform:rotate(180deg)}
+.lcIn{border-left:3px solid var(--line);padding-left:12px;margin:4px 0 8px}.al .lcA span{flex:1}
+.sk{border-top:1px solid var(--line)}.lc1+.sk{border-top:0}.sk:first-child{border-top:0}
 .skh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;width:100%;border:0;background:none;text-align:left;padding:14px 0}
 .skh b{font-size:15.5px}.skh small{display:block;color:var(--muted);font-size:13px;margin-top:2px}.skh .r{text-align:right}
 .skh .r b{display:block;white-space:nowrap}.pl{display:inline-block;font-style:normal;font-weight:700;font-size:12px;border-radius:999px;padding:2px 10px;margin-top:4px}
@@ -702,9 +706,11 @@ const hari=t=>{const k=audDay(t);return k===audDay(Date.now())?"Hari ini":k===au
 // coll "stokreq" {kind: in|waste|count|awal, b, q | real+sealed, time, by…}; tablet kasir memprosesnya saat sinkron (webStokApply di src/app.html),
 // mengubah stok + riwayatnya, lalu menandai st:"ok" / "tolak".
 // web ini terutama untuk memantau bahan yang kosong, jadi dibuka di halaman Stok
-let tab=TITLE[location.hash.slice(1)]?location.hash.slice(1):"stok",reqs=[],sPend=store.get("stokPend",[]),mv=new Map(),mvLast="",stokAt=0,stokErr="",stokBusy=false,sf=null,sOpen="",sq={q:"",flt:"all",per:1};
+let tab=TITLE[location.hash.slice(1)]?location.hash.slice(1):"stok",reqs=[],sPend=store.get("stokPend",[]),mv=new Map(),mvLast="",stokAt=0,stokErr="",stokBusy=false,sf=null,sOpen="",laciOn=false,laciA={out:false,low:false},sq={q:"",flt:"all",per:1};
 const FLOW=28,HR=864e5,r3=n=>Math.round(n*1000)/1000,isOwner=()=>!!person&&person.role==="owner";
 const isLow=b=>(+b.stock||0)<=(+b.min||0),bDiv=b=>b.div||"Kafe";
+// barang es krim banyak jenisnya, jadi digabung dalam satu laci buka-tutup supaya barang lain tidak tenggelam
+const isIce=b=>bDiv(b)==="Ice Cream",CV='<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 const sealedOf=b=>{const p=packOf(b);if(!p)return 0;const max=Math.floor(Math.max(0,+b.stock||0)/p+1e-9);return Math.max(0,Math.min(b.sealed??max,max))};
 const splitTxt=b=>{const p=packOf(b);if(!p)return"";const s=sealedOf(b),o=r3(Math.max(0,+b.stock||0)-s*p);return`${s} kemasan utuh`+(o>0?` · ${fq(o)} ${b.unit} terbuka`:"")};
 // biji kopi hanya boleh dihitung dengan timbang di tablet (sama dengan kopiBeans di aplikasi kasir)
@@ -747,17 +753,21 @@ function stokView(){if(sf&&sf.kind==="akses")return;if(sf)return stokForm();
   $("#sPer").onclick=e=>{const b=e.target.closest("[data-per]");if(b){sq.per=+b.dataset.per;renderStokList()}};
   $("#sF").onclick=e=>{const b=e.target.closest("[data-flt]");if(b){sq.flt=b.dataset.flt;renderStokList()}};
   $("#sWa").onclick=()=>{if(!bahan.length)return toast("Belum ada barang stok");const n=ownerWa(),u=`https://wa.me/${n}?text=${encodeURIComponent(stokText())}`,w=window.open(u,"_blank");if(w)w.opener=null;else location.href=u};
-  $("#sAlert").onclick=e=>{const r=e.target.closest("[data-jump]"),a=e.target.closest("[data-allf]");if(a){sq.flt=a.dataset.allf;sq.q=$("#sQ").value="";renderStokList();$("#sF").scrollIntoView({block:"center"})}
-    if(r){sOpen=r.dataset.jump;sq.flt="all";sq.q=$("#sQ").value="";renderStokList();const el=[...document.querySelectorAll("[data-row]")].find(x=>x.dataset.row===sOpen);if(el)el.scrollIntoView({block:"center"})}};
+  $("#sAlert").onclick=e=>{const lc=e.target.closest("[data-lca]");if(lc){laciA[lc.dataset.lca]=!laciA[lc.dataset.lca];renderStokList();return}
+    const r=e.target.closest("[data-jump]"),a=e.target.closest("[data-allf]");if(a){sq.flt=a.dataset.allf;sq.q=$("#sQ").value="";renderStokList();$("#sF").scrollIntoView({block:"center"})}
+    if(r){sOpen=r.dataset.jump;if(bahan.some(b=>b.id===sOpen&&isIce(b)))laciOn=true;sq.flt="all";sq.q=$("#sQ").value="";renderStokList();const el=[...document.querySelectorAll("[data-row]")].find(x=>x.dataset.row===sOpen);if(el)el.scrollIntoView({block:"center"})}};
   $("#sSum").onclick=e=>{const b=e.target.closest("[data-sf]");if(b)openSf(b.dataset.sf)};
   $("#sWait").onclick=e=>{const b=e.target.closest("[data-cx]");if(b)cancelReq(b)};
-  $("#sList").onclick=e=>{const a=e.target.closest("[data-act]"),r=e.target.closest("[data-row]");if(a)return openSf(a.dataset.act,a.dataset.b);if(r){sOpen=sOpen===r.dataset.row?"":r.dataset.row;renderStokList()}};
+  $("#sList").onclick=e=>{if(e.target.closest("[data-laci]")){laciOn=!laciOn;renderStokList();return}
+    const a=e.target.closest("[data-act]"),r=e.target.closest("[data-row]");if(a)return openSf(a.dataset.act,a.dataset.b);if(r){sOpen=sOpen===r.dataset.row?"":r.dataset.row;renderStokList()}};
   renderStokList()}
 // jumlah barang kosong di tombol Stok, terlihat dari halaman mana pun
 function navBadge(){const n=bahan.filter(b=>stat(b)[0]==="out").length,el=$("#navN");el.hidden=!n;el.textContent=n>99?"99+":n;el.setAttribute("aria-label",n+" barang kosong")}
 // kartu paling atas: barang yang kosong, lalu yang menipis
 function alertHtml(fl){const out=bahan.filter(b=>stat(b)[0]==="out"),low=bahan.filter(b=>stat(b)[0]==="low"),MAX=8;
-  const grp=(L,t,c)=>!L.length?"":`<h2 class="${c}">${t} <span class="num">${L.length}</span></h2><div class="al ${c}">${L.slice(0,MAX).map(b=>{const buy=fl(b).buy;return`<button data-jump="${esc(b.id)}"><b>${esc(b.name)}</b><span class="num">${c==="out"?"":`sisa ${fq(b.stock)} ${esc(b.unit)}`}${buy?`${c==="out"?"":" · "}beli ${esc(buy)}`:""}</span></button>`}).join("")}</div>${L.length>MAX?`<button class="link" data-allf="${c}">Lihat ${L.length-MAX} lainnya ›</button>`:""}`;
+  const row=(b,c)=>{const buy=fl(b).buy;return`<button data-jump="${esc(b.id)}"><b>${esc(b.name)}</b><span class="num">${c==="out"?"":`sisa ${fq(b.stock)} ${esc(b.unit)}`}${buy?`${c==="out"?"":" · "}beli ${esc(buy)}`:""}</span></button>`};
+  const grp=(A,t,c)=>{if(!A.length)return"";const ice=A.filter(isIce),box=ice.length>1&&bahan.some(b=>!isIce(b)),L=box?A.filter(b=>!isIce(b)):A;
+    return`<h2 class="${c}">${t} <span class="num">${A.length}</span></h2><div class="al ${c}">${L.slice(0,MAX).map(b=>row(b,c)).join("")}${box?`<button class="lcA" data-lca="${c}" aria-expanded="${laciA[c]}"><b>Ice Cream</b><span class="num">${ice.length} barang</span>${CV}</button>${laciA[c]?`<div class="lcIn">${ice.map(b=>row(b,c)).join("")}</div>`:""}`:""}</div>${L.length>MAX?`<button class="link" data-allf="${c}">Lihat ${L.length-MAX} lainnya ›</button>`:""}`};
   return out.length||low.length?grp(out,"Barang kosong","out")+grp(low,"Menipis","low"):`<h2 class="okh">Tidak ada barang kosong</h2><p class="hint" style="margin:0">Semua ${bahan.length} barang masih di atas batas menipis.</p>`}
 function renderStokList(){const box=$("#sList");if(!box)return;const fl=flows(),W=waiting(),low=bahan.filter(isLow),divs=[...new Set(bahan.map(bDiv))];
   $("#sAlert").hidden=!bahan.length;$("#sAlert").innerHTML=alertHtml(fl);navBadge();
@@ -777,14 +787,18 @@ function renderStokList(){const box=$("#sList");if(!box)return;const fl=flows(),
   document.querySelectorAll("#sPer [data-per]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.per===sq.per));
   const t=sq.q.toLowerCase().trim(),L=bahan.map(b=>({b,f:fl(b)})).filter(({b,f})=>(!t||b.name.toLowerCase().includes(t))&&(sq.flt==="all"||(sq.flt==="low"?isLow(b)||!!f.buy:sq.flt==="out"?stat(b)[0]==="out":bDiv(b)===sq.flt)));
   const rank=b=>({out:0,low:1,ok:2})[stat(b)[0]];L.sort((x,y)=>rank(x.b)-rank(y.b)||x.b.name.localeCompare(y.b.name));
-  box.innerHTML=L.map(({b,f})=>{const [sc,sl]=stat(b),w=W.filter(r=>r.b===b.id),op=sOpen===b.id,u=esc(b.unit);
+  // saat mencari atau menyaring Ice Cream, isinya langsung tampil tanpa laci
+  const ice=!t&&sq.flt!=="Ice Cream"?L.filter(x=>isIce(x.b)):[],laci=ice.length>1&&bahan.some(b=>!isIce(b)),cnt=k=>ice.filter(x=>stat(x.b)[0]===k).length;
+  const card=({b,f})=>{const [sc,sl]=stat(b),w=W.filter(r=>r.b===b.id),op=sOpen===b.id,u=esc(b.unit);
     return`<div class="sk"><button class="skh" data-row="${esc(b.id)}" aria-expanded="${op}"><span><b>${esc(b.name)}</b><small>${packOf(b)?esc(splitTxt(b)):`batas menipis ${fq(b.min)} ${u}`}</small></span><span class="r"><b class="num">${fq(b.stock)} ${u}</b><i class="pl ${sc}">${sl}</i></span>
       <span class="lvl ${sc}" aria-hidden="true"><u style="width:${lvl(b)}%"></u></span>
       <small class="fl2"><span class="num">Masuk <b>${fq(f.in)}</b></span><span class="num">Keluar <b>${fq(f.out)}</b></span>${f.days!==Infinity&&b.stock>0?`<span>cukup ${daysTxt(f.days)}</span>`:""}${f.buy?`<span class="buy">Beli ${esc(f.buy)}</span>`:""}</small>
       ${w.length?`<small class="wt">⏳ ${w.map(r=>esc(reqTxt(r))).join(", ")}</small>`:""}</button>
       ${op?`<div class="skb"><div class="acts3"><button data-act="in" data-b="${esc(b.id)}">+ Masuk</button><button data-act="waste" data-b="${esc(b.id)}">Terbuang</button>${isOwner()&&!isKopi(b)?`<button data-act="count" data-b="${esc(b.id)}">Hitung ulang</button>`:""}${isOwner()?`<button data-act="edit" data-b="${esc(b.id)}">Ubah</button>`:""}</div>
         <p class="hint">${f.avg?`Rata-rata keluar ${fq(f.avg)} ${u} per hari. `:""}Batas menipis ${fq(b.min)} ${u}${packOf(b)?`, isi 1 kemasan ${fq(b.pack)} ${u}`:""}.${isKopi(b)?" Sisa biji kopi ditimbang di tablet saat tutup shift.":""}</p>
-        <div class="hist">${f.list.sort((x,y)=>String(y.t).localeCompare(String(x.t))).slice(0,12).map(m=>`<div><span>${esc(m.ty)}<small>${new Date(m.t).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${m.by?" · "+esc(m.by):""}${m.n?" · "+esc(m.n):""}</small></span><b class="num ${m.q<0?"mn":"pls"}">${m.q>0?"+":""}${fq(m.q)}</b></div>`).join("")||`<p class="hint">Belum ada riwayat 28 hari terakhir.</p>`}</div></div>`:""}</div>`}).join("")
+        <div class="hist">${f.list.sort((x,y)=>String(y.t).localeCompare(String(x.t))).slice(0,12).map(m=>`<div><span>${esc(m.ty)}<small>${new Date(m.t).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${m.by?" · "+esc(m.by):""}${m.n?" · "+esc(m.n):""}</small></span><b class="num ${m.q<0?"mn":"pls"}">${m.q>0?"+":""}${fq(m.q)}</b></div>`).join("")||`<p class="hint">Belum ada riwayat 28 hari terakhir.</p>`}</div></div>`:""}</div>`};
+  const lcH=!laci?"":`<button class="lc1" data-laci aria-expanded="${laciOn}"><span class="g"><b>Ice Cream</b><small class="num">${ice.length} barang${cnt("out")?` · <em>${cnt("out")} kosong</em>`:""}${cnt("low")?` · <em>${cnt("low")} menipis</em>`:""}</small></span>${CV}</button>${laciOn?`<div class="lcIn">${ice.map(card).join("")}</div>`:""}`;
+  box.innerHTML=lcH+(laci?L.filter(x=>!isIce(x.b)):L).map(card).join("")
     ||`<p class="hint" style="margin-top:14px">${bahan.length?(sq.flt==="low"&&!t?"Tidak ada barang yang perlu dibeli sekarang.":"Tidak ada barang yang cocok."):isOwner()?"Belum ada barang stok. Ketuk <b>+ Barang baru</b>, misalnya Susu UHT (ml) atau Cup 16 oz (pcs).":"Belum ada barang stok. Minta pemilik menambahkan barang."}</p>`}
 function stokText(){const fl=flows(),d=new Date(),L=bahan.map(b=>({b,f:fl(b)})),nm=x=>`${x.b.name}: *${fq(x.b.stock)} ${x.b.unit}*${packOf(x.b)?` (${splitTxt(x.b)})`:""}`,need=L.filter(x=>isLow(x.b)||x.f.buy);
   return["*REKAP STOK*",(ownerCfg&&ownerCfg.name)||"Batang Garing Coffee",d.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+", "+d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),
