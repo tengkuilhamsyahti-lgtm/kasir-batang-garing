@@ -2701,10 +2701,12 @@ function stockAdd(b,q,price,note,extra){const base=Math.max(0,b.stock);if(price)
 function matchBahan(t,list){t=String(t||"").toLowerCase().trim();if(!t)return null;const L=(list||[]).filter(b=>b&&b.name);
   const inT=L.filter(b=>t.includes(b.name.toLowerCase())).sort((a,b)=>b.name.length-a.name.length)[0];if(inT)return inT;
   const w=t.split(/[^a-z0-9]+/).filter(x=>x.length>=3);return L.find(b=>{const bw=b.name.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>=3);return bw.length&&bw.every(x=>w.includes(x))})||null}
+// belanja online yang belum sampai memakai x.kirim (st "jalan") tanpa x.stok, jadi stok belum bertambah. Saat ditandai sampai di web,
+// x.stok terisi beserta jam (at) dan nama penerimanya (by).
 // belanja yang ditandai "masuk stok" (dari HP atau tablet) dijadikan pergerakan stok Masuk sekali saja (ditandai ref = id belanja)
 function expToStock(x){if(!x||!x.stok||!(+x.stok.q>0)||moves.some(m=>m.ref===x.id))return false;
   const b=bahan.find(y=>y.id===x.stok.b)||bahan.find(y=>y.name.toLowerCase()===String(x.stok.name||"").toLowerCase());if(!b)return false;
-  stockAdd(b,r3(+x.stok.q),+x.amount||0,`Belanja${x.via==="web"?" HP":""}${x.item&&x.item.toLowerCase()!==b.name.toLowerCase()?" · "+x.item:""}${x.note?" · "+x.note:""} · ${rp(x.amount)}`,{ref:x.id,time:x.time,by:x.cashier||"",shift:x.shift||""});return true}
+  stockAdd(b,r3(+x.stok.q),+x.amount||0,`Belanja${x.via==="web"?" HP":""}${x.item&&x.item.toLowerCase()!==b.name.toLowerCase()?" · "+x.item:""}${x.note?" · "+x.note:""} · ${rp(x.amount)}`,{ref:x.id,time:x.stok.at||x.time,by:x.stok.by||x.cashier||"",shift:x.stok.at?"":x.shift||""});return true}
 function expsToStock(){let n=0;exps.forEach(x=>{if(expToStock(x))n++});if(n&&!$("#v-stock").hidden)renderStock();return n}
 // belanja dihapus: stok yang tadi masuk ditarik lagi
 function expUnstock(x){if(!x)return;const m=moves.find(y=>y.ref===x.id&&y.type==="Masuk");if(!m||moves.some(y=>y.ref===x.id&&y.type==="Batal belanja"))return;
@@ -2754,7 +2756,7 @@ function webBarangApply(id,x){x=x||{};const end=(st,o)=>({...x,st,doneAt:new Dat
 async function webStokPull(){let rows;try{rows=await clFetch("/rest/v1/kasir_data?select=coll,id,data&coll=in.(stokreq,stokedit)&deleted=eq.false&data->>st=is.null&limit=300")}catch(e){return[]}
   const out=[];(rows||[]).sort((a,b)=>String(a.data?.time||"").localeCompare(String(b.data?.time||""))).forEach(r=>{const d=(r.coll==="stokedit"?webBarangApply:webStokApply)(r.id,r.data);if(d)out.push({coll:r.coll,id:r.id,data:d,deleted:false})});
   if(out.length){moves.sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));saveMoves()}return out}
-const expStokTxt=x=>{if(!x.stok)return"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"",nm=(b&&b.name)||x.stok.name||"?";
+const expStokTxt=x=>{if(!x.stok)return x.kirim&&x.kirim.st==="jalan"?"🚚 Dibeli online, belum sampai":"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"",nm=(b&&b.name)||x.stok.name||"?";
   return `📦 +${x.stok.packs?fq(x.stok.packs)+" kemasan ("+fq(x.stok.q)+" "+u+")":fq(x.stok.q)+" "+u} ${nm}${moves.some(m=>m.ref===x.id&&m.type==="Masuk")?"":" · menunggu"}`};
 function portions(m){if(!m.recipe||!m.recipe.length)return null;let p=Infinity;m.recipe.forEach(r=>{const b=bahan.find(x=>x.id===r.b);if(b&&r.q>0)p=Math.min(p,Math.floor(b.stock/r.q+1e-9))});return p===Infinity?null:Math.max(0,p)}
 function portionsHtml(m){const p=portions(m);return p===null?"":`<span class="stk ${p<=5?"low":""}">${p<=0?(m.item?"Stok habis":"Stok bahan habis"):"Sisa "+p+(m.item?" pcs":" porsi")}</span>`}
@@ -3380,7 +3382,7 @@ function renderExps(){
   const s=openShift();$("#expPanel").hidden=!s;if(!s)return;
   const list=shiftExps(s),hm=x=>new Date(x).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
   $("#expTotal").textContent=list.length?"· "+rp(list.reduce((a,x)=>a+x.amount,0)):"";
-  $("#expRows").innerHTML=list.slice().reverse().map(x=>`<tr><td class="num">${hm(x.time)}</td><td>${esc(x.cat)}<br><small class="hint">${(BAG_LABEL[expBag(x)]||"Bersama")}${x.via==="web"?" · HP":""}</small></td><td>${esc([x.item,x.note].filter(Boolean).join(" · ")||"-")}${x.stok?`<br><small class="hint">${esc(expStokTxt(x))}</small>`:""}</td><td>${x.src==="Laci"?"Laci kasir":"Uang lain"}</td><td class="r num">${rp(x.amount)}</td>
+  $("#expRows").innerHTML=list.slice().reverse().map(x=>`<tr><td class="num">${hm(x.time)}</td><td>${esc(x.cat)}<br><small class="hint">${(BAG_LABEL[expBag(x)]||"Bersama")}${x.via==="web"?" · HP":""}</small></td><td>${esc([x.item,x.note].filter(Boolean).join(" · ")||"-")}${expStokTxt(x)?`<br><small class="hint">${esc(expStokTxt(x))}</small>`:""}</td><td>${x.src==="Laci"?"Laci kasir":"Uang lain"}</td><td class="r num">${rp(x.amount)}</td>
     <td class="r"><button class="btn ghost sm" data-x="${x.id}">Hapus</button></td></tr>`).join("")||`<tr><td colspan="6" class="hint">Belum ada pengeluaran di shift ini.</td></tr>`;
   $("#expRows").querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Yakin?";return}
     const x=exps.find(y=>y.id===b.dataset.x);expUnstock(x);exps=exps.filter(y=>y.id!==b.dataset.x);saveExps();renderExps();toast(x&&x.stok?"Pengeluaran dihapus, stok bahannya ikut ditarik":"Pengeluaran dihapus")});
@@ -4587,7 +4589,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setTimeout(()=>{try{expsToStock()}catch(e){}},1500);setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-28-105";
+const BUILD="2026-12-28-106";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
