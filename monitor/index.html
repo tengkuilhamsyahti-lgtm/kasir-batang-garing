@@ -93,8 +93,8 @@ main{max-width:960px;margin:0 auto;padding:14px 16px;display:grid;gap:14px}
 .chart .c i.z{background:var(--surface-2)}
 .chart .c span{font-size:10px;color:var(--muted);margin-top:4px;white-space:nowrap}
 .chart-note{font-size:12px;color:var(--muted);margin-top:6px}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
-.tab{background:none;border:0;padding:8px 4px 10px;display:grid;justify-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+.tab{background:none;border:0;padding:8px 2px 10px;display:grid;justify-items:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .tab svg{width:22px;height:22px}
 .tab[aria-current="page"]{color:var(--brand)}
 .login{max-width:420px;margin:0 auto;padding:calc(40px + env(safe-area-inset-top)) 16px 40px;display:grid;gap:14px}
@@ -112,6 +112,11 @@ main{max-width:960px;margin:0 auto;padding:14px 16px;display:grid;gap:14px}
 .banner{background:var(--chili-soft);color:var(--chili);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600}
 .foot{display:grid;gap:10px;justify-items:center;color:var(--muted);font-size:12px;padding:6px 0 10px}
 .foot .btn{font-size:13px;padding:10px 14px}
+.foot .fb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.sheet{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;padding:calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet>*{max-width:420px;margin:0 auto;display:grid;gap:14px}.sheet h2{margin:0;font-size:20px}.sheet p{margin:0;font-size:14px;line-height:1.5}.sheet .hint{color:var(--muted)}.sheet .err{text-align:left}
+.sheet ol{margin:0;padding-left:20px;display:grid;gap:12px;font-size:15px;line-height:1.5}.sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sheet .chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:14px}.sheet .chk input{width:20px;height:20px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:calc(100% - 32px)}
 .camwrap{display:grid;gap:4px}
 .camctl{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
@@ -130,6 +135,7 @@ main{max-width:960px;margin:0 auto;padding:14px 16px;display:grid;gap:14px}
 </head>
 <body>
 <div id="app"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Ganti kata sandi cloud" hidden></div>
 <div class="toast" id="toast" hidden></div>
 <script>
 "use strict";
@@ -159,7 +165,7 @@ const IC={
 let sess=store.get("session",null),email=store.get("email",""),last=store.get("last",null),data=store.get("data",{}),busy=false,lastOk=store.get("lastOk",null),netErr="";
 COLLS.forEach(k=>data[k]=data[k]||{});
 async function api(path,opt={},retry=true){
-  const r=await fetch(CLOUD.url+path,{...opt,headers:{apikey:CLOUD.key,"Content-Type":"application/json",...(sess?{Authorization:"Bearer "+sess.access_token}:{}),...(opt.headers||{})}});
+  const r=await fetch(CLOUD.url+path,{...opt,headers:{apikey:CLOUD.key,"Content-Type":"application/json",...(sess&&!opt.anon?{Authorization:"Bearer "+sess.access_token}:{}),...(opt.headers||{})}});
   if(r.status===401&&retry&&sess?.refresh_token&&await refresh())return api(path,opt,false);
   if(!r.ok){let m=r.status+"";try{const j=await r.json();m=j.msg||j.message||j.error_description||j.error||m}catch(e){}const e=new Error(m);e.status=r.status;throw e}
   return r.status===204?null:r.json().catch(()=>null)}
@@ -482,13 +488,44 @@ function shiftView(){const list=all("shifts").sort(byTime).slice(0,60);
       <div class="v num">${rp(Object.values(s.byMethod||{}).reduce((a,v)=>a+v,0)-(s.refund?.total||0))}<small><span class="pill ${d===0?"ok":"bad"}">${d===0?"Laci pas":(d>0?"Lebih ":"Kurang ")+rp(Math.abs(d))}</span></small></div></div>`}).join("")||`<p class="empty">Belum ada shift yang ditutup.</p>`}</div></section>
     ${foot()}`)}
 function foot(){const n=Object.keys(data.trx).length;
-  return `<div class="foot"><span>Masuk sebagai ${esc(email)} · ${n} transaksi tersimpan</span><span>${rt.ok?"Tersambung real time: transaksi baru muncul dalam hitungan detik.":"Data otomatis diperbarui tiap 15 detik."} Aplikasi ini hanya melihat, tidak bisa mengubah data penjualan.</span><button class="btn" id="logout">Keluar</button></div>`}
+  return `<div class="foot"><span>Masuk sebagai ${esc(email)} · ${n} transaksi tersimpan</span><span>${rt.ok?"Tersambung real time: transaksi baru muncul dalam hitungan detik.":"Data otomatis diperbarui tiap 15 detik."} Aplikasi ini hanya melihat, tidak bisa mengubah data penjualan.</span><div class="fb"><button class="btn" id="chpw">Ganti kata sandi cloud</button><button class="btn" id="logout">Keluar</button></div></div>`}
 function render(){if(!sess)return loginScreen();if(tab!=="cam"){clearInterval(camView.t);camRtStop()}
   if(tab==="cam")return camView();
   ({home,trx:trxView,exp:expView,shift:shiftView}[tab]||home)();
   if(!Object.keys(data.trx).length&&!Object.keys(data.shifts).length&&lastOk){$("main").insertAdjacentHTML("afterbegin",`<div class="note"><b>Belum ada data dari mesin kasir.</b><br>Di tablet kasir, masuk sebagai pemilik → Atur → <b>Simpan data di cloud</b>, lalu masuk dengan email dan kata sandi yang sama seperti di sini. Setelah itu penjualan dan pengeluaran muncul di sini.</div>`)}
+  $("#chpw")&&($("#chpw").onclick=openPw);
   $("#logout")&&($("#logout").onclick=()=>{const b=$("#logout");if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Ketuk lagi untuk keluar";return}
     rtStop();camRtStop();sess=null;last=null;lastOk=null;data={};COLLS.forEach(k=>data[k]={});["session","last","lastOk","data"].forEach(k=>store.set(k,null));loginScreen()})}
+// ---------- ganti kata sandi akun cloud ----------
+// Supabase mengeluarkan semua perangkat lain dari akun; HP ini tetap masuk. Kata sandi hanya dikirim ke server login, tidak disimpan.
+// Lembar ini di luar #app supaya isian tidak hilang saat data diperbarui di belakang.
+const pwErr=m=>/different from the old|same_password/i.test(m)?"Kata sandi baru harus berbeda dari yang sekarang":/weak|easy to guess|at least|should contain/i.test(m)?"Kata sandi baru terlalu mudah ditebak. Pakai yang lebih panjang, campur huruf besar, huruf kecil, angka, dan simbol":/rate limit|too many/i.test(m)?"Terlalu sering mencoba. Tunggu beberapa menit":m;
+function hidePw(){const s=$("#sheet");s.hidden=true;s.innerHTML="";document.body.style.overflow=""}
+function closePw(){hidePw();if(history.state&&history.state.pw)history.back()}
+addEventListener("popstate",hidePw);
+function openPw(){const s=$("#sheet"),inp=(id,l,ac)=>`<div class="field"><label for="${id}">${l}</label><input id="${id}" type="password" autocomplete="${ac}" autocapitalize="off" spellcheck="false"></div>`;
+  s.innerHTML=`<form id="pf"><h2>Ganti kata sandi cloud</h2><p class="hint">Dipakai untuk masuk Monitor, menyambungkan tablet kasir, dan web Belanja/Stok. Setelah diganti, perangkat lain perlu masuk lagi dengan kata sandi baru.</p>
+    <div class="field"><label for="pe">Email akun cloud</label><input id="pe" type="email" autocomplete="username"></div>
+    ${inp("po","Kata sandi sekarang","current-password")}${inp("pn","Kata sandi baru (min. 8 karakter, huruf dan angka)","new-password")}${inp("pr","Ulangi kata sandi baru","new-password")}
+    <label class="chk"><input type="checkbox" id="ps">Tampilkan kata sandi</label><p class="err" id="perr" role="alert"></p>
+    <div class="two"><button type="button" class="btn" id="px">Batal</button><button class="btn primary" id="pgo">Simpan</button></div></form>`;
+  s.hidden=false;s.scrollTop=0;document.body.style.overflow="hidden";history.pushState({pw:1},"");$("#pe").value=email;
+  $("#px").onclick=closePw;$("#ps").onchange=e=>["po","pn","pr"].forEach(i=>$("#"+i).type=e.target.checked?"text":"password");
+  $("#pf").onsubmit=async e=>{e.preventDefault();const b=$("#pgo"),er=$("#perr"),em=$("#pe").value.trim(),old=$("#po").value,pw=$("#pn").value,err=t=>er.textContent=t;if(b.disabled)return;err("");
+    if(!em||!old)return err("Isi email dan kata sandi sekarang");
+    if(pw.length<8||!/[a-z]/i.test(pw)||!/\d/.test(pw))return err("Kata sandi baru minimal 8 karakter, berisi huruf dan angka");
+    if(new TextEncoder().encode(pw).length>72)return err("Kata sandi baru terlalu panjang (maks 72 karakter)");
+    if(pw!==$("#pr").value)return err("Kedua kata sandi baru tidak sama");if(pw===old)return err("Kata sandi baru harus berbeda dari yang sekarang");
+    b.disabled=true;let sent=false;
+    try{const own=jwtSub(sess?.access_token),n=await api("/auth/v1/token?grant_type=password",{method:"POST",anon:true,body:JSON.stringify({email:em,password:old})},false);
+      if(!n||!n.access_token)throw new Error("Gagal masuk");if(own&&jwtSub(n.access_token)!==own)throw new Error("Email ini bukan akun cloud yang dipakai Monitor ini");
+      sess={access_token:n.access_token,refresh_token:n.refresh_token};store.set("session",sess);email=em;store.set("email",em);
+      sent=true;await api("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:pw,current_password:old})},false);
+      rtStop();rtStart();if(s.hidden)return toast("Kata sandi sudah diganti");
+      s.innerHTML=`<div><h2>Kata sandi sudah diganti</h2><p class="hint">Monitor di HP ini tetap masuk. Perangkat lain akan terputus, paling lama sekitar 1 jam. Masukkan kata sandi baru di:</p>
+        <ol><li><b>Tablet kasir (dahulukan):</b> Atur → Simpan data di cloud → ketik kata sandi baru → <b>Masuk & sinkron</b>. Sebelum itu kasir tetap bisa jualan, tapi penjualan baru belum tampil di Monitor.</li><li><b>HP yang memakai web Belanja/Stok:</b> ketik sendiri kata sandinya di halaman Sambungkan HP ini. PIN staf tidak berubah.</li></ol>
+        <button class="btn primary" id="px">Selesai</button></div>`;s.scrollTop=0;$("#px").onclick=closePw}
+    catch(x){b.disabled=false;err(!x.status&&sent?"Sinyal putus saat menyimpan. Coba sekali lagi. Kalau kata sandi sekarang ditolak, berarti yang baru sudah berlaku.":!x.status&&/fetch|network|load failed/i.test(x.message)?"Tidak ada sinyal. Coba lagi":/invalid.*credentials/i.test(x.message)?"Email atau kata sandi sekarang salah":pwErr(x.message))}}}
 function loginScreen(msg){
   $("#app").innerHTML=`<div class="login"><img class="logo" src="../logo-192.png" alt=""><h1>Monitor Batang Garing</h1>
     <p>Lihat penjualan, pengeluaran, dan shift kasir dari HP. Masuk dengan akun cloud yang sama dengan tablet kasir (Atur → Simpan data di cloud).</p>

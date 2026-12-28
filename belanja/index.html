@@ -29,6 +29,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(8px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:center;gap:12px}
 .top img{width:40px;height:40px;border-radius:50%;background:#fff;flex:none;border:1px solid var(--line)}
 .top .t{flex:1;min-width:0}.top h1{margin:0;font-size:19px;font-weight:800;line-height:1.25}.top small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top button+button{margin-left:-4px}.steps{margin:12px 0 0;padding-left:20px;font-size:15px;line-height:1.5}.steps li{margin:0 0 12px}
 .top button{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 16px;font-weight:700;font-size:14px}
 main{max-width:600px;margin:0 auto;padding:8px 16px calc(24px + var(--sab));display:grid;gap:16px}
 body.nav main{padding-bottom:calc(var(--nav) + 24px + var(--sab))}
@@ -148,17 +149,21 @@ input::placeholder{color:var(--muted);opacity:.75}
 .lvl.ok{border-radius:9px;padding:0;margin:0}.lvl.ok u{background:var(--ok)}.lvl.low u{background:var(--gold)}
 .skh .fl2{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px;margin:0}.skh .fl2 b{font-size:13px;color:var(--fg)}.skh .buy{color:var(--brand);font-weight:700}
 .skh .wt{grid-column:1/-1;color:var(--fg);font-weight:600}
-.skb{padding:0 0 16px}.acts3{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.acts3 button{border:1px solid var(--line);background:var(--surface-2);border-radius:12px;min-height:44px;padding:8px 6px;font-weight:700;font-size:14px}.acts3 .del{color:var(--bad)}
+#navN{position:absolute;top:7px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--bad);color:var(--surface);font:700 12px/20px var(--f);font-style:normal;text-align:center}
+#sAlert h2{margin:0 0 8px}#sAlert h2.out{color:var(--bad)}#sAlert .al+h2,#sAlert .link+h2{margin-top:18px}#sAlert .okh{color:var(--ok);margin-bottom:4px}
+.al button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:8px 0;cursor:pointer}
+.al button b{font-size:15.5px;min-width:0;overflow-wrap:anywhere}.al button span{color:var(--muted);font-size:13.5px;text-align:right;flex:none;max-width:55%}
+.skb{padding:0 0 16px}.acts3{display:flex;flex-wrap:wrap;gap:8px}.acts3 button{flex:1 1 40%}.btn.del{background:none;color:var(--bad);margin-top:8px}.acts3 button{border:1px solid var(--line);background:var(--surface-2);border-radius:12px;min-height:44px;padding:8px 6px;font-weight:700;font-size:14px}.acts3 .del{color:var(--bad)}
 .hist{margin-top:12px;background:var(--bg);border-radius:12px;padding:2px 12px}.hist div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hist div:first-child{border-top:0}
 .hist small{display:block;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}.hist b{white-space:nowrap}.hist .mn{color:var(--bad)}.hist .pls{color:var(--ok)}
 </style>
 </head>
 <body>
-<header class="top"><img src="../logo-192.png" alt=""><div class="t"><h1 id="ttl">Belanja Batang Garing</h1><small id="who">Batang Garing Coffee</small></div><button id="swap" hidden>Keluar</button></header>
+<header class="top"><img src="../logo-192.png" alt=""><div class="t"><h1 id="ttl">Belanja Batang Garing</h1><small id="who">Batang Garing Coffee</small></div><button id="acc" hidden>Akun</button><button id="swap" hidden>Keluar</button></header>
 <nav id="nav" aria-label="Halaman" hidden>
+<button data-tab="stok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Stok<i id="navN" hidden></i></button>
 <button data-tab="catat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Catat</button>
-<button data-tab="rekap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg>Rekap</button>
-<button data-tab="stok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Stok</button></nav>
+<button data-tab="rekap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg>Rekap</button></nav>
 <main id="app"></main>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Foto bon belanja"></div>
@@ -346,7 +351,7 @@ const audIn=(from,to,extra)=>audOk?auditExps(audAll(extra),audTrx,from,to):[];
 const dayRange=d=>{const f=new Date(d.getFullYear(),d.getMonth(),d.getDate()),t=new Date(f);t.setDate(t.getDate()+1);return[f,t]};
 // daftar bahan stok dari kasir. Angka stoknya hanya diubah oleh tablet kasir saat sinkron, bukan langsung oleh HP.
 async function loadBahan(strict){try{const r=await api("/rest/v1/kasir_data?select=id,data&coll=eq.bahan&deleted=eq.false&limit=1000");
-  bahan=r.map(x=>x.data).filter(b=>b&&b.id&&b.name).sort((a,b)=>a.name.localeCompare(b.name));store.set("bahan",bahan);renderStok()}catch(e){if(strict)throw e}}
+  bahan=r.map(x=>x.data).filter(b=>b&&b.id&&b.name).sort((a,b)=>a.name.localeCompare(b.name));store.set("bahan",bahan);renderStok();navBadge()}catch(e){if(strict)throw e}}
 // sama dengan packOf di aplikasi kasir: kg / liter boleh berisi 1 atau pecahan per kemasan
 const bigUnit=b=>/^(kg|kilo|kilogram|l|lt|ltr|liter|litre)$/i.test(String(b&&b.unit||"").trim());
 const packOf=b=>{const v=+(b&&b.pack)||0;return v>1||(v>0&&bigUnit(b))?v:0};
@@ -452,17 +457,17 @@ function renderDaily(){const el=$("#daily");if(!el||!person)return;const n=owner
 const app=$("#app");
 const TITLE={catat:"Catat belanja",rekap:"Rekap belanja",stok:"Stok barang"};
 function screen(){const inApp=!!sess&&!!person;
-  $("#swap").hidden=!inApp;$("#nav").hidden=!inApp;document.body.classList.toggle("nav",inApp);$("#ttl").textContent=inApp?TITLE[tab]:"Belanja Batang Garing";
+  $("#swap").hidden=!inApp;$("#acc").hidden=!inApp||person.role!=="owner";$("#nav").hidden=!inApp;document.body.classList.toggle("nav",inApp);$("#ttl").textContent=inApp?TITLE[tab]:"Belanja Batang Garing";
   $("#who").textContent=person?`${person.name} · ${person.role==="owner"?"Pemilik":"Staf"}`:"Batang Garing Coffee";
   document.querySelectorAll("#nav [data-tab]").forEach(b=>b.dataset.tab===tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  if(!sess)return loginView();if(!person)return whoView();if(tab==="stok"){stokView();loadStok();return}if(tab==="rekap")return rekapView();formView()}
+  navBadge();if(!sess)return loginView();if(!person)return whoView();if(sf&&sf.kind==="akses")return aksesView();if(tab==="stok"){stokView();loadStok();return}if(tab==="rekap")return rekapView();formView()}
 // pindah halaman masuk ke riwayat browser, jadi tombol Kembali di HP menutup foto / formulir / halaman, bukan keluar dari aplikasi
 function go(t){if(t===tab&&!sf)return;tab=t;sf=null;history.pushState({tab},"","#"+t);screen();scrollTo(0,0)}
 $("#nav").onclick=e=>{const b=e.target.closest("[data-tab]");if(b){touch();go(b.dataset.tab)}};
 function openView(){const v=$("#view");if(!v.hidden)return;v.hidden=false;document.body.style.overflow="hidden";history.pushState({tab,ov:1},"")}
 function hideView(){const v=$("#view");v.hidden=true;v.innerHTML="";document.body.style.overflow=""}
 function closeView(){hideView();if(history.state&&history.state.ov)history.back()}
-addEventListener("popstate",e=>{const st=e.state||{},t=TITLE[st.tab]?st.tab:"catat";hideView();if(t===tab&&!(sf&&!st.sf))return;tab=t;sf=null;screen();scrollTo(0,0)});
+addEventListener("popstate",e=>{const st=e.state||{},t=TITLE[st.tab]?st.tab:"stok";hideView();if(t===tab&&!(sf&&!st.sf))return;tab=t;sf=null;screen();scrollTo(0,0)});
 function loginView(){
   app.innerHTML=`<section class="card one"><h2>Sambungkan HP ini</h2><p class="hint" style="margin-top:0">Dilakukan <b>sekali oleh pemilik</b>: email dan kata sandi akun cloud kasir (sama dengan aplikasi Monitor). Setelah itu staf cukup masuk dengan nama dan PIN masing-masing.</p>
     <label class="l" for="em">Email</label><input class="f" id="em" type="email" autocomplete="username" value="${esc(store.get("email",""))}">
@@ -471,6 +476,35 @@ function loginView(){
   $("#go").onclick=async()=>{const b=$("#go");b.disabled=true;$("#er").textContent="";
     try{const em=$("#em").value.trim();if(!await auth({email:em,password:$("#pw").value},"password"))throw new Error("Email atau kata sandi salah");store.set("email",em);screen();load()}
     catch(e){$("#er").textContent=/invalid/i.test(e.message)?"Email atau kata sandi salah":"Gagal masuk: "+e.message}b.disabled=false}}
+// ganti kata sandi akun cloud (khusus pemilik). Supabase mengeluarkan semua perangkat lain dari akun; HP ini tetap tersambung.
+// Kata sandi hanya dikirim ke server login, tidak disimpan di HP.
+function openAkses(){if(!isOwner()||(sf&&sf.kind==="akses"))return;touch();history[sf?"replaceState":"pushState"]({tab,sf:1},"");sf={kind:"akses"};screen();scrollTo(0,0)}
+function closeAkses(){sf=null;screen();if(history.state&&history.state.sf)history.back()}
+const pwErr=m=>/different from the old|same_password/i.test(m)?"Kata sandi baru harus berbeda dari yang sekarang":/weak|easy to guess|at least|should contain/i.test(m)?"Kata sandi baru terlalu mudah ditebak. Pakai yang lebih panjang, campur huruf besar, huruf kecil, angka, dan simbol":/rate limit|too many/i.test(m)?"Terlalu sering mencoba. Tunggu beberapa menit":m;
+function aksesView(){
+  if(sf.done){app.innerHTML=`<section class="card one"><h2>Kata sandi sudah diganti</h2><p class="hint" style="margin-top:0">HP ini tetap tersambung. Perangkat lain akan terputus, paling lama sekitar 1 jam. Masukkan kata sandi baru di:</p>
+    <ol class="steps"><li><b>Tablet kasir (dahulukan):</b> Atur → Simpan data di cloud → ketik kata sandi baru → <b>Masuk & sinkron</b>. Sebelum itu kasir tetap bisa jualan, tapi stok dan belanja belum tersambung dengan web.</li><li><b>Aplikasi Monitor</b> di HP pemilik.</li><li><b>HP staf</b> yang memakai web ini: ketik sendiri kata sandinya di halaman Sambungkan HP ini. PIN staf tidak berubah.</li></ol>
+    <button class="btn p" id="aX">Selesai</button></section>`;$("#aX").onclick=closeAkses;return}
+  const inp=(id,l,ac)=>`<label class="l" for="${id}">${l}</label><input class="f" id="${id}" type="password" autocomplete="${ac}" autocapitalize="off" spellcheck="false">`;
+  app.innerHTML=`<form class="card one" id="aF"><h2>Ganti kata sandi akses</h2><p class="hint" style="margin-top:0">Ini kata sandi akun cloud, dipakai untuk menyambungkan web ini, Monitor, dan tablet kasir. Setelah diganti, perangkat lain perlu masuk lagi dengan kata sandi baru.</p>
+    <label class="l" for="aE">Email akun cloud</label><input class="f" id="aE" type="email" autocomplete="username" value="${esc(store.get("email",""))}">
+    ${inp("aO","Kata sandi sekarang","current-password")}${inp("aN",`Kata sandi baru <span class="lc">(min. 8 karakter, huruf dan angka)</span>`,"new-password")}${inp("aR","Ulangi kata sandi baru","new-password")}
+    <label class="hint" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="aS" style="width:20px;height:20px">Tampilkan kata sandi</label>
+    <p class="err" id="er" role="alert"></p><div class="seg"><button type="button" class="btn g" id="aX" style="text-align:center">Batal</button><button class="btn p" id="aGo" style="text-align:center">Simpan</button></div>
+    <p class="hint">Mau ganti <b>PIN</b> staf atau pemilik? Di tablet kasir: Atur → Pengguna & keamanan → <b>Ganti PIN</b>. PIN baru otomatis berlaku di web ini.</p></form>`;
+  $("#aX").onclick=closeAkses;$("#aS").onchange=e=>["aO","aN","aR"].forEach(i=>$("#"+i).type=e.target.checked?"text":"password");
+  $("#aF").onsubmit=async e=>{e.preventDefault();const b=$("#aGo"),er=$("#er"),email=$("#aE").value.trim(),old=$("#aO").value,pw=$("#aN").value,err=t=>er.textContent=t;if(b.disabled)return;err("");touch();
+    if(!email||!old)return err("Isi email dan kata sandi sekarang");
+    if(pw.length<8||!/[a-z]/i.test(pw)||!/\d/.test(pw))return err("Kata sandi baru minimal 8 karakter, berisi huruf dan angka");
+    if(new TextEncoder().encode(pw).length>72)return err("Kata sandi baru terlalu panjang (maks 72 karakter)");
+    if(pw!==$("#aR").value)return err("Kedua kata sandi baru tidak sama");if(pw===old)return err("Kata sandi baru harus berbeda dari yang sekarang");
+    b.disabled=true;let sent=false;
+    try{if(refP)await refP;const own=jwtSub(sess&&sess.access_token),s=await api("/auth/v1/token?grant_type=password",{method:"POST",anon:true,body:JSON.stringify({email,password:old})},false);
+      if(!s||!s.access_token)throw new Error("Gagal masuk");if(own&&jwtSub(s.access_token)!==own)throw new Error("Email ini bukan akun cloud yang tersambung di HP ini");
+      sess={access_token:s.access_token,refresh_token:s.refresh_token};store.set("session",sess);store.set("email",email);
+      sent=true;await api("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:pw,current_password:old})},false);
+      if(sf&&sf.kind==="akses"){sf.done=true;screen();scrollTo(0,0)}else toast("Kata sandi sudah diganti")}
+    catch(x){b.disabled=false;err(!x.status&&sent?"Sinyal putus saat menyimpan. Coba sekali lagi. Kalau kata sandi sekarang ditolak, berarti yang baru sudah berlaku.":!x.status&&/fetch|network|load failed/i.test(x.message)?"Tidak ada sinyal. Coba lagi":/invalid.*credentials/i.test(x.message)?"Email atau kata sandi sekarang salah":pwErr(x.message))}}}
 async function whoView(){
   app.innerHTML=`<section class="card one"><h2>Masuk staf</h2><p class="hint" style="margin-top:0">Pilih nama Anda lalu ketik PIN kasir. Nama Anda tercatat di setiap belanja dan ikut ke laporan.</p><div class="users" id="us"><p class="hint">Memuat daftar staf…</p></div></section><button class="link one" id="out" style="text-align:center">Putuskan HP ini dari akun cloud</button>`;
   $("#out").onclick=()=>{sess=null;store.set("session",null);store.set("cache",null);exps=[];audExps=[];audTrx=[];audOk=false;audFrom=Infinity;loadTk++;loading=false;month=0;f=blank();lastWarn=null;reqs=[];mv.clear();mvLast="";stokAt=0;screen()};
@@ -667,7 +701,8 @@ const hari=t=>{const k=audDay(t);return k===audDay(Date.now())?"Hari ini":k===au
 // karena tablet terus memotongnya setiap ada penjualan dan salah satu angka bisa tertimpa. Isian dari sini dikirim sebagai catatan
 // coll "stokreq" {kind: in|waste|count|awal, b, q | real+sealed, time, by…}; tablet kasir memprosesnya saat sinkron (webStokApply di src/app.html),
 // mengubah stok + riwayatnya, lalu menandai st:"ok" / "tolak".
-let tab=TITLE[location.hash.slice(1)]?location.hash.slice(1):"catat",reqs=[],sPend=store.get("stokPend",[]),mv=new Map(),mvLast="",stokAt=0,stokErr="",stokBusy=false,sf=null,sOpen="",sq={q:"",flt:"all",per:1};
+// web ini terutama untuk memantau bahan yang kosong, jadi dibuka di halaman Stok
+let tab=TITLE[location.hash.slice(1)]?location.hash.slice(1):"stok",reqs=[],sPend=store.get("stokPend",[]),mv=new Map(),mvLast="",stokAt=0,stokErr="",stokBusy=false,sf=null,sOpen="",sq={q:"",flt:"all",per:1};
 const FLOW=28,HR=864e5,r3=n=>Math.round(n*1000)/1000,isOwner=()=>!!person&&person.role==="owner";
 const isLow=b=>(+b.stock||0)<=(+b.min||0),bDiv=b=>b.div||"Kafe";
 const sealedOf=b=>{const p=packOf(b);if(!p)return 0;const max=Math.floor(Math.max(0,+b.stock||0)/p+1e-9);return Math.max(0,Math.min(b.sealed??max,max))};
@@ -677,7 +712,7 @@ const isKopi=b=>bDiv(b)==="Kafe"&&/^(g|gr|gram|grams|kg)$/i.test(String(b.unit||
 const dayStart=(n=0)=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate()-n)};
 async function loadStok(){if(!sess||!person||stokBusy)return;stokBusy=true;
   try{const q=encodeURIComponent,from=dayStart(FLOW-1).toISOString(),sel="select=id,deleted,updated_at,b:data->>bahan,q:data->>qty,ty:data->>type,t:data->>time,n:data->>note,by:data->>by,ref:data->>ref";
-    await loadBahan(true);const rq=await api("/rest/v1/kasir_data?select=id,data&coll=eq.stokreq&deleted=eq.false&order=updated_at.desc&limit=200");reqs=rq.map(r=>({...r.data,id:r.id}));renderStokList();
+    await loadBahan(true);const rq=await api("/rest/v1/kasir_data?select=id,data&coll=in.(stokreq,stokedit)&deleted=eq.false&order=updated_at.desc&limit=200");reqs=rq.map(r=>({...r.data,id:r.id}));renderStokList();
     // riwayat 28 hari diambil sekali, sesudahnya hanya yang baru berubah
     const rows=await rowsAll(`/rest/v1/kasir_data?${sel}&coll=eq.moves&`+(mvLast?`updated_at=gt.${q(new Date(Date.parse(mvLast)-15000).toISOString())}`:`deleted=eq.false&data->>time=gte.${q(from)}`)+"&order=updated_at,id");
     rows.forEach(r=>{if(r.updated_at>mvLast)mvLast=r.updated_at;if(r.deleted||!r.b)mv.delete(r.id);else if(r.t>=from)mv.set(r.id,{...r,q:+r.q||0})});
@@ -686,8 +721,9 @@ async function loadStok(){if(!sess||!person||stokBusy)return;stokBusy=true;
   stokBusy=false;renderStokList()}
 async function stokFlush(){if(!sPend.length||!sess||!navigator.onLine)return;const part=sPend.slice();
   try{await upsert(part);const ids=new Set(part.map(r=>r.id));sPend=sPend.filter(r=>!ids.has(r.id));store.set("stokPend",sPend);ping();loadStok()}catch(e){}}
-const waiting=()=>{const m=new Map();reqs.filter(r=>!r.st).forEach(r=>m.set(r.id,r));sPend.filter(r=>r.coll==="stokreq").forEach(r=>m.set(r.id,{...r.data,id:r.id,_p:1}));return[...m.values()].sort((a,b)=>String(a.time).localeCompare(String(b.time)))};
-const reqTxt=r=>r.kind==="count"?`hitung stok: jadi ${fq(r.real)} ${r.unit}`:r.kind==="waste"?`−${fq(r.q)} ${r.unit} terbuang`:`+${r.packs?fq(r.packs)+" kemasan ("+fq(r.q)+" "+r.unit+")":fq(r.q)+" "+r.unit}`;
+const waiting=()=>{const m=new Map();reqs.filter(r=>!r.st).forEach(r=>m.set(r.id,r));sPend.filter(r=>r.coll!=="bahan").forEach(r=>m.set(r.id,{...r.data,id:r.id,_p:1}));return[...m.values()].sort((a,b)=>String(a.time).localeCompare(String(b.time)))};
+const SETL={name:v=>`nama jadi ${v}`,unit:v=>`satuan ${v}`,pack:(v,s,r)=>`isi kemasan ${fq(v)} ${s.unit||r.unit}`,packPrice:v=>`harga ${rp(v)}`,min:(v,s,r)=>`batas menipis ${fq(v)} ${s.unit||r.unit}`,div:v=>`bagian ${v}`};
+const reqTxt=r=>r.kind==="hapus"?"hapus barang":r.kind==="edit"?"ubah "+Object.entries(r.set||{}).map(([k,v])=>SETL[k]?SETL[k](v,r.set,r):k).join(", "):r.kind==="count"?`hitung stok: jadi ${fq(r.real)} ${r.unit}`:r.kind==="waste"?`−${fq(r.q)} ${r.unit} terbuang`:`+${r.packs?fq(r.packs)+" kemasan ("+fq(r.q)+" "+r.unit+")":fq(r.q)+" "+r.unit}`;
 // masuk/keluar satu bahan; rumus pemakaian sama dengan stockFlow di aplikasi kasir
 function flows(){const by={},cancel=new Set(),all=[...mv.values()];all.forEach(m=>{if(m.ty==="Batal belanja"&&m.ref)cancel.add(m.ref)});
   const from=+dayStart(sq.per-1);all.forEach(m=>{const o=by[m.b]=by[m.b]||{in:0,out:0,out28:0,first:Infinity,list:[]},t=Date.parse(m.t);o.list.push(m);o.first=Math.min(o.first,t);
@@ -700,9 +736,9 @@ function flows(){const by={},cancel=new Set(),all=[...mv.values()];all.forEach(m
 // batang stok: penuh = 3x batas menipis
 const lvl=b=>{const s=Math.max(0,+b.stock||0),m=+b.min||0;return Math.round(m?Math.min(1,s/(m*3))*100:s?100:0)};
 const daysTxt=d=>d===Infinity?"":d<1?"kurang dari 1 hari":d<60?`± ${Math.floor(d)} hari`:"lebih dari 2 bulan";
-const stat=b=>(+b.stock||0)<=0?["out","Habis"]:isLow(b)?["low","Menipis"]:["ok","Aman"];
-function stokView(){if(sf)return stokForm();
-  app.innerHTML=`<div class="cols side"><div class="stack"><section class="card" id="sSum"></section><div id="sWait"></div></div>
+const stat=b=>(+b.stock||0)<=0?["out","Kosong"]:isLow(b)?["low","Menipis"]:["ok","Aman"];
+function stokView(){if(sf&&sf.kind==="akses")return;if(sf)return stokForm();
+  app.innerHTML=`<div class="cols side"><div class="stack"><section class="card" id="sAlert"></section><section class="card" id="sSum"></section><div id="sWait"></div></div>
   <section class="card"><input class="f" id="sQ" type="search" placeholder="Cari barang" aria-label="Cari barang" autocomplete="off" value="${esc(sq.q)}">
     <div class="chips x" id="sF" style="margin-top:9px"></div>
     <div class="perrow"><small>Masuk dan keluar selama</small><div class="seg3" id="sPer">${[[1,"Hari ini"],[7,"7 hari"],[28,"28 hari"]].map(([n,l])=>`<button data-per="${n}">${l}</button>`).join("")}</div></div>
@@ -711,15 +747,24 @@ function stokView(){if(sf)return stokForm();
   $("#sPer").onclick=e=>{const b=e.target.closest("[data-per]");if(b){sq.per=+b.dataset.per;renderStokList()}};
   $("#sF").onclick=e=>{const b=e.target.closest("[data-flt]");if(b){sq.flt=b.dataset.flt;renderStokList()}};
   $("#sWa").onclick=()=>{if(!bahan.length)return toast("Belum ada barang stok");const n=ownerWa(),u=`https://wa.me/${n}?text=${encodeURIComponent(stokText())}`,w=window.open(u,"_blank");if(w)w.opener=null;else location.href=u};
+  $("#sAlert").onclick=e=>{const r=e.target.closest("[data-jump]"),a=e.target.closest("[data-allf]");if(a){sq.flt=a.dataset.allf;sq.q=$("#sQ").value="";renderStokList();$("#sF").scrollIntoView({block:"center"})}
+    if(r){sOpen=r.dataset.jump;sq.flt="all";sq.q=$("#sQ").value="";renderStokList();const el=[...document.querySelectorAll("[data-row]")].find(x=>x.dataset.row===sOpen);if(el)el.scrollIntoView({block:"center"})}};
   $("#sSum").onclick=e=>{const b=e.target.closest("[data-sf]");if(b)openSf(b.dataset.sf)};
   $("#sWait").onclick=e=>{const b=e.target.closest("[data-cx]");if(b)cancelReq(b)};
   $("#sList").onclick=e=>{const a=e.target.closest("[data-act]"),r=e.target.closest("[data-row]");if(a)return openSf(a.dataset.act,a.dataset.b);if(r){sOpen=sOpen===r.dataset.row?"":r.dataset.row;renderStokList()}};
   renderStokList()}
+// jumlah barang kosong di tombol Stok, terlihat dari halaman mana pun
+function navBadge(){const n=bahan.filter(b=>stat(b)[0]==="out").length,el=$("#navN");el.hidden=!n;el.textContent=n>99?"99+":n;el.setAttribute("aria-label",n+" barang kosong")}
+// kartu paling atas: barang yang kosong, lalu yang menipis
+function alertHtml(fl){const out=bahan.filter(b=>stat(b)[0]==="out"),low=bahan.filter(b=>stat(b)[0]==="low"),MAX=8;
+  const grp=(L,t,c)=>!L.length?"":`<h2 class="${c}">${t} <span class="num">${L.length}</span></h2><div class="al ${c}">${L.slice(0,MAX).map(b=>{const buy=fl(b).buy;return`<button data-jump="${esc(b.id)}"><b>${esc(b.name)}</b><span class="num">${c==="out"?"":`sisa ${fq(b.stock)} ${esc(b.unit)}`}${buy?`${c==="out"?"":" · "}beli ${esc(buy)}`:""}</span></button>`}).join("")}</div>${L.length>MAX?`<button class="link" data-allf="${c}">Lihat ${L.length-MAX} lainnya ›</button>`:""}`;
+  return out.length||low.length?grp(out,"Barang kosong","out")+grp(low,"Menipis","low"):`<h2 class="okh">Tidak ada barang kosong</h2><p class="hint" style="margin:0">Semua ${bahan.length} barang masih di atas batas menipis.</p>`}
 function renderStokList(){const box=$("#sList");if(!box)return;const fl=flows(),W=waiting(),low=bahan.filter(isLow),divs=[...new Set(bahan.map(bDiv))];
+  $("#sAlert").hidden=!bahan.length;$("#sAlert").innerHTML=alertHtml(fl);navBadge();
   const val=bahan.reduce((a,b)=>a+Math.max(0,+b.stock||0)*(+b.cost||0),0);
   $("#sSum").innerHTML=`<div class="tot" style="margin-bottom:4px"><h2 style="margin:0">Stok sekarang</h2><small class="hint" style="margin:0">${stokAt?`diperbarui ${new Date(stokAt).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}`:stokErr?"":"memuat…"}</small></div>
     <p class="hint" style="margin:0 0 12px">Sama dengan stok di aplikasi kasir, dan berkurang otomatis setiap menu terjual.</p>
-    <div class="bagsum ${isOwner()?"":"b2"}"><div><small>Jumlah barang</small><b class="num">${bahan.length}</b></div><div><small>Menipis atau habis</small><b class="num"${low.length?' style="color:var(--bad)"':""}>${low.length}</b></div>${isOwner()?`<div class="w"><small>Nilai stok</small><b class="num">${rp(val)}</b></div>`:""}</div>
+    <div class="bagsum ${isOwner()?"":"b2"}"><div><small>Jumlah barang</small><b class="num">${bahan.length}</b></div><div><small>Menipis atau kosong</small><b class="num"${low.length?' style="color:var(--bad)"':""}>${low.length}</b></div>${isOwner()?`<div class="w"><small>Nilai stok</small><b class="num">${rp(val)}</b></div>`:""}</div>
     ${stokErr?`<p class="err" style="margin:0 0 10px">Gagal memuat: ${esc(stokErr)}. Angka di bawah adalah yang terakhir tersimpan di HP ini.</p>`:""}
     <div class="sbtn">${bahan.length?`<button class="btn p" data-sf="in">+ Isi stok</button>`:""}${isOwner()?`<button class="btn g" data-sf="new">+ Barang baru</button>`:""}</div>`;
   const old=W.some(r=>!r._p&&Date.now()-Date.parse(r.time)>5*6e4),rej=reqs.filter(r=>r.st==="tolak"&&Date.now()-Date.parse(r.doneAt)<2*HR);
@@ -727,7 +772,7 @@ function renderStokList(){const box=$("#sList");if(!box)return;const fl=flows(),
     <div class="list">${W.map(r=>`<div class="it"><b>${esc(r.name)}</b><span class="r"><button data-cx="${esc(r.id)}">Batalkan</button></span><small>${esc(reqTxt(r))} · 👤 ${esc(r.by)}${r._p?" · belum terkirim (sinyal lemah)":""}</small></div>`).join("")}</div></section>`:"")+
     rej.map(r=>`<div class="warn" style="margin:${W.length?"14px":"0"} 0 0"><b>${esc(r.name)}: ${esc(reqTxt(r))} tidak diproses.</b> ${esc(r.why||"")}</div>`).join("");
   $("#sWait").hidden=!W.length&&!rej.length;
-  const F=[["all","Semua"],["low",`Perlu dibeli ${bahan.filter(b=>isLow(b)||fl(b).buy).length}`],...(bahan.some(b=>stat(b)[0]==="out")?[["out",`Habis ${bahan.filter(b=>stat(b)[0]==="out").length}`]]:[]),...(divs.length>1?divs.map(d=>[d,d]):[])];if(!F.some(x=>x[0]===sq.flt))sq.flt="all";
+  const F=[["all","Semua"],["low",`Perlu dibeli ${bahan.filter(b=>isLow(b)||fl(b).buy).length}`],...(bahan.some(b=>stat(b)[0]==="out")?[["out",`Kosong ${bahan.filter(b=>stat(b)[0]==="out").length}`]]:[]),...(divs.length>1?divs.map(d=>[d,d]):[])];if(!F.some(x=>x[0]===sq.flt))sq.flt="all";
   $("#sF").innerHTML=F.map(([k,l])=>`<button class="chip sm" data-flt="${esc(k)}" aria-pressed="${sq.flt===k}">${esc(l)}</button>`).join("");
   document.querySelectorAll("#sPer [data-per]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.per===sq.per));
   const t=sq.q.toLowerCase().trim(),L=bahan.map(b=>({b,f:fl(b)})).filter(({b,f})=>(!t||b.name.toLowerCase().includes(t))&&(sq.flt==="all"||(sq.flt==="low"?isLow(b)||!!f.buy:sq.flt==="out"?stat(b)[0]==="out":bDiv(b)===sq.flt)));
@@ -737,7 +782,7 @@ function renderStokList(){const box=$("#sList");if(!box)return;const fl=flows(),
       <span class="lvl ${sc}" aria-hidden="true"><u style="width:${lvl(b)}%"></u></span>
       <small class="fl2"><span class="num">Masuk <b>${fq(f.in)}</b></span><span class="num">Keluar <b>${fq(f.out)}</b></span>${f.days!==Infinity&&b.stock>0?`<span>cukup ${daysTxt(f.days)}</span>`:""}${f.buy?`<span class="buy">Beli ${esc(f.buy)}</span>`:""}</small>
       ${w.length?`<small class="wt">⏳ ${w.map(r=>esc(reqTxt(r))).join(", ")}</small>`:""}</button>
-      ${op?`<div class="skb"><div class="acts3"><button data-act="in" data-b="${esc(b.id)}">+ Masuk</button><button data-act="waste" data-b="${esc(b.id)}">Terbuang</button>${isOwner()&&!isKopi(b)?`<button data-act="count" data-b="${esc(b.id)}">Hitung ulang</button>`:""}</div>
+      ${op?`<div class="skb"><div class="acts3"><button data-act="in" data-b="${esc(b.id)}">+ Masuk</button><button data-act="waste" data-b="${esc(b.id)}">Terbuang</button>${isOwner()&&!isKopi(b)?`<button data-act="count" data-b="${esc(b.id)}">Hitung ulang</button>`:""}${isOwner()?`<button data-act="edit" data-b="${esc(b.id)}">Ubah</button>`:""}</div>
         <p class="hint">${f.avg?`Rata-rata keluar ${fq(f.avg)} ${u} per hari. `:""}Batas menipis ${fq(b.min)} ${u}${packOf(b)?`, isi 1 kemasan ${fq(b.pack)} ${u}`:""}.${isKopi(b)?" Sisa biji kopi ditimbang di tablet saat tutup shift.":""}</p>
         <div class="hist">${f.list.sort((x,y)=>String(y.t).localeCompare(String(x.t))).slice(0,12).map(m=>`<div><span>${esc(m.ty)}<small>${new Date(m.t).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${m.by?" · "+esc(m.by):""}${m.n?" · "+esc(m.n):""}</small></span><b class="num ${m.q<0?"mn":"pls"}">${m.q>0?"+":""}${fq(m.q)}</b></div>`).join("")||`<p class="hint">Belum ada riwayat 28 hari terakhir.</p>`}</div></div>`:""}</div>`}).join("")
     ||`<p class="hint" style="margin-top:14px">${bahan.length?(sq.flt==="low"&&!t?"Tidak ada barang yang perlu dibeli sekarang.":"Tidak ada barang yang cocok."):isOwner()?"Belum ada barang stok. Ketuk <b>+ Barang baru</b>, misalnya Susu UHT (ml) atau Cup 16 oz (pcs).":"Belum ada barang stok. Minta pemilik menambahkan barang."}</p>`}
@@ -748,28 +793,28 @@ function stokText(){const fl=flows(),d=new Date(),L=bahan.map(b=>({b,f:fl(b)})),
     ...(waiting().length?["",`_${waiting().length} isian stok masih menunggu tablet kasir._`]:[]),"",`Dikirim oleh: ${person.name}${person.sid?" (ID "+person.sid+")":""}`].join("\n")}
 async function cancelReq(btn){const id=btn.dataset.cx;if(!btn.dataset.sure){btn.dataset.sure=1;btn.textContent="Yakin batalkan?";return}touch();
   if(sPend.some(r=>r.id===id)){sPend=sPend.filter(r=>r.id!==id);store.set("stokPend",sPend);renderStokList();return toast("Dibatalkan")}
-  try{const r=await api(`/rest/v1/kasir_data?coll=eq.stokreq&id=eq.${encodeURIComponent(id)}&data->>st=is.null`,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({deleted:true})});
+  try{const r=await api(`/rest/v1/kasir_data?coll=in.(stokreq,stokedit)&id=eq.${encodeURIComponent(id)}&data->>st=is.null`,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({deleted:true})});
     toast(r&&r.length?"Dibatalkan":"Sudah telanjur diproses tablet kasir");loadStok()}catch(e){toast("Gagal membatalkan: "+e.message)}}
 function openSf(kind,b){touch();history.pushState({tab,sf:1},"");sf={kind,b:b||"",q:"",s:"",o:"",note:"",buy:true};stokForm();scrollTo(0,0)}
 function closeSf(){sf=null;stokView();if(history.state&&history.state.sf)history.back()}
 async function sendStok(rows,msg){try{await upsert(rows);ping();toast(msg)}
   catch(e){if(sessLost(e))throw e;sPend.push(...rows);store.set("stokPend",sPend);toast("Disimpan di HP, dikirim saat online")}
-  rows.forEach(r=>{if(r.coll==="stokreq"&&!sPend.some(x=>x.id===r.id))reqs.unshift({...r.data,id:r.id})});
+  rows.forEach(r=>{if(r.coll!=="bahan"&&!sPend.some(x=>x.id===r.id))reqs.unshift({...r.data,id:r.id})});
   closeSf();[6000,20000,40000].forEach(t=>setTimeout(()=>{if(tab==="stok"&&person)loadStok()},t))}
-const reqRow=(kind,b,o)=>({coll:"stokreq",id:uid(),data:{kind,b:b.id,name:b.name,unit:b.unit,time:new Date().toISOString(),by:person.name,byId:person.id,staffId:person.sid,via:"web",...o},deleted:false});
-function stokForm(){const k=sf.kind;if(k==="new")return barangForm();
+const reqRow=(kind,b,o,coll="stokreq")=>({coll,id:uid(),data:{kind,b:b.id,name:b.name,unit:b.unit,time:new Date().toISOString(),by:person.name,byId:person.id,staffId:person.sid,via:"web",...o},deleted:false});
+function stokForm(){const k=sf.kind;if(k==="new"||k==="edit")return barangForm();
   const b=bahan.find(x=>x.id===sf.b),p=packOf(b),u=b?esc(b.unit):"",T={in:"Isi stok masuk",waste:"Catat terbuang",count:"Hitung ulang stok"}[k];
   const qty=(id,l)=>`<label class="l" for="${id}">${l}</label><input class="f num" id="${id}" inputmode="decimal" autocomplete="off" placeholder="0">`;
   app.innerHTML=`<section class="card one"><h2>${T}</h2>
     <label class="l" for="fB">Barang</label><select class="f" id="fB"><option value="">Pilih barang</option>${bahan.filter(x=>k!=="count"||!isKopi(x)).map(x=>`<option value="${esc(x.id)}" ${x.id===sf.b?"selected":""}>${esc(x.name)} (sisa ${fq(x.stock)} ${esc(x.unit)})</option>`).join("")}</select>
     ${!b?"":k==="count"?`<p class="hint">Hitung yang benar-benar ada sekarang. Menurut sistem: <b>${fq(b.stock)} ${u}</b>${p?` (${esc(splitTxt(b))})`:""}.</p>${p?qty("fS",`Kemasan utuh <span class="lc">(isi ${fq(p)} ${u})</span>`)+qty("fO",`Sisa yang terbuka (${u})`)+`<div class="quick">${[[0,"Habis"],[.25,"¼"],[.5,"½"],[.75,"¾"]].map(([f,l])=>`<button class="chip sm" data-fr="${f}">${l}</button>`).join("")}</div>`:qty("fQ",`Jumlah sebenarnya (${u})`)}`:
-      k==="in"&&p?qty("fQ",`Jumlah kemasan <span class="lc">(1 kemasan = ${fq(p)} ${u})</span>`):qty("fQ",`Jumlah (${u})`)}
+      k==="in"&&p?`<label class="l">Diisi dalam</label><div class="chips" id="fBy"><button class="chip sm" data-by="1" aria-pressed="${!sf.loose}">Kemasan</button><button class="chip sm" data-by="0" aria-pressed="${!!sf.loose}">${u}</button></div>`+qty("fQ",sf.loose?`Jumlah (${u})`:`Jumlah kemasan <span class="lc">(1 kemasan = ${fq(p)} ${u})</span>`):qty("fQ",`Jumlah (${u})`)}
     ${b&&k==="in"?`<label class="l">Asal barang</label><div class="seg" id="fBuy"><button data-buy="1">Baru dibeli<small>Lanjut isi harga di Belanja</small></button><button data-buy="0">Tanpa belanja<small>Kiriman, atau belanjanya sudah dicatat</small></button></div>`:""}
     ${b?`<div id="fNb"><label class="l" for="fN">Keterangan${k==="waste"?"":` <span class="lc">(boleh kosong)</span>`}</label><input class="f" id="fN" autocomplete="off" placeholder="${k==="waste"?"mis. susu basi, cup sobek, tumpah":k==="count"?"mis. hitung akhir minggu":"mis. kiriman pemasok"}" value="${esc(sf.note)}"></div>`:""}
     <p class="hint" id="fH"></p><p class="err" id="er"></p>
     <div class="seg"><button class="btn g" id="fX" style="text-align:center">Batal</button><button class="btn p" id="fGo" style="text-align:center"></button></div></section>`;
-  $("#fX").onclick=closeSf;$("#fB").onchange=e=>{sf.b=e.target.value;stokForm()};
-  const val=()=>{if(!b)return null;if(k==="count"&&p){const s=$("#fS").value.trim(),o=$("#fO").value.trim();return s===""&&o===""?null:r3(Math.floor(num(s))*p+num(o))}const v=$("#fQ").value.trim();return v===""?null:r3(num(v)*(k==="in"&&p?p:1))};
+  $("#fX").onclick=closeSf;$("#fB").onchange=e=>{sf.b=e.target.value;sf.loose=false;stokForm()};if($("#fBy"))$("#fBy").onclick=e=>{const x=e.target.closest("[data-by]");if(x){sf.loose=x.dataset.by==="0";stokForm()}};
+  const val=()=>{if(!b)return null;if(k==="count"&&p){const s=$("#fS").value.trim(),o=$("#fO").value.trim();return s===""&&o===""?null:r3(Math.floor(num(s))*p+num(o))}const v=$("#fQ").value.trim();return v===""?null:r3(num(v)*(k==="in"&&p&&!sf.loose?p:1))};
   const upd=()=>{const v=val();$("#fGo").textContent=k==="in"&&sf.buy&&b?"Lanjut isi harga":"Simpan";if($("#fBuy")){$("#fBuy").querySelectorAll("[data-buy]").forEach(x=>x.setAttribute("aria-pressed",(x.dataset.buy==="1")===sf.buy));$("#fNb").hidden=sf.buy}
     if(!b||v==null){$("#fH").textContent="";return}const s=+b.stock||0,d=r3(v-s);
     $("#fH").innerHTML=k==="count"?`Total <b>${fq(v)} ${u}</b>, selisih <b>${d>0?"+":""}${fq(d)} ${u}</b> dari sistem.`:`Stok ${esc(b.name)}: ${fq(s)} menjadi <b>${fq(r3(k==="in"?s+v:s-v))} ${u}</b>.`};
@@ -779,29 +824,52 @@ function stokForm(){const k=sf.kind;if(k==="new")return barangForm();
   $("#fGo").onclick=async()=>{const er=$("#er"),v=val(),note=sf.note.trim();er.textContent="";touch();
     if(!b)return er.textContent="Pilih barangnya dulu";if(v==null||(k!=="count"&&!v))return er.textContent=k==="count"?"Isi jumlah yang ada (boleh 0)":"Isi jumlahnya dulu";
     if(k==="waste"&&!note)return er.textContent="Tulis alasannya, supaya jelas di riwayat";if(k==="waste"&&v>Math.max(0,+b.stock||0))return er.textContent=`Lebih banyak dari stok yang ada (${fq(b.stock)} ${b.unit})`;
-    if(k==="in"&&sf.buy){f={...f,item:b.name,cat:"",grp:"",sb:b.id,sq:$("#fQ").value.trim(),sbAuto:false};tab="catat";sf=null;history.replaceState({tab},"","#catat");screen();scrollTo(0,0);$("#amt").focus();return}
-    const o=k==="count"?{real:v,...(p?{sealed:Math.floor(num($("#fS").value))}:{})}:{q:v,...(k==="in"&&p?{packs:num($("#fQ").value)}:{})};
+    if(k==="in"&&sf.buy){f={...f,item:b.name,cat:"",grp:"",sb:b.id,sq:p&&sf.loose?String(+(v/p).toFixed(6)).replace(".",","):$("#fQ").value.trim(),sbAuto:false};tab="catat";sf=null;history.replaceState({tab},"","#catat");screen();scrollTo(0,0);$("#amt").focus();return}
+    const o=k==="count"?{real:v,...(p?{sealed:Math.floor(num($("#fS").value))}:{})}:{q:v,...(k==="in"&&p&&!sf.loose?{packs:num($("#fQ").value)}:{})};
     $("#fGo").disabled=true;try{await sendStok([reqRow(k,b,{...o,note})],`${b.name}: terkirim ke kasir`)}catch(e){$("#fGo").disabled=false;er.textContent="Sesi habis, silakan masuk lagi"}}}
-// barang baru (hanya pemilik): catatan baru di coll "bahan" dengan stok 0, lalu stok awalnya lewat stokreq supaya tercatat di riwayat
+// barang stok (hanya pemilik). Baru: catatan baru di coll "bahan" dengan stok 0, lalu stok awalnya lewat stokreq supaya tercatat di riwayat.
+// Ubah / hapus: dikirim sebagai coll "stokedit" {kind: edit|hapus, b, set:{hanya yang berubah}} dan diterapkan tablet kasir (webBarangApply di src/app.html).
+const UNITS=["gram","ml","pcs","kg","liter","butir","lembar","sachet","botol","dus","pak","ikat"],UKUR=/^(g|gr|gram|grams|kg|kilo|kilogram|ml|cc|l|lt|ltr|liter|litre)$/i;
+// menu yang resepnya memakai barang ini (dicek juga oleh tablet saat memproses)
+async function usedIn(id){try{const r=await rowsAll("/rest/v1/kasir_data?select=id,n:data->>name,r:data->recipe&coll=eq.menu&deleted=eq.false&order=id");return r.filter(m=>(m.r||[]).some(x=>x.b===id)).map(m=>m.n||"?")}catch(e){return null}}
+const menuTxt=u=>u.slice(0,4).join(", ")+(u.length>4?` dan ${u.length-4} menu lain`:"");
 function barangForm(){
-  const I=(id,l,ph,mode)=>`<label class="l" for="${id}">${l}</label><input class="f" id="${id}" autocomplete="off" placeholder="${ph}"${mode?` inputmode="${mode}"`:""}>`;
-  app.innerHTML=`<section class="card one"><h2>Tambah barang baru</h2>${I("nN","Nama barang","mis. Susu UHT")}
-    <label class="l" for="nU">Satuan</label><select class="f" id="nU">${["gram","ml","pcs","kg","liter","butir","lembar","sachet"].map(x=>`<option>${x}</option>`).join("")}</select>
-    ${I("nP",`Isi 1 kemasan (<span class="bu"></span>)`,"mis. 1000","decimal")}${I("nH","Harga beli 1 kemasan (Rp)","mis. 180.000","numeric")}
-    ${I("nS",`Stok sekarang (<span class="bu"></span>)`,"mis. 2000","decimal")}${I("nM",`Batas menipis (<span class="bu"></span>)`,"mis. 300","decimal")}
-    <label class="l" for="nD">Bagian</label><select class="f" id="nD"><option>Kafe</option><option>Ice Cream</option></select>
-    <p class="hint">Supaya stoknya berkurang otomatis saat menu terjual, masukkan barang ini ke resep menu di aplikasi kasir (Menu, lalu Ubah).</p>
-    <p class="err" id="er"></p><div class="seg"><button class="btn g" id="fX" style="text-align:center">Batal</button><button class="btn p" id="fGo" style="text-align:center">Simpan</button></div></section>`;
-  const uu=()=>app.querySelectorAll(".bu").forEach(x=>x.textContent=$("#nU").value);$("#nU").onchange=uu;uu();$("#fX").onclick=closeSf;$("#nN").focus();
+  const old=sf.kind==="edit"?bahan.find(x=>x.id===sf.b):null,o=old||{unit:"gram",div:"Kafe"},id=n=>String(+n||"").replace(".",",");
+  if(sf.kind==="edit"&&!old)return closeSf();
+  const I=(k,l,ph,mode,v)=>`<label class="l" for="${k}">${l}</label><input class="f" id="${k}" autocomplete="off" placeholder="${ph}"${mode?` inputmode="${mode}"`:""} value="${esc(v||"")}">`,opt=`<span class="lc">(boleh kosong)</span>`;
+  app.innerHTML=`<section class="card one"><h2>${old?"Ubah barang":"Tambah barang baru"}</h2>${I("nN","Nama barang","mis. Susu UHT","",o.name)}${o.menu?`<p class="hint">Barang ini terhubung ke satu menu, jadi namanya diubah lewat Menu di aplikasi kasir.</p>`:""}
+    <label class="l" for="nU">Satuan <span class="lc">(pilih atau ketik sendiri)</span></label><input class="f" id="nU" autocomplete="off" maxlength="12" value="${esc(o.unit)}"><div class="quick" id="nUq">${UNITS.map(x=>`<button type="button" class="chip sm" data-u="${x}">${x}</button>`).join("")}</div>
+    ${I("nP",`Isi 1 kemasan dalam <span class="bu"></span> ${opt}`,"mis. 1000","decimal",id(o.pack))}${I("nH",`Harga beli 1 kemasan (Rp) ${opt}`,"mis. 180.000","numeric",o.packPrice?(+o.packPrice).toLocaleString("id-ID"):"")}
+    <p class="hint">Tanpa harga, nilai stok dan modal (HPP) barang ini dihitung Rp0.</p>
+    ${old?"":I("nS",`Stok sekarang (<span class="bu"></span>)`,"mis. 2000","decimal")}${I("nM",`Batas menipis (<span class="bu"></span>)`,"mis. 300","decimal",id(o.min))}
+    <label class="l" for="nD">Bagian</label><select class="f" id="nD">${["Kafe","Ice Cream"].map(d=>`<option ${d===bDiv(o)?"selected":""}>${d}</option>`).join("")}</select>
+    <p class="hint">${old?`Jumlah stok (${fq(o.stock)} ${esc(o.unit)}) diubah lewat Masuk, Terbuang, atau ${isKopi(old)?"Timbang di tablet kasir":"Hitung ulang"}, supaya tercatat di riwayat.`:"Supaya stoknya berkurang otomatis saat menu terjual, masukkan barang ini ke resep menu di aplikasi kasir (Menu, lalu Ubah)."}</p>
+    <p class="err" id="er"></p><div class="seg"><button class="btn g" id="fX" style="text-align:center">Batal</button><button class="btn p" id="fGo" style="text-align:center">Simpan</button></div>
+    ${old?`<button class="btn del" id="fDel">Hapus barang ini</button>`:""}</section>`;
+  const unitOf=()=>$("#nU").value.trim(),uu=()=>{app.querySelectorAll(".bu").forEach(x=>x.textContent=unitOf()||"satuan");app.querySelectorAll("[data-u]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.u===unitOf().toLowerCase()))};
+  $("#nU").oninput=uu;$("#nUq").onclick=e=>{const x=e.target.closest("[data-u]");if(x){$("#nU").value=x.dataset.u;uu()}};uu();$("#fX").onclick=closeSf;$("#nN").disabled=!!o.menu;if(!old)$("#nN").focus();
   $("#nH").oninput=e=>{const d=e.target.value.replace(/\D/g,"");e.target.value=d?(+d).toLocaleString("id-ID"):""};
-  $("#fGo").onclick=async()=>{const er=$("#er"),name=$("#nN").value.trim(),unit=$("#nU").value,pack=num($("#nP").value),packPrice=+$("#nH").value.replace(/\D/g,""),st=r3(num($("#nS").value));er.textContent="";touch();
-    if(!isOwner())return er.textContent="Hanya pemilik yang bisa menambah barang";if(!name)return er.textContent="Isi nama barangnya";
-    if(bahan.some(x=>x.name.toLowerCase()===name.toLowerCase()))return er.textContent="Nama barang sudah ada";if(!pack||!packPrice)return er.textContent="Isi 1 kemasan dan harga belinya wajib diisi";
+  const run=async(rows,msg,after)=>{$("#fGo").disabled=true;try{await sendStok(rows,msg);if(after)after()}catch(e){if($("#fGo")){$("#fGo").disabled=false;$("#er").textContent="Sesi habis, silakan masuk lagi"}}};
+  $("#fGo").onclick=async()=>{const er=$("#er"),name=$("#nN").value.trim(),unit=unitOf(),pack=num($("#nP").value),packPrice=+$("#nH").value.replace(/\D/g,""),min=num($("#nM").value),dv=$("#nD").value;er.textContent="";touch();
+    if(!isOwner())return er.textContent="Hanya pemilik yang bisa mengatur barang";if(!name)return er.textContent="Isi nama barangnya";if(!unit)return er.textContent="Isi satuannya, mis. gram atau pcs";
+    if(bahan.some(x=>x.id!==o.id&&x.name.toLowerCase()===name.toLowerCase()))return er.textContent="Nama barang sudah ada";
     if(bigUnit({unit})&&pack>=100)return er.textContent=`Satuannya ${unit}: kemasan 1 ${unit} diketik 1. Atau ganti satuannya ke gram / ml.`;
-    const b={id:uid(),name,unit,pack,packPrice,cost:packPrice/pack,min:num($("#nM").value),div:$("#nD").value,stock:0},rows=[{coll:"bahan",id:b.id,data:b,deleted:false}];if(st)rows.push(reqRow("awal",b,{q:st,note:"Barang baru dari web"}));
-    $("#fGo").disabled=true;try{await sendStok(rows,`${name} ditambahkan`);bahan=bahan.filter(x=>x.id!==b.id).concat(b).sort((x,y)=>x.name.localeCompare(y.name));store.set("bahan",bahan);renderStokList()}catch(e){$("#fGo").disabled=false;er.textContent="Sesi habis, silakan masuk lagi"}}}
+    const v={name,unit,pack:pack||(packPrice?1:0),packPrice,min,div:dv};
+    if(isKopi({...o,...v})&&!packOf(v))return er.textContent="Biji kopi: isi 1 kemasan wajib diisi (mis. 1000 gram)";
+    if(!old){const st=r3(num($("#nS").value)),b={id:uid(),...v,cost:v.pack?packPrice/v.pack:0,stock:0},rows=[{coll:"bahan",id:b.id,data:b,deleted:false}];if(st)rows.push(reqRow("awal",b,{q:st,note:"Barang baru dari web"}));
+      return run(rows,`${name} ditambahkan`,()=>{bahan=bahan.filter(x=>x.id!==b.id).concat(b).sort((x,y)=>x.name.localeCompare(y.name));store.set("bahan",bahan);renderStokList()})}
+    const set={};Object.keys(v).forEach(k=>{const a=k==="div"?bDiv(old):["name","unit"].includes(k)?old[k]:+old[k]||0;if(v[k]!==a&&!(k==="pack"&&v.pack===1&&!pack))set[k]=v[k]});
+    if(!Object.keys(set).length){closeSf();return toast("Tidak ada yang berubah")}
+    if(set.unit&&(UKUR.test(set.unit)||UKUR.test(old.unit))){$("#fGo").disabled=true;const u=await usedIn(old.id);if(!$("#fGo"))return;$("#fGo").disabled=false;
+      if(u&&u.length)return er.textContent=`Satuan ${old.unit} tidak bisa diganti ke ${set.unit} karena takaran resep ikut salah. Dipakai di: ${menuTxt(u)}.`}
+    run([reqRow("edit",old,{set},"stokedit")],`${old.name}: perubahan terkirim ke kasir`)};
+  if(old)$("#fDel").onclick=async()=>{const d=$("#fDel"),er=$("#er");er.textContent="";touch();
+    if(!d.dataset.sure){d.disabled=true;const u=await usedIn(old.id);if(!$("#fDel"))return;d.disabled=false;if(u&&u.length)return er.textContent=`Belum bisa dihapus, masih dipakai di resep: ${menuTxt(u)}. Lepas dulu dari resepnya di aplikasi kasir.`;
+      d.dataset.sure=1;d.textContent=+old.stock>0?`Yakin hapus? Masih ada ${fq(old.stock)} ${old.unit}`:"Yakin hapus?";return}
+    run([reqRow("hapus",old,{},"stokedit")],`${old.name}: penghapusan terkirim ke kasir`)}}
 
 const leave=()=>{setPerson(null);sf=null;hideView();screen()};
+$("#acc").onclick=openAkses;
 $("#swap").onclick=()=>{leave();toast("Sudah keluar")};
 ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,touch,{passive:true}));
 setInterval(()=>{if(person&&Date.now()-person.at>IDLE){leave();toast("Keluar otomatis karena lama tidak dipakai")}},30000);
