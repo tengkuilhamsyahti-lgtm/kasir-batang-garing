@@ -2735,8 +2735,24 @@ function webStokApply(id,x){x=x||{};const now=new Date().toISOString(),end=(st,o
     fixSealed(b);if(d)addMove(b,d,"Opname",note,b.cost,ex)}
   else return no("Jenis isian tidak dikenal");
   saveBahan();return end("ok",{after:b.stock})}
-async function webStokPull(){let rows;try{rows=await clFetch("/rest/v1/kasir_data?select=id,data&coll=eq.stokreq&deleted=eq.false&data->>st=is.null&limit=300")}catch(e){return[]}
-  const out=[];(rows||[]).sort((a,b)=>String(a.data?.time||"").localeCompare(String(b.data?.time||""))).forEach(r=>{const d=webStokApply(r.id,r.data);if(d)out.push({coll:"stokreq",id:r.id,data:d,deleted:false})});
+// barang diubah / dihapus pemilik dari web (coll "stokedit"). Hanya kolom yang berubah yang diterapkan; angka stok tidak disentuh.
+const UKUR=/^(g|gr|gram|grams|kg|kilo|kilogram|ml|cc|l|lt|ltr|liter|litre)$/i;
+function webBarangApply(id,x){x=x||{};const end=(st,o)=>({...x,st,doneAt:new Date().toISOString(),...(o||{})}),no=why=>end("tolak",{why});
+  const b=bahan.find(y=>y.id===x.b),t0=Date.parse(x.time);if(!t0)return no("Jam isian tidak terbaca");
+  if(!b)return x.kind==="hapus"?end("ok"):Date.now()-t0<6e5?null:no("Barangnya sudah tidak ada di daftar stok");
+  if((users.find(u=>u.id===x.byId)||{}).role!=="owner")return no("Mengatur barang hanya untuk pemilik");
+  const used=menu.filter(m=>m.item===b.id||(m.recipe||[]).some(r=>r.b===b.id)).map(m=>m.name);
+  if(x.kind==="hapus"){if(used.length)return no("Masih dipakai di resep: "+used.join(", "));bahan=bahan.filter(y=>y!==b);saveBahan();return end("ok")}
+  if(x.kind!=="edit")return no("Jenis isian tidak dikenal");
+  const s=x.set||{},v={};["name","unit","div"].forEach(k=>{if(s[k]!=null&&String(s[k]).trim())v[k]=String(s[k]).trim()});["pack","packPrice","min"].forEach(k=>{if(s[k]!=null&&+s[k]>=0&&+s[k]<1e10)v[k]=+s[k]});
+  if(v.div&&!DIVS.includes(v.div))delete v.div;
+  if(v.name&&v.name!==b.name){if(b.menu)return no("Nama barang ini mengikuti nama menunya. Ubah lewat Menu.");if(bahan.some(y=>y!==b&&y.name.toLowerCase()===v.name.toLowerCase()))return no("Nama barang sudah ada")}
+  if(v.unit&&v.unit!==b.unit&&used.length&&(UKUR.test(v.unit)||UKUR.test(b.unit)))return no(`Satuan tidak diganti karena takaran resep ikut salah: ${used.join(", ")}`);
+  const kopi=kopiBeans().includes(b),n={...b,...v};if(kopi&&!packOf(n))return no("Biji kopi: isi per kemasan wajib diisi");
+  if(kopi&&b.kopi==null)b.kopi=true; // tetap dianggap biji kopi walau namanya diganti
+  Object.assign(b,v);if("pack" in v||"packPrice" in v)b.cost=+b.packPrice&&+b.pack?b.packPrice/b.pack:0;if("pack" in v||"unit" in v)delete b.sealed;fixSealed(b);saveBahan();return end("ok")}
+async function webStokPull(){let rows;try{rows=await clFetch("/rest/v1/kasir_data?select=coll,id,data&coll=in.(stokreq,stokedit)&deleted=eq.false&data->>st=is.null&limit=300")}catch(e){return[]}
+  const out=[];(rows||[]).sort((a,b)=>String(a.data?.time||"").localeCompare(String(b.data?.time||""))).forEach(r=>{const d=(r.coll==="stokedit"?webBarangApply:webStokApply)(r.id,r.data);if(d)out.push({coll:r.coll,id:r.id,data:d,deleted:false})});
   if(out.length){moves.sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));saveMoves()}return out}
 const expStokTxt=x=>{if(!x.stok)return"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"",nm=(b&&b.name)||x.stok.name||"?";
   return `📦 +${x.stok.packs?fq(x.stok.packs)+" kemasan ("+fq(x.stok.q)+" "+u+")":fq(x.stok.q)+" "+u} ${nm}${moves.some(m=>m.ref===x.id&&m.type==="Masuk")?"":" · menunggu"}`};
@@ -4565,7 +4581,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setTimeout(()=>{try{expsToStock()}catch(e){}},1500);setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-22-103";
+const BUILD="2026-12-28-104";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub
