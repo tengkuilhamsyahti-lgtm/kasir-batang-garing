@@ -142,6 +142,11 @@ input::placeholder{color:var(--muted);opacity:.75}
 .sbtn{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .perrow{margin:12px 0 4px}.perrow small{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
 #sJalan .it{align-items:center}#sJalan .it small{grid-column:1/-1}#sJalan .it small b{font-size:inherit;display:inline}#sJalan .r button{background:var(--brand-soft);color:var(--fg);border:0;border-radius:12px;min-height:44px;padding:8px 14px;font-weight:700;text-decoration:none}
+.opd{margin:24px 0 0;font-size:15px;color:var(--muted)}.opr{padding:14px 0;border-top:1px solid var(--line);margin-top:8px}.opr>b{font-size:15.5px}.opr .hint{margin:6px 0 0}.opr .hint:empty{display:none}
+.opi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:6px;align-items:end}.opi small{display:block;color:var(--muted);font-size:13px;margin-bottom:4px}
+.opm{display:flex;align-items:center;gap:8px;margin-bottom:12px}.opm h2{flex:1;margin:0;text-align:center}.opm button{width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:none;font-size:20px}.opm button:disabled{opacity:.4}
+.opx{border-top:1px solid var(--line)}.bagsum+.opx{margin-top:12px}.opx summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px 0;cursor:pointer;list-style:none}.opx summary::-webkit-details-marker{display:none}
+.opx summary small{display:block;color:var(--muted);font-size:13px;margin-top:2px}.opx .r{text-align:right}.opx .r b{display:block}.opk{background:var(--brand-soft);border-radius:12px;padding:8px 14px}.opk div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:14px}.opk .t{border-top:1px solid var(--line)}
 .lc1{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--brand-soft);text-align:left;cursor:pointer}
 .lc1 .g{flex:1;min-width:0}.lc1 b{display:block;font-size:16px}.lc1 small{display:block;color:var(--muted);font-size:13.5px;margin-top:2px}.lc1 small em{font-style:normal;font-weight:700;color:var(--bad)}
 .lc1 svg,.al .lcA svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}[aria-expanded="true"]>svg.cv{transform:rotate(180deg)}
@@ -762,7 +767,7 @@ const lvl=b=>{const s=Math.max(0,+b.stock||0),m=+b.min||0;return Math.round(m?Ma
 const daysTxt=d=>d===Infinity?"":d<1?"kurang dari 1 hari":d<60?`± ${Math.floor(d)} hari`:"lebih dari 2 bulan";
 const stat=b=>(+b.stock||0)<=0?["out","Kosong"]:isLow(b)?["low","Menipis"]:["ok","Aman"];
 function stokView(){if(sf&&sf.kind==="akses")return;if(sf)return stokForm();
-  app.innerHTML=`<div class="cols side"><div class="stack"><section class="card" id="sAlert"></section><section class="card" id="sJalan" hidden></section><section class="card" id="sSum"></section><div id="sWait"></div></div>
+  app.innerHTML=`<div class="cols side"><div class="stack"><section class="card" id="sAlert"></section><section class="card" id="sJalan" hidden></section><section class="card" id="sSum"></section><section class="card" id="sOpn"></section><div id="sWait"></div></div>
   <section class="card"><input class="f" id="sQ" type="search" placeholder="Cari barang" aria-label="Cari barang" autocomplete="off" value="${esc(sq.q)}">
     <div class="chips x" id="sF" style="margin-top:9px"></div>
     <div class="perrow"><small>Masuk dan keluar selama</small><div class="seg3" id="sPer">${[[1,"Hari ini"],[7,"7 hari"],[28,"28 hari"]].map(([n,l])=>`<button data-per="${n}">${l}</button>`).join("")}</div></div>
@@ -775,6 +780,7 @@ function stokView(){if(sf&&sf.kind==="akses")return;if(sf)return stokForm();
     const r=e.target.closest("[data-jump]"),a=e.target.closest("[data-allf]");if(a){sq.flt=a.dataset.allf;sq.q=$("#sQ").value="";renderStokList();$("#sF").scrollIntoView({block:"center"})}
     if(r){sOpen=r.dataset.jump;if(bahan.some(b=>b.id===sOpen&&isIce(b)))laciOn=true;sq.flt="all";sq.q=$("#sQ").value="";renderStokList();const el=[...document.querySelectorAll("[data-row]")].find(x=>x.dataset.row===sOpen);if(el)el.scrollIntoView({block:"center"})}};
   $("#sJalan").onclick=e=>{const b=e.target.closest("[data-sampai]");if(b)openSf("sampai",b.dataset.sampai)};
+  $("#sOpn").onclick=e=>{const b=e.target.closest("[data-op]");if(b)openSf(b.dataset.op)};
   $("#sSum").onclick=e=>{const b=e.target.closest("[data-sf]");if(b)openSf(b.dataset.sf)};
   $("#sWait").onclick=e=>{const b=e.target.closest("[data-cx]");if(b)cancelReq(b)};
   $("#sList").onclick=e=>{if(e.target.closest("[data-laci]")){laciOn=!laciOn;renderStokList();return}
@@ -788,6 +794,55 @@ function alertHtml(fl){const out=bahan.filter(b=>stat(b)[0]==="out"),low=bahan.f
   const grp=(A,t,c)=>{if(!A.length)return"";const ice=A.filter(isIce),box=ice.length>1&&bahan.some(b=>!isIce(b)),L=box?A.filter(b=>!isIce(b)):A;
     return`<h2 class="${c}">${t} <span class="num">${A.length}</span></h2><div class="al ${c}">${L.slice(0,MAX).map(b=>row(b,c)).join("")}${box?`<button class="lcA" data-lca="${c}" aria-expanded="${laciA[c]}"><b>Ice Cream</b><span class="num">${ice.length} barang</span>${CV}</button>${laciA[c]?`<div class="lcIn">${ice.map(b=>row(b,c)).join("")}</div>`:""}`:""}</div>${L.length>MAX?`<button class="link" data-allf="${c}">Lihat ${L.length-MAX} lainnya ›</button>`:""}`};
   return out.length||low.length?grp(out,"Barang kosong","out")+grp(low,"Menipis","low"):`<h2 class="okh">Tidak ada barang kosong</h2><p class="hint" style="margin:0">Semua ${bahan.length} barang masih di atas batas menipis.</p>`}
+// ---------- hitung akhir bulan ----------
+// Semua staf mengisi sisa bahan yang sebenarnya. Dikirim sebagai stokreq kind "count" dengan opn="YYYY-MM"; tablet menyesuaikan stok
+// dan menulis rinciannya di x.rep (opnRep di src/app.html): stok awal, masuk, terjual sesuai resep, konsumsi, terbuang, seharusnya, selisih.
+// Isian disimpan di HP (opnD) sampai dikirim. Jam tiap barang = saat diketik, jadi penjualan sesudahnya tetap memotong stok.
+const ymOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),ymAdd=(ym,n)=>{const [y,m]=ym.split("-").map(Number);return ymOf(new Date(y,m-1+n,1))};
+const ymTxt=ym=>new Date(ym+"-15T12:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"}),opnNow=()=>{const n=new Date();return ymAdd(ymOf(n),n.getDate()<=10?-1:0)};
+let opnD=store.get("opn",null)||{v:{}},opnYm="";const opnSave=()=>store.set("opn",opnD),opnList=()=>bahan.filter(b=>!isKopi(b)),opnN=()=>opnList().filter(b=>opnD.v[b.id]).length;
+function renderOpn(){const n=opnN();$("#sOpn").hidden=!bahan.length;$("#sOpn").innerHTML=`<h2>Hitung akhir bulan</h2><p class="hint" style="margin:0 0 12px">Hitung sisa bahan yang sebenarnya, lalu cocokkan dengan catatan penjualan, belanja, dan resep.</p>
+    <div class="sbtn"><button class="btn p" data-op="opname">${n?`Lanjutkan (${n} terisi)`:"Mulai hitung"}</button><button class="btn g" data-op="hasil">Lihat hasil</button></div>`}
+const selTxt=(d,u)=>`${d>0?"+":d<0?"−":""}${fq(Math.abs(d))} ${u}`;
+function opnForm(){const now=ymOf(new Date()),opts=[ymAdd(now,-1),now];if(!opts.includes(opnD.ym))opnD.ym=opnNow();const L=opnList(),kopi=bahan.filter(isKopi);
+  const inp=(b,k,l)=>`<label><small>${l}</small><input class="f num" data-o="${esc(b.id)}" data-k="${k}" inputmode="decimal" autocomplete="off" aria-label="${esc(b.name)}, ${l}" value="${esc((opnD.v[b.id]||{})[k]||"")}"></label>`;
+  app.innerHTML=`<section class="card one"><h2>Hitung akhir bulan</h2><p class="hint" style="margin-top:0">Isi yang benar-benar ada sekarang, tulis 0 kalau kosong. Angka menurut sistem muncul setelah diisi. Isian tersimpan di HP ini, jadi boleh dilanjutkan nanti.</p>
+    <span class="l">Untuk bulan</span><div class="seg" id="oM">${opts.map(y=>`<button data-ym="${y}" aria-pressed="${y===opnD.ym}">${ymTxt(y)}</button>`).join("")}</div>
+    ${[...new Set(L.map(bDiv))].map(d=>`<h3 class="opd">${esc(d)}</h3>${L.filter(b=>bDiv(b)===d).map(b=>{const p=packOf(b);return`<div class="opr"><b>${esc(b.name)}</b><div class="opi">${p?inp(b,"s",`Kemasan utuh (isi ${fq(p)} ${esc(b.unit)})`)+inp(b,"o",`Sisa terbuka (${esc(b.unit)})`):inp(b,"q",`Jumlah (${esc(b.unit)})`)}</div><p class="hint" data-oh="${esc(b.id)}"></p></div>`}).join("")}`).join("")}
+    ${kopi.length?`<p class="hint">${esc(kopi.map(b=>b.name).join(", "))} tidak perlu dihitung di sini karena sudah ditimbang di tablet kasir saat tutup shift.</p>`:""}
+    <div class="save"><p class="err" id="er" role="alert"></p><div class="seg"><button class="btn g" id="oX" style="text-align:center">Tutup</button><button class="btn p" id="oGo" style="text-align:center"></button></div></div></section>`;
+  const hint=b=>{const v=opnD.v[b.id],el=[...app.querySelectorAll("[data-oh]")].find(x=>x.dataset.oh===b.id);if(!v){el.innerHTML="";return}const d=r3(v.real-v.sys);
+    el.innerHTML=`${packOf(b)?`Total <b>${fq(v.real)} ${esc(b.unit)}</b>. `:""}Menurut sistem ${fq(v.sys)} ${esc(b.unit)}, ${d?`selisih <b${d<0?' style="color:var(--bad)"':""}>${selTxt(d,esc(b.unit))}</b>`:"<b>sama</b>"}.`};
+  const btn=()=>{const g=$("#oGo");delete g.dataset.sure;g.textContent=`Kirim ${opnN()}/${L.length}`;$("#er").textContent=""};L.forEach(hint);btn();
+  $("#oX").onclick=closeSf;$("#oM").onclick=e=>{const x=e.target.closest("[data-ym]");if(x){opnD.ym=x.dataset.ym;opnSave();$("#oM").querySelectorAll("[data-ym]").forEach(y=>y.setAttribute("aria-pressed",y===x))}};
+  app.querySelectorAll("[data-o]").forEach(i=>i.oninput=()=>{const b=bahan.find(x=>x.id===i.dataset.o);if(!b)return;const p=packOf(b),v={};app.querySelectorAll("[data-o]").forEach(x=>{if(x.dataset.o===b.id)v[x.dataset.k]=x.value.trim()});
+    if(!Object.values(v).some(Boolean))delete opnD.v[b.id];else opnD.v[b.id]={...v,unit:b.unit,pack:p,sys:+b.stock||0,t:new Date().toISOString(),real:r3(p?Math.floor(num(v.s))*p+num(v.o)+(num(v.s)-Math.floor(num(v.s)))*p:num(v.q)),...(p?{sealed:Math.floor(num(v.s))}:{})};
+    opnSave();hint(b);btn()});
+  $("#oGo").onclick=async()=>{const er=$("#er"),g=$("#oGo"),D=opnList().filter(b=>opnD.v[b.id]),bad=D.find(b=>opnD.v[b.id].unit!==b.unit||opnD.v[b.id].pack!==packOf(b)),left=L.length-D.length;er.textContent="";touch();
+    if(!D.length)return er.textContent="Belum ada yang diisi";if(bad)return er.textContent=`Satuan atau isi kemasan ${bad.name} baru saja diubah. Isi ulang barang itu.`;
+    if(left&&!g.dataset.sure){g.dataset.sure=1;g.textContent="Ya, kirim";return er.textContent=`${left} barang belum dihitung dan stoknya tidak berubah. Kirim yang sudah diisi?`}
+    g.disabled=true;const ym=opnD.ym;try{await sendStok(D.map(b=>{const v=opnD.v[b.id];return reqRow("count",b,{real:v.real,...(v.sealed!=null?{sealed:v.sealed}:{}),opn:ym,time:v.t,note:"Hitung akhir bulan"})}),`${D.length} hitungan terkirim ke kasir`);opnD={v:{}};opnSave();if(tab==="stok"&&!sf&&$("#sOpn"))renderOpn()}
+    catch(e){g.disabled=false;er.textContent="Sesi habis, silakan masuk lagi"}}}
+// selisih sampai 3% dari pemakaian dianggap wajar (sama dengan aturan timbang kopi)
+const opnStat=r=>Math.abs(r.sel)<=Math.max(0,r.jual+r.kons)*.03+1e-6?["ok","Sesuai"]:r.sel<0?["out","Kurang"]:["low","Lebih"];
+async function opnHasil(){const ym=opnYm=opnYm||opnD.ym||opnNow();
+  app.innerHTML=`<section class="card one"><div class="opm"><button data-mm="-1" aria-label="Bulan sebelumnya">‹</button><h2>Hasil hitung ${ymTxt(ym)}</h2><button data-mm="1" aria-label="Bulan berikutnya" ${ym>=ymOf(new Date())?"disabled":""}>›</button></div><div id="oH"><p class="hint">Memuat…</p></div><button class="btn g" id="oX" style="margin-top:16px">Kembali ke Stok</button></section>`;
+  $("#oX").onclick=closeSf;app.querySelectorAll("[data-mm]").forEach(b=>b.onclick=()=>{opnYm=ymAdd(ym,+b.dataset.mm);opnHasil()});
+  let R;try{R=(await rowsAll(`/rest/v1/kasir_data?select=id,data&coll=eq.stokreq&deleted=eq.false&data->>opn=eq.${ym}&order=id`)).map(r=>({...r.data,id:r.id}))}catch(e){if($("#oH")&&opnYm===ym)$("#oH").innerHTML=`<p class="err">Gagal memuat: ${navigator.onLine?esc(e.message):"tidak ada internet"}</p>`;return}
+  if(!$("#oH")||opnYm!==ym)return;const wait=R.filter(r=>!r.st).length+sPend.filter(r=>r.data.opn===ym).length,no=R.filter(r=>r.st==="tolak"),old=R.filter(r=>r.st==="ok"&&!r.rep).length,m=new Map();
+  R.filter(r=>r.rep).sort((a,b)=>String(a.time).localeCompare(String(b.time))).forEach(r=>m.set(r.b,r));const L=[...m.values()].sort((a,b)=>a.rep.sel*a.rep.cost-b.rep.sel*b.rep.cost||a.name.localeCompare(b.name));
+  const by=k=>L.filter(r=>opnStat(r.rep)[0]===k).length,rpS=L.reduce((s,r)=>s+r.rep.sel*r.rep.cost,0),miss=opnList().filter(b=>!m.has(b.id)&&!R.some(r=>r.b===b.id&&!r.st)),sg=v=>(v<0?"−":v>0?"+":"")+rp(Math.abs(v)),own=isOwner();
+  const line=(l,v,u,c)=>`<div${c?` class="${c}"`:""}><span>${l}</span><b class="num">${v} ${esc(u)}</b></div>`;
+  $("#oH").innerHTML=(wait?`<p class="hint">⏳ ${wait} hitungan menunggu tablet kasir. <button class="link" id="oR" style="padding:0;min-height:0">Muat lagi</button></p>`:"")+(old?`<div class="warn">${old} barang sudah disesuaikan, tetapi rinciannya tidak ada karena aplikasi di tablet kasir belum versi terbaru.</div>`:"")+
+    no.filter(r=>!m.has(r.b)).map(r=>`<div class="warn" style="margin-top:8px"><b>${esc(r.name)} tidak diproses.</b> ${esc(r.why||"")}</div>`).join("")+
+    (L.length?`<div class="bagsum"><div><small>Kurang</small><b class="num"${by("out")?' style="color:var(--bad)"':""}>${by("out")} barang</b></div><div><small>Sesuai / lebih</small><b class="num">${by("ok")} / ${by("low")}</b></div>${own?`<div class="w"><small>Nilai selisih</small><b class="num">${sg(Math.round(rpS))}</b></div>`:""}</div>
+    ${L.map(r=>{const x=r.rep,[c,t]=opnStat(x);return`<details class="opx"><summary><span><b>${esc(r.name)}</b><small>Seharusnya ${fq(x.harus)}, dihitung ${fq(r.real)} ${esc(r.unit)}</small></span><span class="r"><b class="num">${selTxt(x.sel,esc(r.unit))}</b><i class="pl ${c}">${t}</i></span></summary>
+      <div class="opk">${line("Stok awal",fq(x.awal),r.unit)}${line("Masuk","+"+fq(x.masuk),r.unit)}${line("Terjual sesuai resep","−"+fq(x.jual),r.unit)}${x.kons?line("Konsumsi staf","−"+fq(x.kons),r.unit):""}${x.rusak?line("Terbuang","−"+fq(x.rusak),r.unit):""}${x.lain?line("Koreksi lain",selTxt(x.lain,"").trim(),r.unit):""}${line("Seharusnya",fq(x.harus),r.unit,"t")}${line("Dihitung",fq(r.real),r.unit,"t")}${line("Selisih",selTxt(x.sel,"").trim(),r.unit,"t")}
+      ${own?`<div><span>Nilai selisih</span><b class="num">${sg(Math.round(x.sel*x.cost))}</b></div>`:""}</div><p class="hint">Dari ${tgl(x.from)} sampai ${new Date(r.time).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}, dihitung ${esc(r.by)}.${x.jual<=0&&x.sel<0?" Belum ada penjualan yang memotong barang ini. Cek takarannya di menu Resep pada aplikasi kasir.":""}</p></details>`}).join("")}
+    <button class="btn wa" id="oW" style="margin-top:16px">Kirim hasil ke WhatsApp owner</button>`:wait||old||no.length?"":`<p class="hint">Belum ada hitungan untuk ${ymTxt(ym)}.</p>`)+
+    (miss.length&&(L.length||wait)?`<p class="hint" style="margin-top:12px"><b>Belum dihitung (${miss.length}):</b> ${esc(miss.slice(0,15).map(b=>b.name).join(", "))}${miss.length>15?", dan lainnya":""}.</p>`:"");
+  if($("#oR"))$("#oR").onclick=opnHasil;
+  if($("#oW"))$("#oW").onclick=()=>{const tx=[`*HASIL HITUNG BAHAN ${ymTxt(ym).toUpperCase()}*`,(ownerCfg&&ownerCfg.name)||"Batang Garing Coffee","",`Dihitung ${L.length} barang: ${by("out")} kurang, ${by("ok")} sesuai, ${by("low")} lebih`,...(own?[`Nilai selisih: *${sg(Math.round(rpS))}*`]:[]),"",...L.map(r=>`- ${r.name}: seharusnya ${fq(r.rep.harus)}, dihitung ${fq(r.real)} ${r.unit} (*${selTxt(r.rep.sel,r.unit)}*)`),...(miss.length?["",`Belum dihitung: ${miss.map(b=>b.name).join(", ")}`]:[]),"",`Dikirim oleh: ${person.name}`].join("\n"),u=`https://wa.me/${ownerWa()}?text=${encodeURIComponent(tx)}`,w=window.open(u,"_blank");if(w)w.opener=null;else location.href=u}}
 function renderJalan(){const J=jalanAll(),el=$("#sJalan");el.hidden=!J.length;if(!J.length)return;
   el.innerHTML=`<h2>Sedang dikirim <span class="num">${J.length}</span></h2><p class="hint" style="margin:0 0 6px">Sudah dibeli, belum sampai di gudang. Belum dihitung sebagai stok.</p>
     <div class="list">${J.map(x=>{const k=x.kirim,q=kirimQ(k),e=etaTxt(k);return`<div class="it"><b>${esc(x.item||k.name||x.cat)}</b><span class="r">${x._p?"":`<button data-sampai="${esc(x.id)}">Sudah sampai</button>`}</span><small>${[q&&esc(q+(k.name&&x.item&&x.item.toLowerCase()!==k.name.toLowerCase()?" "+k.name:"")),`dibeli ${tgl(x.time)}`,e&&(telat(k)>0?`<b style="color:var(--bad)">${e}</b>`:e),rp(x.amount),esc(x.cashier||""),x._p&&"⏳ belum terkirim"].filter(Boolean).join(" · ")}</small></div>`}).join("")}</div>`}
@@ -814,7 +869,7 @@ function sampaiForm(){const x=jalanAll().find(y=>y.id===sf.b);if(!x)return close
       if(sf&&sf.kind==="sampai")closeSf();[6000,20000,40000].forEach(t=>setTimeout(()=>{if(tab==="stok"&&person)loadStok()},t))}
     catch(e){go.disabled=false;er.textContent=sessLost(e)?"Sesi habis, silakan masuk lagi":e.status?"Gagal menyimpan: "+e.message:"Perlu internet untuk menandai sampai. Coba lagi saat ada sinyal"}}}
 function renderStokList(){const box=$("#sList");if(!box)return;const fl=flows(),W=waiting(),low=bahan.filter(isLow),divs=[...new Set(bahan.map(bDiv))];
-  $("#sAlert").hidden=!bahan.length;$("#sAlert").innerHTML=alertHtml(fl);navBadge();renderJalan();
+  $("#sAlert").hidden=!bahan.length;$("#sAlert").innerHTML=alertHtml(fl);navBadge();renderJalan();renderOpn();
   const val=bahan.reduce((a,b)=>a+Math.max(0,+b.stock||0)*(+b.cost||0),0);
   $("#sSum").innerHTML=`<div class="tot" style="margin-bottom:4px"><h2 style="margin:0">Stok sekarang</h2><small class="hint" style="margin:0">${stokAt?`diperbarui ${new Date(stokAt).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}`:stokErr?"":"memuat…"}</small></div>
     <p class="hint" style="margin:0 0 12px">Sama dengan stok di aplikasi kasir, dan berkurang otomatis setiap menu terjual.</p>
@@ -823,7 +878,7 @@ function renderStokList(){const box=$("#sList");if(!box)return;const fl=flows(),
     <div class="sbtn">${bahan.length?`<button class="btn p" data-sf="in">+ Isi stok</button>`:""}${isOwner()?`<button class="btn g" data-sf="new">+ Barang baru</button>`:""}</div>`;
   const old=W.some(r=>!r._p&&Date.now()-Date.parse(r.time)>5*6e4),rej=reqs.filter(r=>r.st==="tolak"&&Date.now()-Date.parse(r.doneAt)<2*HR);
   $("#sWait").innerHTML=(W.length?`<section class="card"><h2>⏳ Menunggu tablet kasir (${W.length})</h2><p class="hint" style="margin:0 0 6px">${old?"<b>Sudah lebih dari 5 menit.</b> Pastikan tablet kasir menyala, online, dan aplikasinya versi terbaru.":"Angka stok berubah setelah tablet kasir sinkron, biasanya kurang dari 1 menit."}</p>
-    <div class="list">${W.map(r=>`<div class="it"><b>${esc(r.name)}</b><span class="r"><button data-cx="${esc(r.id)}">Batalkan</button></span><small>${esc(reqTxt(r))} · 👤 ${esc(r.by)}${r._p?" · belum terkirim (sinyal lemah)":""}</small></div>`).join("")}</div></section>`:"")+
+    <div class="list">${W.some(r=>r.opn)?`<div class="it"><b>Hitung akhir bulan</b><span class="r num">${W.filter(r=>r.opn).length} barang</span></div>`:""}${W.filter(r=>!r.opn).map(r=>`<div class="it"><b>${esc(r.name)}</b><span class="r"><button data-cx="${esc(r.id)}">Batalkan</button></span><small>${esc(reqTxt(r))} · 👤 ${esc(r.by)}${r._p?" · belum terkirim (sinyal lemah)":""}</small></div>`).join("")}</div></section>`:"")+
     rej.map(r=>`<div class="warn" style="margin:${W.length?"14px":"0"} 0 0"><b>${esc(r.name)}: ${esc(reqTxt(r))} tidak diproses.</b> ${esc(r.why||"")}</div>`).join("");
   $("#sWait").hidden=!W.length&&!rej.length;
   const F=[["all","Semua"],["low",`Perlu dibeli ${bahan.filter(b=>perlu(b,fl(b))).length}`],...(bahan.some(b=>stat(b)[0]==="out")?[["out",`Kosong ${bahan.filter(b=>stat(b)[0]==="out").length}`]]:[]),...(divs.length>1?divs.map(d=>[d,d]):[])];if(!F.some(x=>x[0]===sq.flt))sq.flt="all";
@@ -861,7 +916,7 @@ async function sendStok(rows,msg){try{await upsert(rows);ping();toast(msg)}
   rows.forEach(r=>{if(r.coll!=="bahan"&&!sPend.some(x=>x.id===r.id))reqs.unshift({...r.data,id:r.id})});
   closeSf();[6000,20000,40000].forEach(t=>setTimeout(()=>{if(tab==="stok"&&person)loadStok()},t))}
 const reqRow=(kind,b,o,coll="stokreq")=>({coll,id:uid(),data:{kind,b:b.id,name:b.name,unit:b.unit,time:new Date().toISOString(),by:person.name,byId:person.id,staffId:person.sid,via:"web",...o},deleted:false});
-function stokForm(){const k=sf.kind;if(k==="sampai")return sampaiForm();if(k==="new"||k==="edit")return barangForm();
+function stokForm(){const k=sf.kind;if(k==="sampai")return sampaiForm();if(k==="opname")return opnForm();if(k==="hasil")return opnHasil();if(k==="new"||k==="edit")return barangForm();
   const b=bahan.find(x=>x.id===sf.b),p=packOf(b),u=b?esc(b.unit):"",T={in:"Isi stok masuk",waste:"Catat terbuang",count:"Hitung ulang stok"}[k];
   const qty=(id,l)=>`<label class="l" for="${id}">${l}</label><input class="f num" id="${id}" inputmode="decimal" autocomplete="off" placeholder="0">`;
   app.innerHTML=`<section class="card one"><h2>${T}</h2>
