@@ -4381,11 +4381,13 @@ async function clFetch(path,opt={},retry=true){
   const base=cloud.url.replace(/\/+$/,"");
   const r=await fetch(base+path,{...opt,headers:{apikey:cloud.key,"Content-Type":"application/json",...(cloud.session?{Authorization:"Bearer "+cloud.session.access_token}:{}),...(opt.headers||{})}});
   if(r.status===401&&retry&&cloud.session?.refresh_token&&await clRefresh())return clFetch(path,opt,false);
-  if(!r.ok){let m=r.status+"";try{const j=await r.json();m=j.msg||j.message||j.error_description||j.error||m}catch(e){}throw new Error(m)}
+  if(!r.ok){let m=r.status+"";try{const j=await r.json();m=j.msg||j.message||j.error_description||j.error||m}catch(e){}const e=new Error(m);e.status=r.status;throw e}
   return r.status===204?null:r.json().catch(()=>null)}
 async function clAuth(body,grant){const s=await clFetch(grant?"/auth/v1/token?grant_type="+grant:"/auth/v1/signup",{method:"POST",body:JSON.stringify(body)},false);
   if(s&&s.access_token){cloud.session={access_token:s.access_token,refresh_token:s.refresh_token,user:s.user?.id};clSave();return true}return false}
-async function clRefresh(){try{const t=cloud.session.refresh_token;cloud.session=null;return await clAuth({refresh_token:t},"refresh_token")}catch(e){clSave();return false}}
+// sesi hanya dibuang kalau server menolaknya (mis. kata sandi akun cloud diganti), bukan karena sinyal putus
+async function clRefresh(){const s=cloud.session;try{cloud.session=null;return await clAuth({refresh_token:s.refresh_token},"refresh_token")}
+  catch(e){if([400,401,403].includes(e.status))toast("Akun cloud terputus. Pemilik perlu masuk lagi di Atur → Simpan data di cloud");else cloud.session=s;clSave();return false}}
 let clBusy=false,clTimer=null;
 async function cloudSync(manual){
   if(clBusy||!cloud.session||!navigator.onLine)return;clBusy=true;clUi("Menyinkronkan…");
@@ -4557,12 +4559,16 @@ function camPanel(){
 function fillCloud(){$("#clUrl").value=cloud.url;$("#clKey").value=cloud.key;$("#clEmail").value=cloud.email;$("#clPw").value="";
   clUi(cloud.session?`Tersambung sebagai ${cloud.email}.`:"Belum tersambung.",!!cloud.session)}
 async function clLogin(signup,p="cl"){
+  // catatan sinkron (last + hash) milik akun mana. Masuk lagi ke akun yang sama tidak menghapusnya, supaya stok dan shift
+  // yang berubah selama terputus tidak tertimpa data cloud yang lebih lama
+  const acct=()=>(cloud.url.replace(/\/+$/,"")+"|"+cloud.email).toLowerCase(),own=cloud.own||acct();
   cloud.url=($("#"+p+"Url")?.value||cloud.url||CLOUD_DEF.url).trim();cloud.key=($("#"+p+"Key")?.value||cloud.key||CLOUD_DEF.key).trim();cloud.email=$("#"+p+"Email").value.trim();const pw=$("#"+p+"Pw").value;
   if(!/^https?:\/\/.+/.test(cloud.url)||!cloud.key)return toast("Isi Project URL dan anon key dulu");
   if(!cloud.email||pw.length<6)return toast("Isi email dan kata sandi (minimal 6 karakter)");
-  cloud.session=null;cloud.last=null;cloud.hash={};clSave();clUi(signup?"Membuat akun…":"Masuk…");
+  cloud.session=null;cloud.own=own;if(signup||p!=="cl"){cloud.last=null;cloud.hash={}}clSave();clUi(signup?"Membuat akun…":"Masuk…");
   try{const ok=signup?await clAuth({email:cloud.email,password:pw}):await clAuth({email:cloud.email,password:pw},"password");
     if(!ok){clUi("Akun dibuat. Buka email Anda dan klik link konfirmasi dari Supabase, lalu ketuk Masuk & sinkron.");return}
+    if(own!==acct()){cloud.last=null;cloud.hash={}}cloud.own=acct();clSave();
     $("#"+p+"Pw").value="";toast("Tersambung ke cloud");await cloudSync(true);camSync();camCtlStart()}
   catch(e){clUi((signup?"Gagal membuat akun: ":"Gagal masuk: ")+e.message)}}
 // perangkat baru: ambil semua data (termasuk akun pemilik & kasir) dari cloud sebelum membuat akun
@@ -4581,7 +4587,7 @@ $("#clOut").onclick=()=>{cloud.session=null;clSave();fillCloud();toast("Keluar d
 setTimeout(()=>{try{expsToStock()}catch(e){}},1500);setInterval(()=>cloudSync(false),30000);addEventListener("online",()=>cloudSync(false));setTimeout(()=>cloudSync(false),2500);
 
 // Cek versi baru: kalau web kasir sudah diperbarui, tampilkan tombol untuk memuat ulang
-const BUILD="2026-12-28-104";
+const BUILD="2026-12-28-105";
 const APK_URL="https://github.com/tengkuilhamsyahti-lgtm/kasir-batang-garing/releases/latest/download/KasirBatangGaring.apk";
 function updBar(text,go){if($("#updBar"))return;const d=document.createElement("button");d.id="updBar";d.className="updbar";d.textContent=text;d.onclick=go;document.body.append(d)}
 // di aplikasi Android tampilan kasir ada di dalam APK: cek rilis APK baru di GitHub

@@ -29,6 +29,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(8px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:center;gap:12px}
 .top img{width:40px;height:40px;border-radius:50%;background:#fff;flex:none;border:1px solid var(--line)}
 .top .t{flex:1;min-width:0}.top h1{margin:0;font-size:19px;font-weight:800;line-height:1.25}.top small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top button+button{margin-left:-4px}.steps{margin:12px 0 0;padding-left:20px;font-size:15px;line-height:1.5}.steps li{margin:0 0 12px}
 .top button{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 16px;font-weight:700;font-size:14px}
 main{max-width:600px;margin:0 auto;padding:8px 16px calc(24px + var(--sab));display:grid;gap:16px}
 body.nav main{padding-bottom:calc(var(--nav) + 24px + var(--sab))}
@@ -158,7 +159,7 @@ input::placeholder{color:var(--muted);opacity:.75}
 </style>
 </head>
 <body>
-<header class="top"><img src="../logo-192.png" alt=""><div class="t"><h1 id="ttl">Belanja Batang Garing</h1><small id="who">Batang Garing Coffee</small></div><button id="swap" hidden>Keluar</button></header>
+<header class="top"><img src="../logo-192.png" alt=""><div class="t"><h1 id="ttl">Belanja Batang Garing</h1><small id="who">Batang Garing Coffee</small></div><button id="acc" hidden>Akun</button><button id="swap" hidden>Keluar</button></header>
 <nav id="nav" aria-label="Halaman" hidden>
 <button data-tab="stok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Stok<i id="navN" hidden></i></button>
 <button data-tab="catat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Catat</button>
@@ -456,10 +457,10 @@ function renderDaily(){const el=$("#daily");if(!el||!person)return;const n=owner
 const app=$("#app");
 const TITLE={catat:"Catat belanja",rekap:"Rekap belanja",stok:"Stok barang"};
 function screen(){const inApp=!!sess&&!!person;
-  $("#swap").hidden=!inApp;$("#nav").hidden=!inApp;document.body.classList.toggle("nav",inApp);$("#ttl").textContent=inApp?TITLE[tab]:"Belanja Batang Garing";
+  $("#swap").hidden=!inApp;$("#acc").hidden=!inApp||person.role!=="owner";$("#nav").hidden=!inApp;document.body.classList.toggle("nav",inApp);$("#ttl").textContent=inApp?TITLE[tab]:"Belanja Batang Garing";
   $("#who").textContent=person?`${person.name} · ${person.role==="owner"?"Pemilik":"Staf"}`:"Batang Garing Coffee";
   document.querySelectorAll("#nav [data-tab]").forEach(b=>b.dataset.tab===tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  navBadge();if(!sess)return loginView();if(!person)return whoView();if(tab==="stok"){stokView();loadStok();return}if(tab==="rekap")return rekapView();formView()}
+  navBadge();if(!sess)return loginView();if(!person)return whoView();if(sf&&sf.kind==="akses")return aksesView();if(tab==="stok"){stokView();loadStok();return}if(tab==="rekap")return rekapView();formView()}
 // pindah halaman masuk ke riwayat browser, jadi tombol Kembali di HP menutup foto / formulir / halaman, bukan keluar dari aplikasi
 function go(t){if(t===tab&&!sf)return;tab=t;sf=null;history.pushState({tab},"","#"+t);screen();scrollTo(0,0)}
 $("#nav").onclick=e=>{const b=e.target.closest("[data-tab]");if(b){touch();go(b.dataset.tab)}};
@@ -475,6 +476,35 @@ function loginView(){
   $("#go").onclick=async()=>{const b=$("#go");b.disabled=true;$("#er").textContent="";
     try{const em=$("#em").value.trim();if(!await auth({email:em,password:$("#pw").value},"password"))throw new Error("Email atau kata sandi salah");store.set("email",em);screen();load()}
     catch(e){$("#er").textContent=/invalid/i.test(e.message)?"Email atau kata sandi salah":"Gagal masuk: "+e.message}b.disabled=false}}
+// ganti kata sandi akun cloud (khusus pemilik). Supabase mengeluarkan semua perangkat lain dari akun; HP ini tetap tersambung.
+// Kata sandi hanya dikirim ke server login, tidak disimpan di HP.
+function openAkses(){if(!isOwner()||(sf&&sf.kind==="akses"))return;touch();history[sf?"replaceState":"pushState"]({tab,sf:1},"");sf={kind:"akses"};screen();scrollTo(0,0)}
+function closeAkses(){sf=null;screen();if(history.state&&history.state.sf)history.back()}
+const pwErr=m=>/different from the old|same_password/i.test(m)?"Kata sandi baru harus berbeda dari yang sekarang":/weak|easy to guess|at least|should contain/i.test(m)?"Kata sandi baru terlalu mudah ditebak. Pakai yang lebih panjang, campur huruf besar, huruf kecil, angka, dan simbol":/rate limit|too many/i.test(m)?"Terlalu sering mencoba. Tunggu beberapa menit":m;
+function aksesView(){
+  if(sf.done){app.innerHTML=`<section class="card one"><h2>Kata sandi sudah diganti</h2><p class="hint" style="margin-top:0">HP ini tetap tersambung. Perangkat lain akan terputus, paling lama sekitar 1 jam. Masukkan kata sandi baru di:</p>
+    <ol class="steps"><li><b>Tablet kasir (dahulukan):</b> Atur → Simpan data di cloud → ketik kata sandi baru → <b>Masuk & sinkron</b>. Sebelum itu kasir tetap bisa jualan, tapi stok dan belanja belum tersambung dengan web.</li><li><b>Aplikasi Monitor</b> di HP pemilik.</li><li><b>HP staf</b> yang memakai web ini: ketik sendiri kata sandinya di halaman Sambungkan HP ini. PIN staf tidak berubah.</li></ol>
+    <button class="btn p" id="aX">Selesai</button></section>`;$("#aX").onclick=closeAkses;return}
+  const inp=(id,l,ac)=>`<label class="l" for="${id}">${l}</label><input class="f" id="${id}" type="password" autocomplete="${ac}" autocapitalize="off" spellcheck="false">`;
+  app.innerHTML=`<form class="card one" id="aF"><h2>Ganti kata sandi akses</h2><p class="hint" style="margin-top:0">Ini kata sandi akun cloud, dipakai untuk menyambungkan web ini, Monitor, dan tablet kasir. Setelah diganti, perangkat lain perlu masuk lagi dengan kata sandi baru.</p>
+    <label class="l" for="aE">Email akun cloud</label><input class="f" id="aE" type="email" autocomplete="username" value="${esc(store.get("email",""))}">
+    ${inp("aO","Kata sandi sekarang","current-password")}${inp("aN",`Kata sandi baru <span class="lc">(min. 8 karakter, huruf dan angka)</span>`,"new-password")}${inp("aR","Ulangi kata sandi baru","new-password")}
+    <label class="hint" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="aS" style="width:20px;height:20px">Tampilkan kata sandi</label>
+    <p class="err" id="er" role="alert"></p><div class="seg"><button type="button" class="btn g" id="aX" style="text-align:center">Batal</button><button class="btn p" id="aGo" style="text-align:center">Simpan</button></div>
+    <p class="hint">Mau ganti <b>PIN</b> staf atau pemilik? Di tablet kasir: Atur → Pengguna & keamanan → <b>Ganti PIN</b>. PIN baru otomatis berlaku di web ini.</p></form>`;
+  $("#aX").onclick=closeAkses;$("#aS").onchange=e=>["aO","aN","aR"].forEach(i=>$("#"+i).type=e.target.checked?"text":"password");
+  $("#aF").onsubmit=async e=>{e.preventDefault();const b=$("#aGo"),er=$("#er"),email=$("#aE").value.trim(),old=$("#aO").value,pw=$("#aN").value,err=t=>er.textContent=t;if(b.disabled)return;err("");touch();
+    if(!email||!old)return err("Isi email dan kata sandi sekarang");
+    if(pw.length<8||!/[a-z]/i.test(pw)||!/\d/.test(pw))return err("Kata sandi baru minimal 8 karakter, berisi huruf dan angka");
+    if(new TextEncoder().encode(pw).length>72)return err("Kata sandi baru terlalu panjang (maks 72 karakter)");
+    if(pw!==$("#aR").value)return err("Kedua kata sandi baru tidak sama");if(pw===old)return err("Kata sandi baru harus berbeda dari yang sekarang");
+    b.disabled=true;let sent=false;
+    try{if(refP)await refP;const own=jwtSub(sess&&sess.access_token),s=await api("/auth/v1/token?grant_type=password",{method:"POST",anon:true,body:JSON.stringify({email,password:old})},false);
+      if(!s||!s.access_token)throw new Error("Gagal masuk");if(own&&jwtSub(s.access_token)!==own)throw new Error("Email ini bukan akun cloud yang tersambung di HP ini");
+      sess={access_token:s.access_token,refresh_token:s.refresh_token};store.set("session",sess);store.set("email",email);
+      sent=true;await api("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:pw,current_password:old})},false);
+      if(sf&&sf.kind==="akses"){sf.done=true;screen();scrollTo(0,0)}else toast("Kata sandi sudah diganti")}
+    catch(x){b.disabled=false;err(!x.status&&sent?"Sinyal putus saat menyimpan. Coba sekali lagi. Kalau kata sandi sekarang ditolak, berarti yang baru sudah berlaku.":!x.status&&/fetch|network|load failed/i.test(x.message)?"Tidak ada sinyal. Coba lagi":/invalid.*credentials/i.test(x.message)?"Email atau kata sandi sekarang salah":pwErr(x.message))}}}
 async function whoView(){
   app.innerHTML=`<section class="card one"><h2>Masuk staf</h2><p class="hint" style="margin-top:0">Pilih nama Anda lalu ketik PIN kasir. Nama Anda tercatat di setiap belanja dan ikut ke laporan.</p><div class="users" id="us"><p class="hint">Memuat daftar staf…</p></div></section><button class="link one" id="out" style="text-align:center">Putuskan HP ini dari akun cloud</button>`;
   $("#out").onclick=()=>{sess=null;store.set("session",null);store.set("cache",null);exps=[];audExps=[];audTrx=[];audOk=false;audFrom=Infinity;loadTk++;loading=false;month=0;f=blank();lastWarn=null;reqs=[];mv.clear();mvLast="";stokAt=0;screen()};
@@ -707,7 +737,7 @@ function flows(){const by={},cancel=new Set(),all=[...mv.values()];all.forEach(m
 const lvl=b=>{const s=Math.max(0,+b.stock||0),m=+b.min||0;return Math.round(m?Math.min(1,s/(m*3))*100:s?100:0)};
 const daysTxt=d=>d===Infinity?"":d<1?"kurang dari 1 hari":d<60?`± ${Math.floor(d)} hari`:"lebih dari 2 bulan";
 const stat=b=>(+b.stock||0)<=0?["out","Kosong"]:isLow(b)?["low","Menipis"]:["ok","Aman"];
-function stokView(){if(sf)return stokForm();
+function stokView(){if(sf&&sf.kind==="akses")return;if(sf)return stokForm();
   app.innerHTML=`<div class="cols side"><div class="stack"><section class="card" id="sAlert"></section><section class="card" id="sSum"></section><div id="sWait"></div></div>
   <section class="card"><input class="f" id="sQ" type="search" placeholder="Cari barang" aria-label="Cari barang" autocomplete="off" value="${esc(sq.q)}">
     <div class="chips x" id="sF" style="margin-top:9px"></div>
@@ -839,6 +869,7 @@ function barangForm(){
     run([reqRow("hapus",old,{},"stokedit")],`${old.name}: penghapusan terkirim ke kasir`)}}
 
 const leave=()=>{setPerson(null);sf=null;hideView();screen()};
+$("#acc").onclick=openAkses;
 $("#swap").onclick=()=>{leave();toast("Sudah keluar")};
 ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,touch,{passive:true}));
 setInterval(()=>{if(person&&Date.now()-person.at>IDLE){leave();toast("Keluar otomatis karena lama tidak dipakai")}},30000);
