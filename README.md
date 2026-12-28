@@ -235,6 +235,7 @@ Daftarnya ada di `EXP_GROUPS` (`src/app.html`) dan `GROUPS` (`belanja/index.html
 
 Tab **Stok** di halaman `belanja/` memakai data yang sama dengan halaman Stok di aplikasi kasir, bukan catatan terpisah.
 
+- **Barang kosong langsung terlihat:** web dibuka di halaman Stok, dengan kartu **Barang kosong** lalu **Menipis** paling atas (ketuk barangnya untuk rincian). Jumlah barang kosong juga tampil di tombol Stok dari halaman mana pun.
 - **Pantau:** sisa tiap barang, kemasan utuh dan terbuka, status (Aman / Menipis / Habis), masuk dan keluar (hari ini / 7 / 28 hari), perkiraan cukup berapa hari, saran beli, dan riwayat per barang (ketuk barangnya). Nilai stok hanya terlihat oleh pemilik. Tombol **Kirim rekap stok ke WhatsApp owner** menyusun daftar yang perlu dibeli dan semua sisa stok.
 - **Isi stok (semua staf):** *Baru dibeli* melanjutkan ke halaman Catat supaya harganya ikut tercatat; *Tanpa belanja* untuk kiriman atau belanja yang sudah dicatat. **Terbuang** wajib diberi alasan.
   Jumlah masuk bisa diisi per kemasan atau langsung dalam satuannya (mis. 250 ml).
