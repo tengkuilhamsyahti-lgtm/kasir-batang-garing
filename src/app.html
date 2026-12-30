@@ -2462,33 +2462,128 @@ const XS=(()=>{const L={txt:[0,0,0,0],txtB:[0,1,0,0],title:[0,2,2,0],sub:[0,3,2,
   row:[0,0,0,1],rowC:[0,0,0,1,"center"],rp:[164,0,0,1],int:[167,0,0,1,"center"],pct:[166,4,0,1],date:[165,0,0,1,"center"],
   rpIn:[164,6,4,3],txtIn:[0,6,4,3],dateIn:[165,6,4,3,"center"],intIn:[167,6,4,3,"center"],
   totL:[0,1,5,2],totR:[164,1,5,2],totI:[167,1,5,2,"center"],totP:[166,1,5,2],bigL:[0,7,5,2],bigR:[164,7,5,2],sub2:[0,8,0,1],sign:[0,0,0,0,"center"],signL:[0,1,0,4,"center"],kpiL:[0,1,5,3],kpiR:[164,7,5,3],grpL:[0,1,0,1],grpR:[164,1,0,1],rowI:[0,4,0,1],rpI:[164,4,0,1]};
+  // gaya lembar Dashboard (angka terakhir = indent)
+  Object.assign(L,{small:[0,9,0,0],dTitle:[0,10,2,0],dPer:[0,11,2,0,"right"],dSub:[0,12,2,0],dMade:[0,13,2,0,"right"],dNav:[0,14,0,0,"center"],dSec:[0,15,0,0],dWarn:[0,16,4,0,"left",1,1],
+    kInc:[0,17,6,5,"left",0,1],kExp:[0,17,6,6,"left",0,1],kMar:[0,17,6,7,"left",0,1],kOth:[0,17,6,8,"left",0,1],kSub:[0,9,6,0,"left",0,1],kvInc:[164,18,6,0,"left",0,1],kvExp:[164,19,6,0,"left",0,1],kvMar:[164,20,6,0,"left",0,1],kvRp:[164,21,6,0,"left",0,1],kvInt:[167,21,6,0,"left",0,1],
+    thL:[0,22,2,0,"left",0,1],thR:[0,22,2,0,"right"],tdL:[0,23,0,1,"left",0,1],tdI:[167,23,0,1,"right"],tdR:[164,23,0,1,"right"],tdP:[166,23,0,1,"right"],tdTL:[0,24,6,2,"left",0,1],tdTI:[167,24,6,2,"right"],tdTR:[164,24,6,2,"right"],tdTP:[166,24,6,2,"right"],
+    hlL:[0,24,0,1,"left",0,1],hlD:[165,23,0,1,"left",0,1],hlT:[0,23,0,1,"left",0,1],hlR:[164,1,0,1,"right"],
+    rowW:[0,0,6,1,"center"],rpW:[164,0,6,1],intW:[167,0,6,1,"center"],dateW:[165,0,6,1,"center"],rpB:[164,1,0,1],rpBW:[164,1,6,1]});
   const keys=Object.keys(L),id=Object.fromEntries(keys.map((k,i)=>[k,i+1]));
-  const xf=([n,f,fi,b,al,w])=>`<xf numFmtId="${n}" fontId="${f}" fillId="${fi}" borderId="${b}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${al?` horizontal="${al}"`:""}${w?' wrapText="1"':""}/></xf>`;
+  const xf=([n,f,fi,b,al,w,ind])=>`<xf numFmtId="${n}" fontId="${f}" fillId="${fi}" borderId="${b}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${al?` horizontal="${al}"`:""}${w?' wrapText="1"':""}${ind?` indent="${ind}"`:""}/></xf>`;
   const font=(sz,o="")=>`<font><sz val="${sz}"/>${o}<name val="Arial"/><family val="2"/></font>`;
   const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;#,##0;[Red]\\-&quot;Rp&quot;#,##0;&quot;-&quot;"/><numFmt numFmtId="165" formatCode="[$-421]dd mmm yyyy"/><numFmt numFmtId="166" formatCode="0.0%;[Red]\\-0.0%;&quot;-&quot;"/><numFmt numFmtId="167" formatCode="#,##0;\\-#,##0;&quot;-&quot;"/></numFmts>
-<fonts count="9">${font(10)}${font(10,"<b/>")}${font(16,'<b/><color rgb="FFFFFFFF"/>')}${font(10,'<b/><color rgb="FFFFFFFF"/>')}${font(9,'<i/><color rgb="FF666666"/>')}${font(10,'<b/><color rgb="FF7B1E2B"/>')}${font(10,'<color rgb="FF0000FF"/>')}${font(13,'<b/><color rgb="FF7B1E2B"/>')}${font(10,'<b/><color rgb="FF444444"/>')}</fonts>
-<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${["FF7B1E2B","FFF3E3E5","FFFFF2CC","FFF6EEE8"].map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`).join("")}</fills>
-<borders count="5"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFDDDDDD"/></bottom><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF7B1E2B"/></top><bottom style="double"><color rgb="FF7B1E2B"/></bottom><diagonal/></border><border>${["left","right","top","bottom"].map(s=>`<${s} style="thin"><color rgb="FFBFBFBF"/></${s}>`).join("")}<diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF333333"/></top><bottom/><diagonal/></border></borders>
+<fonts count="25">${font(10)}${font(10,"<b/>")}${font(16,'<b/><color rgb="FFFFFFFF"/>')}${font(10,'<b/><color rgb="FFFFFFFF"/>')}${font(9,'<i/><color rgb="FF666666"/>')}${font(10,'<b/><color rgb="FF7B1E2B"/>')}${font(10,'<color rgb="FF0000FF"/>')}${font(13,'<b/><color rgb="FF7B1E2B"/>')}${font(10,'<b/><color rgb="FF444444"/>')}${[[9,"6F625C"],[20,"FFFFFF",1],[14,"FFFFFF",1],[10,"F3DCC0"],[8,"F3DCC0"],[10,"7B1E2B",1,1],[12,"7B1E2B",1],[10,"6B4A00",1],[9,"6F625C",1],[16,"BF820F",1],[16,"A63446",1],[16,"7B1E2B",1],[16,"2B2320",1],[9,"FFFFFF",1],[9,"2B2320"],[9,"2B2320",1]].map(([z,c,b,u])=>font(z,`${b?"<b/>":""}${u?"<u/>":""}<color rgb="FF${c}"/>`)).join("")}</fonts>
+<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${["FF7B1E2B","FFF3E3E5","FFFFF2CC","FFF6EEE8","FFFBF6F0"].map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`).join("")}</fills>
+<borders count="9"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFDDDDDD"/></bottom><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF7B1E2B"/></top><bottom style="double"><color rgb="FF7B1E2B"/></bottom><diagonal/></border><border>${["left","right","top","bottom"].map(s=>`<${s} style="thin"><color rgb="FFBFBFBF"/></${s}>`).join("")}<diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF333333"/></top><bottom/><diagonal/></border>${["BF820F","A63446","7B1E2B","8A7A70"].map(c=>`<border><left/><right/><top style="thick"><color rgb="FF${c}"/></top><bottom/><diagonal/></border>`).join("")}</borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${keys.length+1}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${keys.map(k=>xf(L[k]).replace("<xf ",'<xf xfId="0" ')).join("")}</cellXfs>
-<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+<dxfs count="3"><dxf><font><color rgb="FFA3968E"/></font></dxf><dxf><fill><patternFill patternType="solid"><bgColor rgb="FFFBE3D3"/></patternFill></fill></dxf><dxf><font><b/></font><fill><patternFill patternType="solid"><bgColor rgb="FFFBDAD7"/></patternFill></fill></dxf></dxfs></styleSheet>`;
   return{id,styles}})();
 const xEsc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
 const xCol=n=>{let s="";n++;while(n){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s};
 const xSerial=d=>(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(1899,11,30))/864e5;
-// lembar: rows = [[sel,...]] (baris 1 = indeks 0); sel = null | {v} | {f} dengan s (gaya)
+// lembar: rows = [[sel,...]] (baris 1 = indeks 0); sel = null | {v} | {f} dengan s (gaya); pada {f}, v = hasil hitung yang ikut disimpan
 function xSheet(o){
   const rows=o.rows.map((r,i)=>{if(!r)return"";const c=r.map((x,j)=>{if(!x)return"";const ref=xCol(j)+(i+1),s=x.s?` s="${XS.id[x.s]}"`:"";
-      if(x.f!=null)return`<c r="${ref}"${s}><f>${xEsc(x.f)}</f></c>`;if(x.v==null||x.v==="")return`<c r="${ref}"${s}/>`;
+      if(x.f!=null)return`<c r="${ref}"${s}${typeof x.v==="string"?' t="str"':""}><f>${xEsc(x.f)}</f>${x.v==null?"":`<v>${xEsc(x.v)}</v>`}</c>`;if(x.v==null||x.v==="")return`<c r="${ref}"${s}/>`;
       return typeof x.v==="number"?`<c r="${ref}"${s}><v>${x.v}</v></c>`:`<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xEsc(x.v)}</t></is></c>`}).join("");
     return`<row r="${i+1}"${o.ht&&o.ht[i]?` ht="${o.ht[i]}" customHeight="1"`:""}>${c}</row>`}).join("");
-  const fr=o.freeze?`<pane ySplit="${o.freeze}" topLeftCell="A${o.freeze+1}" activePane="bottomLeft" state="frozen"/>`:"";
+  const fr=o.freeze?`<pane${o.freezeX?` xSplit="${o.freezeX}"`:""} ySplit="${o.freeze}" topLeftCell="${xCol(o.freezeX||0)}${o.freeze+1}" activePane="${o.freezeX?"bottomRight":"bottomLeft"}" state="frozen"/>`:"";
   return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"${o.grid?"":' showGridLines="0"'}${o.first?' tabSelected="1"':""}>${fr}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/>
-<cols>${o.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData>${o.merge&&o.merge.length?`<mergeCells count="${o.merge.length}">${o.merge.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells>`:""}${o.cf||""}${o.dv||""}
-<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${o.land?"landscape":"portrait"}" fitToWidth="1" fitToHeight="${o.onePage?1:0}"/><headerFooter><oddFooter>&amp;L&amp;8${xEsc(o.foot||"")}&amp;R&amp;8Halaman &amp;P dari &amp;N</oddFooter></headerFooter></worksheet>`}
-const C=(v,s)=>({v,s}),F=(f,s)=>({f,s});
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr>${o.tab?`<tabColor rgb="${o.tab}"/>`:""}<pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"${o.grid?"":' showGridLines="0"'}${o.first?' tabSelected="1"':""}>${fr}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/>
+<cols>${o.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData>${o.filter?`<autoFilter ref="${o.filter}"/>`:""}${o.merge&&o.merge.length?`<mergeCells count="${o.merge.length}">${o.merge.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells>`:""}${o.cf||""}${o.dv||""}${o.links?`<hyperlinks>${o.links.map(([r,l])=>`<hyperlink ref="${r}" location="${xEsc(l)}"/>`).join("")}</hyperlinks>`:""}
+<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${o.land?"landscape":"portrait"}" fitToWidth="1" fitToHeight="${o.onePage?1:0}"/><headerFooter><oddFooter>&amp;L&amp;8${xEsc(o.foot||"")}&amp;R&amp;8Halaman &amp;P dari &amp;N</oddFooter></headerFooter>${o.drawing?'<drawing r:id="rId1"/>':""}</worksheet>`}
+const C=(v,s)=>({v,s}),F=(f,s,v)=>({f,s,v});
+const xRule=(ref,f,dxf,p)=>`<conditionalFormatting sqref="${ref}"><cfRule type="expression" dxfId="${dxf}" priority="${p}"><formula>${xEsc(f)}</formula></cfRule></conditionalFormatting>`;
 const xBar=(ref,color,p=1)=>`<conditionalFormatting sqref="${ref}"><cfRule type="dataBar" priority="${p}"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="${color}"/></dataBar></cfRule></conditionalFormatting>`;
+
+// --- grafik batang (DrawingML). Nilai terakhir ikut disimpan supaya grafik langsung tampil di pratinjau HP ---
+const X_INC="BF820F",X_EXP="A63446",X_JT='[>=1000000]0.0,,"jt";[>=1000]0,"rb";0';
+function xChart(o){
+  // ada hari minus (refund > penjualan): sumbu boleh turun di bawah nol dan angkanya memakai tanda minus
+  const neg=o.ser.some(s=>s.vals.some(v=>v<0)),min=neg?"":'<c:min val="0"/>',nf=xEsc(neg?'[>=1000000]0.0,,"jt";[<0]\\-0,"rb";0,"rb"':X_JT);
+  const ln=c=>`<a:ln w="9525">${c?`<a:solidFill><a:srgbClr val="${c}"/></a:solidFill>`:"<a:noFill/>"}</a:ln>`,sp=(f,l)=>`<c:spPr>${f?`<a:solidFill><a:srgbClr val="${f}"/></a:solidFill>`:"<a:noFill/>"}${ln(l)}</c:spPr>`;
+  const tx=(sz,c,b)=>{const p=t=>`<a:${t} sz="${sz}" b="${b?1:0}"><a:solidFill><a:srgbClr val="${c}"/></a:solidFill><a:latin typeface="Arial"/></a:${t}>`;return`<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>${p("defRPr")}</a:pPr><a:endParaRPr lang="id-ID"/></a:p></c:txPr>`};
+  const pts=v=>`<c:ptCount val="${v.length}"/>${v.map((x,i)=>`<c:pt idx="${i}"><c:v>${xEsc(x)}</c:v></c:pt>`).join("")}`,h=o.horiz;
+  const cat=o.dayCat?`<c:numRef><c:f>${o.cat[0]}</c:f><c:numCache><c:formatCode>d</c:formatCode>${pts(o.cat[1])}</c:numCache></c:numRef>`:`<c:strRef><c:f>${o.cat[0]}</c:f><c:strCache>${pts(o.cat[1])}</c:strCache></c:strRef>`;
+  const lbl=`<c:dLbls><c:numFmt formatCode="${nf}" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${tx(900,"2B2320",1)}<c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`;
+  const ser=o.ser.map((s,i)=>`<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:v>${xEsc(s.name)}</c:v></c:tx>${sp(s.color)}<c:invertIfNegative val="0"/>${o.legend?"":lbl}<c:cat>${cat}</c:cat><c:val><c:numRef><c:f>${s.ref}</c:f><c:numCache><c:formatCode>General</c:formatCode>${pts(s.vals)}</c:numCache></c:numRef></c:val></c:ser>`).join("");
+  return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:layout/><c:barChart><c:barDir val="${h?"bar":"col"}"/><c:grouping val="clustered"/><c:varyColors val="0"/>${ser}<c:gapWidth val="${o.legend?45:55}"/><c:axId val="10"/><c:axId val="20"/></c:barChart>
+<c:catAx><c:axId val="10"/><c:scaling><c:orientation val="${h?"maxMin":"minMax"}"/></c:scaling><c:delete val="0"/><c:axPos val="${h?"l":"b"}"/><c:numFmt formatCode="${o.dayCat?"d":"General"}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/>${sp("","C9BBB0")}${tx(900,"2B2320")}<c:crossAx val="20"/><c:crosses val="autoZero"/><c:auto val="0"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:tickLblSkip val="1"/><c:noMultiLvlLbl val="0"/></c:catAx>
+<c:valAx><c:axId val="20"/><c:scaling><c:orientation val="minMax"/>${min}</c:scaling><c:delete val="${o.legend?0:1}"/><c:axPos val="${h?"b":"l"}"/>${o.legend?`<c:majorGridlines>${sp("","EDE4DC").replace("<a:noFill/>","")}</c:majorGridlines>`:""}<c:numFmt formatCode="${nf}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>${sp("","")}${tx(800,"6F625C")}<c:crossAx val="10"/><c:crosses val="${h?"max":"autoZero"}"/><c:crossBetween val="between"/></c:valAx></c:plotArea>${o.legend?`<c:legend><c:legendPos val="t"/><c:overlay val="0"/>${tx(1000,"2B2320")}</c:legend>`:""}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>${sp("","")}</c:chartSpace>`}
+// anchors = [kolom kiri, baris atas, kolom kanan, baris bawah] (indeks 0, tepi kanan/bawah tidak ikut)
+const xDrawing=a=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${a.map(([c1,r1,c2,r2,t],i)=>`<xdr:twoCellAnchor><xdr:from><xdr:col>${c1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${c2}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r2}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i+2}" name="Grafik ${i+1}" descr="${xEsc(t)}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId${i+1}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`).join("")}</xdr:wsDr>`;
+
+// --- lembar Dashboard + Data grafik. k = nomor baris di Ringkasan & Harian (dari buildMonthXlsx) ---
+// Semua sel berisi rumus ke lembar lain; angka hasil hitung (argumen ke-3 F) hanya salinan agar pratinjau tidak kosong.
+function dashSheets(d,k,foot){
+  const L=k.L,mon=d.from.toLocaleDateString("id-ID",{month:"short"}),now=new Date(),cur=now>=d.from&&now<d.to,last=new Date(d.to-1).getDate();
+  // bulan berjalan: hari ini belum penuh, jadi tidak ikut rata-rata & hari paling sepi (kecuali tanggal 1)
+  const full=cur?Math.max(1,now.getDate()-1):last,part=cur&&now.getDate()>1,jam=now.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
+  const opened=d.days.filter((o,i)=>o.n>0&&i<full),net=o=>Math.round(o.net),max=a=>Math.max(0,...a),R=c=>"Ringkasan!"+c,HR=(c,a=5,b=L)=>`Harian!$${c}$${a}:$${c}$${b}`,G="'Data grafik'!";
+  const exD=d.days.map(o=>Math.round(o.exp)),pay=k.pay.map(([n])=>Math.round(d.pay[n]||0)),sales=pay.reduce((a,b)=>a+b,0);
+  // Data grafik
+  const g=[],put=(r,c,x)=>{(g[r-1]=g[r-1]||[])[c]=x},fill=(s,n)=>Array(n).fill(C("",s));
+  g[0]=[C(cfg.name||"Batang Garing Coffee","title"),...fill("title",6)];g[1]=[C("Data untuk grafik · "+d.label,"sub"),...fill("sub",6)];
+  g[2]=[C("Lembar bantu untuk grafik di Dashboard. Semua dihitung otomatis; hanya sel kuning yang boleh diubah.","small")];
+  g[4]=[C("Hari lengkap terakhir","txtB"),C(xSerial(new Date(d.from.getFullYear(),d.from.getMonth(),full)),"dateIn"),C(part?`Laporan dibuat tanggal ${now.getDate()} pukul ${jam}, jadi hari itu belum penuh dan tidak ikut dihitung di rata-rata serta hari paling sepi.`:"Rata-rata per hari dan hari paling sepi dihitung sampai tanggal ini.","small")];
+  g[6]=["Cara bayar","Jumlah","% penjualan"].map(h=>C(h,"head"));
+  const p0=8,p1=p0+k.pay.length-1;k.pay.forEach(([n,r],i)=>g[p0-1+i]=[C(n,"row"),F(R("B"+r),"rp",pay[i]),F(`IFERROR(B${p0+i}/${R("$B$"+k.rSales)},0)`,"pct",sales?pay[i]/sales:0)]);
+  const w0=p1+3;g[w0-2]=["Hari","Rata-rata pendapatan","Jumlah hari"].map(h=>C(h,"head"));
+  const wd=["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu"],wAvg=wd.map((n,i)=>{const a=opened.filter(o=>o.date.getDay()===(i+1)%7),r=w0+i,cr=`${HR("B")},A${r},${HR("C")},">0",${HR("A")},"<="&$B$5`,v=a.length?a.reduce((s,o)=>s+net(o),0)/a.length:0;
+    g[r-1]=[C(n,"row"),F(`IFERROR(AVERAGEIFS(${HR("J")},${cr}),0)`,"rp",v),F(`COUNTIFS(${cr})`,"int",a.length)];return v});
+  const q0=w0+9,grp=[...d.groups.map((o,i)=>[o.g,k.grpR[i],Math.round(o.total)]),["Biaya tetap bulanan",k.rFx,Math.round(d.fx)]],q1=q0+grp.length-1,key=grp.map((x,i)=>x[2]-(q0+i)/1e6);
+  g[q0-2]=["Kelompok (urutan laporan)","Jumlah","Kunci urut"].map(h=>C(h,"head"));grp.forEach(([n,r,v],i)=>g[q0-1+i]=[C(n,"row"),F(R("B"+r),"rp",v),F(`B${q0+i}-ROW()/1000000`,"small",key[i])]);
+  put(q0-1,5,C("Kelompok (terbesar dulu)","head"));put(q0-1,6,C("Jumlah","head"));
+  const top=grp.map((x,i)=>[...x,key[i]]).sort((a,b)=>b[3]-a[3]).slice(0,5);
+  top.forEach((x,i)=>{const m=`MATCH(LARGE($C$${q0}:$C$${q1},${i+1}),$C$${q0}:$C$${q1},0)`;put(q0+i,5,F(`INDEX($A$${q0}:$A$${q1},${m})`,"row",x[0]));put(q0+i,6,F(`INDEX($B$${q0}:$B$${q1},${m})`,"rp",x[2]))});
+  // Dashboard: kolom B–M dipakai, A dan N tepi
+  const D=[],ht={},merge=[],links=[],set=(ref,x,span=1,s=x.s)=>{const c=ref.charCodeAt(0)-65,r=+ref.slice(1),row=D[r-1]=D[r-1]||[];for(let i=0;i<span;i++)row[c+i]=i?C("",s):x;if(span>1)merge.push(`${ref}:${xCol(c+span-1)}${r}`)};
+  for(let r=0;r<3;r++)D[r]=fill("title",14);Object.assign(ht,{0:30,1:18,2:8,3:24,4:6,5:18,6:32,7:18,8:10});
+  const made=k.made;set("B1",F(R("A1"),"dTitle",cfg.name||"Batang Garing Coffee"),7);set("I1",F(R("A3"),"dPer","Periode: "+d.label),5);set("B2",F(R("A2"),"dSub","Laporan Pendapatan & Pengeluaran Bulanan"),7);set("I2",F(R("A4"),"dMade",made),5);
+  set("B4",C("Buka rincian:","small"),2);[["D","Ringkasan","Laba rugi ›"],["F","Harian","Per hari ›"],["H","Pengeluaran","Daftar belanja ›"],["J","Perlu dicek","Perlu dicek ›"]].forEach(([c,s,t])=>{set(c+4,C(t,"dNav"),2);links.push([c+4,`'${s}'!A1`])});
+  const hi=d.audit.filter(o=>o.level==="tinggi").length,gaji=d.groups.findIndex(o=>/^gaji/i.test(o.g)),fx=`${R("B"+k.rFx)}${gaji>=0?"+"+R("B"+k.grpR[gaji]):""}`,noFx=!(d.fx+(gaji>=0?d.groups[gaji].total:0)),r1=v=>Math.round(v*1000)/10,dec=v=>String(v);
+  const avgJt=d.open?Math.round(d.net/d.open/1e4)/100:0,open=R("B"+k.rOpen);
+  [["Pendapatan bersih",k.rNet,"kvInc",d.net,`"Rata-rata "&ROUND(IFERROR(B7/${open},0)/1000000,2)&" jt / hari"`,`Rata-rata ${dec(avgJt)} jt / hari`,"kInc"],
+   ["Total pengeluaran",k.rCost,"kvExp",d.cost,`ROUND(${R("C"+k.rCost)}*100,1)&"% dari pendapatan"`,`${dec(d.net?r1(d.cost/d.net):0)}% dari pendapatan`,"kExp"],
+   ["Laba bersih",k.rLaba,"kvMar",d.laba,`IF(${fx}=0,"⚠ Gaji & sewa belum diisi",ROUND(${R("B"+k.rMar)}*100,1)&"% dari pendapatan")`,noFx?"⚠ Gaji & sewa belum diisi":`${dec(d.net?r1(d.laba/d.net):0)}% dari pendapatan`,"kMar"],
+   ["Transaksi",k.rN,"kvInt",d.n,`ROUND(IFERROR(H7/${open},0),0)&" per hari buka"`,`${d.open?Math.round(d.n/d.open):0} per hari buka`,"kOth"],
+   ["Rata-rata per transaksi",k.rAvg,"kvRp",d.n?d.net/d.n:0,`${open}&" hari buka"`,`${d.open} hari buka`,"kOth"],
+   ["Belanja perlu dicek",k.rAud,"kvInt",d.audit.length,`${R("C"+k.rAud)}&IF(L7>0," · cek nota dulu","")`,d.audit.length?`${hi} tinggi · cek nota dulu`:"aman","kOth"]
+  ].forEach(([t,r,s,v,f,fv,st],i)=>{const c=xCol(1+i*2);set(c+6,C(t,st),2);set(c+7,F(R("B"+r),s,v),2);set(c+8,F(f,"kSub",fv),2)});
+  const sec=(r,c,span,t,s)=>{set(c+r,C(t,"dSec"),span);set(c+(r+1),C(s,"small"),span);ht[r-1]=20;ht[r]=14};
+  sec(10,"B",12,"Pendapatan dan pengeluaran per hari",`Tanggal 1–${last}, dalam juta rupiah.${cur?` Tanggal ${now.getDate()} baru sampai pukul ${jam}.`:""}`);for(let r=12;r<=24;r++)ht[r-1]=19;ht[24]=8;
+  sec(26,"B",4,"Rata-rata pendapatan per hari",`Senin sampai Minggu, 1–${full} ${mon}`);sec(26,"F",4,"Cara tamu membayar","Penjualan sebelum refund");sec(26,"J",4,"Pengeluaran terbesar","Lima teratas · 0 berarti belum ada catatan");for(let r=28;r<=38;r++)ht[r-1]=19;ht[38]=8;
+  // tabel per minggu
+  sec(40,"B",6,"Ringkasan per minggu","Sisa = pendapatan − belanja harian, belum termasuk biaya tetap");["Tanggal","Transaksi","Pendapatan","Belanja","Sisa","% belanja"].forEach((h,i)=>set(xCol(1+i)+42,C(h,i?"thR":"thL")));
+  const wk=[1,8,15,22,29].filter(a=>a<=last).map(a=>[a,Math.min(a===29?31:a+6,last)]),sm=(a,f)=>a.reduce((s,o)=>s+f(o),0),line=(r,l,fs,a,t)=>{const n=sm(a,o=>o.n),p=sm(a,net),e=sm(a,o=>Math.round(o.exp));
+    set("B"+r,C(l,"td"+t+"L"));set("C"+r,F(fs("C","C"),"td"+t+"I",n));set("D"+r,F(fs("J","D"),"td"+t+"R",p));set("E"+r,F(fs("K","E"),"td"+t+"R",e));set("F"+r,F(`D${r}-E${r}`,"td"+t+"R",p-e));set("G"+r,F(`IFERROR(E${r}/D${r},0)`,"td"+t+"P",p?e/p:0))};
+  wk.forEach(([a,b],i)=>line(43+i,`${a===b?a:a+"–"+b} ${mon}${cur&&now.getDate()>=a&&now.getDate()<=b?"*":""}`,c=>`SUM(Harian!${c}${4+a}:${c}${4+b})`,d.days.slice(a-1,b),""));
+  const tr=43+wk.length;line(tr,"Total",(h,c)=>`SUM(${c}43:${c}${tr-1})`,d.days,"T");if(cur)set("B"+(tr+1),C(`* Minggu ini belum selesai: data sampai tanggal ${now.getDate()} pukul ${jam}.`,"small"),6);
+  // sorotan
+  sec(40,"I",5,"Sorotan bulan ini","Dihitung otomatis dari lembar lain");set("I42",C("Sorotan","thL"),2);set("K42",C("Kapan / apa","thL"),2);set("M42",C("Jumlah","thR"));
+  const at=(arr,v)=>{const i=arr.indexOf(v);return v>0&&i>=0?xSerial(d.days[i].date):"-"},nets=d.days.map(net),hiN=max(nets),hiE=max(exD),lo=opened.length?Math.min(...opened.map(net)):0,hiW=max(wAvg),oth=Math.round((d.ex.filter(x=>(x.cat||"Lainnya")==="Lainnya")).reduce((a,x)=>a+x.amount,0));
+  const ok=`(${HR("A")}<=${G}$B$5)*(${HR("C")}>0)`,when=(r,c)=>`IF(M${r}=0,"-",INDEX(${HR("A")},MATCH(M${r},${HR(c)},0)))`;
+  [["Hari paling ramai",when(43,"J"),at(nets,hiN),`MAX(0,${HR("J")})`,hiN,"hlD"],
+   ["Hari paling sepi",when(44,"J"),lo?xSerial(opened.find(o=>net(o)===lo).date):"-",`IF(SUMPRODUCT(${ok})=0,0,SUMPRODUCT(SMALL(${HR("J")}+(1-${ok})*1E+12,1)))`,lo,"hlD"],
+   ["Belanja harian terbesar",when(45,"K"),at(exD,hiE),`MAX(0,${HR("K")})`,hiE,"hlD"],
+   ["Hari terbaik (rata-rata)",`IF(M46=0,"-",INDEX(${G}$A$${w0}:$A$${w0+6},MATCH(M46,${G}$B$${w0}:$B$${w0+6},0)))`,hiW?wd[wAvg.indexOf(hiW)]:"-",`MAX(0,${G}$B$${w0}:$B$${w0+6})`,hiW,"hlT"],
+   ["Belanja kategori Lainnya",`ROUND(IFERROR(M47/${R("B"+k.rOps)},0)*100,0)&"% dari belanja"`,`${d.opex?Math.round(oth/d.opex*100):0}% dari belanja`,`SUMIF(Pengeluaran!$E$5:$E$2000,"Lainnya",Pengeluaran!$I$5:$I$2000)`,oth,"hlT"],
+   ["Topup saldo member",null,"Titipan, bukan pendapatan",R("B"+k.rTop),Math.round(d.topup),"hlT"]
+  ].forEach(([l,f,fv,g2,v,s],i)=>{const r=43+i;set("I"+r,C(l,"hlL"),2);set("K"+r,f?F(f,s,fv):C(fv,s),2);set("M"+r,F(g2,"hlR",v))});
+  for(let r=42;r<=49;r++)ht[r-1]=20;ht[49]=8;ht[50]=30;
+  const w1=`⚠ Laba di atas belum dikurangi gaji, sewa, listrik, dan internet karena belum diisi. Isi di lembar Ringkasan (sel kuning B${k.fxR[0]}–B${k.fxR[k.fxR.length-1]}), dashboard ikut berubah.`,w2="Gaji atau biaya tetap yang sudah dicatat ikut dihitung dalam laba di atas.";
+  set("B51",F(`IF(${fx}=0,"${w1}","${w2}")`,"dWarn",noFx?w1:w2),12);
+  const ch=[xChart({legend:1,dayCat:1,cat:[HR("A"),d.days.map(o=>xSerial(o.date))],ser:[{name:"Pendapatan bersih",color:X_INC,ref:HR("J"),vals:nets},{name:"Pengeluaran",color:X_EXP,ref:HR("K"),vals:exD}]}),
+    xChart({cat:[`${G}$A$${w0}:$A$${w0+6}`,wd],ser:[{name:"Rata-rata pendapatan",color:X_INC,ref:`${G}$B$${w0}:$B$${w0+6}`,vals:wAvg}]}),
+    xChart({horiz:1,cat:[`${G}$A$${p0}:$A$${p1}`,k.pay.map(x=>x[0])],ser:[{name:"Penjualan",color:X_INC,ref:`${G}$B$${p0}:$B$${p1}`,vals:pay}]}),
+    xChart({horiz:1,cat:[`${G}$F$${q0}:$F$${q0+4}`,top.map(x=>x[0])],ser:[{name:"Pengeluaran",color:X_EXP,ref:`${G}$G$${q0}:$G$${q0+4}`,vals:top.map(x=>x[2])}]})];
+  return{charts:ch,drawing:xDrawing([[1,11,13,24,"Pendapatan dan pengeluaran per hari"],[1,27,5,38,"Rata-rata pendapatan per hari dalam seminggu"],[5,27,9,38,"Cara tamu membayar"],[9,27,13,38,"Pengeluaran terbesar"]]),
+    dash:{name:"Dashboard",xml:xSheet({rows:Array.from(D,r=>r&&Array.from(r)),cols:[2,...Array(12).fill(12.3),2],merge,ht,foot,first:1,onePage:1,links,drawing:1,tab:"FF7B1E2B"})},
+    data:{name:"Data grafik",xml:xSheet({rows:Array.from(g,r=>r&&Array.from(r)),cols:[30,20,16,4,4,26,18],ht:{0:28,1:20},foot,land:1,onePage:1,tab:"FFBFB3AB"})}}}
 
 function buildMonthXlsx(d){
   const shop=cfg.name||"Batang Garing Coffee",made=new Date().toLocaleString("id-ID",{day:"2-digit",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -2496,14 +2591,14 @@ function buildMonthXlsx(d){
   // --- Harian ---
   const H=[[C(shop,"title"),...Array(11).fill(C("","title"))],[C("Pendapatan harian · "+d.label,"sub"),...Array(11).fill(C("","sub"))],[C("Pendapatan bersih = semua pembayaran − refund (termasuk pajak bila ada). Pengeluaran diambil otomatis dari lembar Pengeluaran sesuai tanggal.","note")],
     ["Tanggal","Hari","Transaksi","Tunai","QRIS","Transfer","Saldo member","Lainnya","Refund","Pendapatan bersih","Pengeluaran","Sisa hari ini"].map(h=>C(h,"head"))];
-  d.days.forEach((o,i)=>{const r=5+i;H.push([C(xSerial(o.date),"date"),C(o.date.toLocaleDateString("id-ID",{weekday:"long"}),"rowC"),C(o.n,"int"),...PAY_COLS.map(k=>C(Math.round(o.pay[k]||0),"rp")),C(Math.round(o.refund),"rp"),
-    F(`SUM(D${r}:H${r})-I${r}`,"rp"),F(`SUMIF(Pengeluaran!$A$5:$A$${R2},A${r},Pengeluaran!$I$5:$I$${R2})`,"rp"),F(`J${r}-K${r}`,"rp")])});
+  d.days.forEach((o,i)=>{const r=5+i,w=o.date.getDay()%6===0?"W":"";H.push([C(xSerial(o.date),w?"dateW":"date"),C(o.date.toLocaleDateString("id-ID",{weekday:"long"}),w?"rowW":"rowC"),C(o.n,"int"+w),...PAY_COLS.map(k=>C(Math.round(o.pay[k]||0),"rp"+w)),C(Math.round(o.refund),"rp"+w),
+    F(`SUM(D${r}:H${r})-I${r}`,"rpB"+w),F(`SUMIF(Pengeluaran!$A$5:$A$${R2},A${r},Pengeluaran!$I$5:$I$${R2})`,"rp"+w),F(`J${r}-K${r}`,"rpB"+w)])});
   const T=5+d.days.length,L=T-1;
   H.push([C("TOTAL","totL"),C("","totL"),F(`SUM(C5:C${L})`,"totI"),..."DEFGHIJKL".split("").map(c=>F(`SUM(${c}5:${c}${L})`,"totR"))]);
   // --- Pengeluaran ---
   const KN=EXP_CATS.length+1,grpF=r=>F(`IF(E${r}="","",IFERROR(INDEX(Kategori!$A$2:$A$${KN},MATCH(E${r},Kategori!$B$2:$B$${KN},0)),"Lain-lain"))`,"row");
   const P=[[C(shop,"title"),...Array(8).fill(C("","title"))],[C("Pengeluaran · "+d.label,"sub"),...Array(8).fill(C("","sub"))],
-    [C("Baris putih = dicatat kasir / HP belanja. Bagian Bar (minuman) / Dapur (makanan) ditebak dari nama barang; biaya bersama (parkir, bensin, dll., tanda [bersama]) dimasukkan ke bagian dengan belanja terbesar hari itu. Baris kuning boleh diisi (tanggal, bagian, kategori dari daftar, jumlah).","note")],
+    [C("Baris putih = dicatat kasir / HP belanja. Bagian Bar (minuman) / Dapur (makanan) ditebak dari nama barang; biaya bersama (parkir, bensin, dll., tanda [bersama]) dimasukkan ke bagian dengan belanja terbesar hari itu. Baris oranye = ada di lembar Perlu dicek. Baris kuning boleh diisi (tanggal, bagian, kategori dari daftar, jumlah).","note")],
     ["Tanggal","Jam","Bagian","Kelompok","Kategori","Barang / keterangan","Sumber uang","Dicatat oleh","Jumlah"].map(h=>C(h,"head"))];
   d.ex.forEach(x=>{const t=new Date(x.time);P.push([C(xSerial(t),"date"),C(t.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),"rowC"),C(x._bag,"rowC"),grpF(P.length+1),C(x.cat||"Lainnya","row"),C([x.item,x.note].filter(Boolean).join(" · ")+(x._shared?" [bersama]":"")||"-","row"),C((x.via==="web"?"HP belanja · ":"")+(x.src==="Laci"?"Laci kasir":"Uang lain"),"row"),C((x.cashier||"-")+(x.staffId?" · ID "+x.staffId:""),"row"),C(Math.round(x.amount),"rp")])});
   const exStart=5+d.ex.length;for(let i=0;i<15;i++){const g=grpF(P.length+1);g.s="row";P.push([C("","dateIn"),C("","txtIn"),C("","txtIn"),g,C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","txtIn"),C("","rpIn")])}
@@ -2513,7 +2608,7 @@ function buildMonthXlsx(d){
   // --- Ringkasan ---
   const S=[],add=r=>{S.push(r);return S.length},hd=(a,b,c)=>[C(a,"sec"),C(b||"","secR"),C(c||"","secR")],sel=r=>`B${r}`;
   add([C(shop,"title"),C("","title"),C("","title")]);add([C("Laporan Pendapatan & Pengeluaran Bulanan","sub"),C("","sub"),C("","sub")]);
-  add([C("Periode: "+d.label,"txtB")]);add([C(`Dibuat dari aplikasi kasir · ${made}${me?" · oleh "+me.name:""}`,"note")]);add(null);
+  add([C("Periode: "+d.label,"txtB")]);const madeBy=`Dibuat dari aplikasi kasir · ${made}${me?" · oleh "+me.name:""}`;add([C(madeBy,"note")]);add(null);
   add(hd("SEKILAS BULAN INI","",""));const kpi=["Pendapatan bersih","Total pengeluaran","Laba bersih"].map(l=>add([C(l,"kpiL"),C("","kpiR"),C("","kpiR")]));add(null);
   add(hd("PENDAPATAN","Jumlah","% pendapatan"));
   const payR=PAY_COLS.filter(k=>k!=="Lainnya"||d.pay[k]).map((k,i)=>add([C(k==="Tunai"?"Penjualan tunai":k===SALDO?"Dibayar saldo member":"Penjualan "+(k==="Lainnya"?"lainnya":k),"row"),F(`Harian!${"DEFGH"[i]}${T}`,"rp"),null]));
@@ -2535,45 +2630,49 @@ function buildMonthXlsx(d){
   add(null);add(hd("HASIL BULAN INI","Jumlah",""));
   add([C("Pendapatan bersih","row"),F(sel(rNet),"rp"),null]);add([C("Dikurangi total pengeluaran","row"),F("-"+sel(rCost),"rp"),null]);
   const rLaba=S.length+1;add([C("LABA BERSIH","bigL"),F(`${sel(rNet)}-${sel(rCost)}`,"bigR"),C("","bigR")]);
-  add([C("Margin laba","row"),F(`IFERROR(B${rLaba}/B${rNet},0)`,"pct"),null]);S[S.length-1][1].s="pct";
+  const rMar=add([C("Margin laba","row"),F(`IFERROR(B${rLaba}/B${rNet},0)`,"pct"),null]);S[S.length-1][1].s="pct";
   [rNet,rCost,rLaba].forEach((r,i)=>{S[kpi[i]-1][1]=F("B"+r,"kpiR");S[kpi[i]-1][2]=i===2?F(`IFERROR(B${r}/B${rNet},0)`,"pct"):i===1?pc(r):C("","kpiR")});
   add(null);add(hd("INFORMASI TAMBAHAN","",""));
   const rN=S.length+1;add([C("Jumlah transaksi","row"),F(`Harian!C${T}`,"int"),null]);
-  add([C("Rata-rata per transaksi","row"),F(`IFERROR(${sel(rNet)}/B${rN},0)`,"rp"),null]);
-  add([C("Hari buka (ada transaksi)","row"),F(`COUNTIF(Harian!C5:C${L},">0")`,"int"),null]);
+  const rAvg=add([C("Rata-rata per transaksi","row"),F(`IFERROR(${sel(rNet)}/B${rN},0)`,"rp"),null]);
+  const rOpen=add([C("Hari buka (ada transaksi)","row"),F(`COUNTIF(Harian!C5:C${L},">0")`,"int"),null]);
   add([C("Penjualan Kafe (setelah diskon, sebelum pajak)","row"),C(Math.round(d.kafe),"rp"),null]);
   add([C("Penjualan Ice Cream (setelah diskon, sebelum pajak)","row"),C(Math.round(d.ice),"rp"),null]);
   add([C("Pajak yang termasuk di pendapatan","row"),C(Math.round(d.tax),"rp"),null]);
   add([C("Perkiraan modal bahan (HPP dari resep)","row"),C(Math.round(d.hpp),"rp"),null]);
-  add([C("Topup saldo member masuk (titipan, bukan pendapatan)","row"),C(Math.round(d.topup),"rp"),null]);
-  add([C(`⚠️ Belanja perlu dicek (lihat lembar Perlu dicek)`,d.audit.length?"grpL":"row"),C(d.audit.length,"int"),C(d.audit.length?d.audit.filter(o=>o.level==="tinggi").length+" tinggi":"aman","row")]);
+  const rTop=add([C("Topup saldo member masuk (titipan, bukan pendapatan)","row"),C(Math.round(d.topup),"rp"),null]);
+  const rAud=add([C(`⚠️ Belanja perlu dicek (lihat lembar Perlu dicek)`,d.audit.length?"grpL":"row"),C(d.audit.length,"int"),C(d.audit.length?d.audit.filter(o=>o.level==="tinggi").length+" tinggi":"aman","row")]);
   add(null);
   const n1=add([C("Sel kuning boleh diisi atau diubah. Angka lain dihitung otomatis dari lembar Harian dan Pengeluaran.","note")]),n2=add([C("Ubah ke PDF: File → Simpan sebagai / Ekspor → PDF (Excel, WPS, Google Sheets). Tata letak sudah diatur untuk kertas A4.","note")]);
   add(null);add([C("Dibuat oleh,","sign"),C("","sign"),C("Disetujui,","sign")]);add(null);add(null);add(null);
   const rSg=add([C(me?me.name:"","signL"),C("","sign"),C("Pemilik","signL")]);
   const ht={};ht[0]=28;ht[1]=20;ht[rLaba-1]=24;kpi.forEach(r=>ht[r-1]=24);ht[n1-1]=26;ht[n2-1]=26;const hH={0:28,1:20,2:28,3:30},hP={0:28,1:20,2:40,3:22};
   const merge=["A1:C1","A2:C2","A3:C3","A4:C4",`A${n1}:C${n1}`,`A${n2}:C${n2}`];
-  const sheets=[
-    {name:"Ringkasan",xml:xSheet({rows:S,cols:[52,20,15],merge,ht,foot,first:1,onePage:1,cf:xBar(catR.map(r=>"C"+r).join(" "),"FFC8501E")+xBar(bagR.map(r=>"C"+r).join(" "),"FF7B1E2B",2)})},
-    {name:"Harian",xml:xSheet({cf:xBar(`J5:J${L}`,"FFF2B705")+xBar(`K5:K${L}`,"FFC8501E",2),rows:H,cols:[14,11,10,15,15,15,15,13,13,17,15,15],merge:["A1:L1","A2:L2","A3:L3"],ht:hH,freeze:4,land:1,foot})},
-    {name:"Pengeluaran",xml:xSheet({rows:P,cols:[13,7,9,20,24,32,18,16,14],merge:["A1:I1","A2:I2","A3:I3",`A${exEnd+1}:H${exEnd+1}`],ht:hP,freeze:4,land:1,foot,dv})},
+  const aud=4+Math.max(1,d.audit.length),X=dashSheets(d,{L,made:madeBy,pay:PAY_COLS.filter(k=>k!=="Lainnya"||d.pay[k]).map((k,i)=>[k,payR[i]]),grpR,fxR,rSales,rNet,rOps,rFx,rCost,rLaba,rMar,rN,rAvg,rOpen,rTop,rAud},foot);
+  const sheets=[X.dash,
+    {name:"Ringkasan",xml:xSheet({rows:S,cols:[60,20,16],merge,ht,foot,onePage:1,tab:"FF7B1E2B",cf:xBar(catR.map(r=>"C"+r).join(" "),"FFF0B79A")+xBar(bagR.map(r=>"C"+r).join(" "),"FFE3B3BA",2)+xRule(`A${grpR[0]}:C${rOps-1}`,`$B${grpR[0]}=0`,0,3)})},
+    {name:"Harian",xml:xSheet({tab:"FF"+X_INC,freezeX:2,onePage:1,cf:xBar(`J5:J${L}`,"FFF5D48A")+xBar(`K5:K${L}`,"FFEDB5A5",2)+xRule(`A5:L${L}`,"$C5=0",0,3),rows:H,cols:[14,11,10,15,15,15,15,13,13,17,15,15],merge:["A1:L1","A2:L2","A3:L3"],ht:hH,freeze:4,land:1,foot})},
+    {name:"Pengeluaran",xml:xSheet({rows:P,tab:"FF"+X_EXP,filter:`A4:I${exEnd}`,cf:d.audit.length?xRule(`A5:I${exEnd}`,`AND($I5<>"",COUNTIFS('Perlu dicek'!$A$5:$A$${aud},$A5,'Perlu dicek'!$F$5:$F$${aud},$I5)>0)`,1,1):"",cols:[14,7,9,22,24,32,24,22,14],merge:["A1:I1","A2:I2","A3:I3",`A${exEnd+1}:H${exEnd+1}`],ht:hP,freeze:4,land:1,foot,dv})},
     {name:"Perlu dicek",xml:xSheet({rows:[[C(shop,"title"),...Array(5).fill(C("","title"))],[C("Belanja perlu dicek · "+d.label,"sub"),...Array(5).fill(C("","sub"))],
       [C("Temuan otomatis: dobel (sama dalam 3 jam), berulang (3x sehari / 4 dari 7 hari saat pesanan sepi), tidak sebanding pesanan (belanja bahan terlalu besar dibanding penjualan hari itu), nominal tidak biasa (lebih dari 3x biasanya). Bukan tuduhan: cek nota dan tanyakan ke staf.","note")],
       ["Tanggal","Tingkat","Jenis","Temuan","Penjelasan","Nominal"].map(h=>C(h,"head")),
       ...(d.audit.length?d.audit.map(o=>[C(xSerial(new Date(o.time)),"date"),C(o.level==="tinggi"?"🔴 Tinggi":"🟠 Sedang","rowC"),C(AUD_TYPE[o.type]||o.type,"row"),C(o.title,"row"),C(o.detail,"note"),C(Math.round(o.amount),"rp")]):[[C("Tidak ada belanja yang perlu dicek bulan ini.","row")]])],
-      cols:[13,11,20,40,60,15],merge:["A1:F1","A2:F2","A3:F3"],ht:{0:28,1:20,2:40,3:22},freeze:4,land:1,foot})},
-    {name:"Kategori",xml:xSheet({rows:K,cols:[26,34],foot,freeze:1})}];
+      tab:"FFF2A600",filter:d.audit.length?`A4:F${aud}`:"",cf:d.audit.length?xRule(`A5:F${aud}`,'ISNUMBER(SEARCH("Tinggi",$B5))',2,1):"",cols:[13,11,20,40,60,15],merge:["A1:F1","A2:F2","A3:F3"],ht:{0:28,1:20,2:40,3:22},freeze:4,land:1,foot})},
+    {name:"Kategori",xml:xSheet({rows:K,cols:[26,34],foot,freeze:1,tab:"FFBFB3AB"})},X.data];
   const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}${X.charts.map((c,i)=>`<Override PartName="/xl/charts/chart${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join("")}<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
   const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`;
   const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${s.name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="1">Harian!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="2">Pengeluaran!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="3">'Perlu dicek'!$4:$4</definedName><definedName name="_xlnm.Print_Area" localSheetId="4">Kategori!$A$1:$B$${KN}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${s.name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="3" hidden="1">Pengeluaran!$A$4:$I$${exEnd}</definedName>${d.audit.length?`<definedName name="_xlnm._FilterDatabase" localSheetId="4" hidden="1">'Perlu dicek'!$A$4:$F$${aud}</definedName>`:""}<definedName name="_xlnm.Print_Area" localSheetId="0">Dashboard!$A$1:$N$51</definedName><definedName name="_xlnm.Print_Titles" localSheetId="2">Harian!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="3">Pengeluaran!$4:$4</definedName><definedName name="_xlnm.Print_Titles" localSheetId="4">'Perlu dicek'!$4:$4</definedName><definedName name="_xlnm.Print_Area" localSheetId="5">Kategori!$A$1:$B$${KN}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
   const wbRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  const relOf=a=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${a.map(([t,u],i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${t}" Target="${u}"/>`).join("")}</Relationships>`;
   const core=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xEsc(foot)}</dc:title><dc:creator>${xEsc(shop)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0,19)}Z</dcterms:created></cp:coreProperties>`;
-  return zipStore([{name:"[Content_Types].xml",data:ct},{name:"_rels/.rels",data:rels},{name:"docProps/core.xml",data:core},{name:"xl/workbook.xml",data:wb},{name:"xl/_rels/workbook.xml.rels",data:wbRels},{name:"xl/styles.xml",data:XS.styles},...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:s.xml}))])}
+  return zipStore([{name:"[Content_Types].xml",data:ct},{name:"_rels/.rels",data:rels},{name:"docProps/core.xml",data:core},{name:"xl/workbook.xml",data:wb},{name:"xl/_rels/workbook.xml.rels",data:wbRels},{name:"xl/styles.xml",data:XS.styles},...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:s.xml})),
+    {name:"xl/worksheets/_rels/sheet1.xml.rels",data:relOf([["drawing","../drawings/drawing1.xml"]])},{name:"xl/drawings/drawing1.xml",data:X.drawing},{name:"xl/drawings/_rels/drawing1.xml.rels",data:relOf(X.charts.map((c,i)=>["chart",`../charts/chart${i+1}.xml`]))},...X.charts.map((c,i)=>({name:`xl/charts/chart${i+1}.xml`,data:c}))])}
 
 async function saveMonthXlsx(d){
   const blob=buildMonthXlsx(d),name=`laporan-bulanan-${d.ym}.xlsx`;
