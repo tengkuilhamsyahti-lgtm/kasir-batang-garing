@@ -117,6 +117,9 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **Hitung menu:** HPP penuh per porsi = bahan (÷ % terpakai) + bumbu kecil + susut + kemasan + gaji barista/chef (per menit) + gaji kasir, admin, medsos (per porsi) + overhead produksi. Ada saran harga jual, laba lewat GoFood/GrabFood/ShopeeFood/QRIS, dan *Coba menu baru* tanpa memengaruhi menu kasir. Harga di menu baru berubah setelah tombol *Pakai* diketuk dua kali.
 - **Semua menu:** biaya bahan, laba, dan kelompok tiap menu (menu engineering), perkiraan laba sebulan, serta titik impas dari penjualan 30 hari terakhir.
 - **Biaya & target:** gaji tiap jabatan (Minuman, Makanan, atau Keduanya; yang *Keduanya* dibagi, tidak dobel), porsi normal, biaya bulanan, alat, target, dan potongan aplikasi. Isian awal diambil dari *biaya tetap* laporan bulanan bila ada.
+- **Bahan olahan:** resep sekali bikin untuk sirup, saus, atau bumbu dasar (disimpan di bahan itu sendiri sebagai `olah`). Biaya per satuan mengikuti harga bahan mentah. *Catat produksi* mengurangi stok bahan mentah dan menambah stok bahan olahan (riwayat berjenis `Produksi`), dan ditolak kalau bahan mentahnya kurang.
+- **Pantau biaya:** pemakaian bahan menurut resep dibanding pemakaian nyata (rusak + selisih hitung stok) 30 hari terakhir, dan harga beli yang berubah 5% atau lebih.
+- **Unduh Excel (CSV)** ada di tab *Semua menu*.
 - HPP di halaman Menu, Laporan, dan tutup shift tetap memakai cara lama (hanya bahan di resep), jadi angkanya lebih kecil.
 - Setelan disimpan di perangkat (`bgcafe.hpp`), ikut cadangan lengkap, dan tidak dikirim ke cloud karena memuat data gaji.
 
