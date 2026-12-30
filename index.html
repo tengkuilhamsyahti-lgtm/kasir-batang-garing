@@ -1352,7 +1352,7 @@ function showReceipt(tr,fresh){
   if(nmIn&&$("#rWaN"))$("#rWaN").addEventListener("input",()=>{if(nmIn.value.trim())return;const c=(contacts||[]).find(x=>x.id===waNum($("#rWaN").value));if(c&&c.name)nmIn.value=c.name});
   if(nmIn)nameSuggest(nmIn,$("#rWaSg"),c=>{nmIn.value=c.name;$("#rWaN").value=fmtWa(c.id)});
   waBoxBind("rWa",()=>{setNm();return receiptWa(tr,!fresh)},n=>{if(!tr.wa||tr.wa!==n){tr.wa=n;saveTrx()}saveContact(n,tr,setNm())},(n,text)=>{setNm();return sendReceiptImg(tr,!fresh,n,text)});
-  if(pick&&!waNum(trxPhone(tr))&&$("#rWaN"))setTimeout(()=>$("#rWaN").focus(),80);
+  if(pick&&!waNum(trxPhone(tr))&&$("#rWaN"))setTimeout(()=>$("#rWaN")?.focus(),80);
   if(fresh&&+cfg.waAuto&&tr.member&&waNum(trxPhone(tr)))setTimeout(()=>{const n=waNum(trxPhone(tr));
     saveContact(n,tr);if(APP&&APP.shareImage)sendReceiptImg(tr,false,n,()=>receiptWa(tr,false));else openWa(waLink(n,receiptWa(tr,false)))},600);
 }
@@ -1616,6 +1616,7 @@ function editItem(id){
   if($("#rcp")){(lb?[]:(m.recipe||[])).forEach(rcpRow);$("#rcpAdd").onclick=()=>rcpRow();$("#ePrice").addEventListener("input",hppLive);hppLive()}
   const save=more=>{const name=$("#eName").value.trim(),c=$("#eCat").value.trim()||"Lainnya",price=+$("#ePrice").value.replace(/\D/g,"");
     if(!name||!price)return toast("Nama dan harga wajib diisi");
+    if($("#rcp")&&!$("#eDirect")?.checked){const ids=readRcp().map(r=>r.b);if(new Set(ids).size<ids.length)return toast("Ada bahan yang ditulis dua kali di resep. Gabungkan jadi satu baris.",5000)}
     const dv=$("#eDiv").value;let recipe=$("#rcp")?readRcp():(lb?[]:(m.recipe||[])),item;
     if($("#eDirect").checked){const cost=+String($("#eCost").value).replace(/\D/g,""),min=num($("#eMin").value);
       let b=lb;if(!b&&bahan.some(x=>x.name.toLowerCase()===name.toLowerCase()&&!x.menu))return toast("Nama itu sudah dipakai di daftar bahan. Pakai nama lain.");

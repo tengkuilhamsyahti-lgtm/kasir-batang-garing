@@ -8,6 +8,12 @@
  */
 const KUNCI = 'ganti-kunci-ini';
 
+const CARA_ = ['Tunai', 'QRIS', 'Transfer', 'Saldo member'];
+/** Jumlah yang dibayar lewat satu cara. Bagi tagihan dan saldo + tunai dipecah sesuai bagiannya. */
+function bayar_(t, cara) {
+  return (t.split && t.split.length ? t.split : [{ m: t.method, a: t.total }]).filter(p => p.m === cara).reduce((a, p) => a + p.a, 0);
+}
+
 /** Teks yang diawali = + - @ ditulis apa adanya, bukan dijalankan sebagai rumus spreadsheet. */
 function aman_(rows) {
   return rows.map(r => r.map(v => typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v));
@@ -40,7 +46,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const trx = sheet_('Transaksi', ['Waktu', 'Tanggal', 'No Struk', 'Toko', 'Metode', 'Subtotal', 'Pajak', 'Total', 'Dibayar', 'Kembali', 'Jumlah Item', 'Kasir', 'HPP', 'Laba kotor', 'Meja', 'Nama pemesan', 'Diskon member', 'Member', 'Level member', 'Kode kartu']);
+    const trx = sheet_('Transaksi', ['Waktu', 'Tanggal', 'No Struk', 'Toko', 'Metode', 'Subtotal', 'Pajak', 'Total', 'Dibayar', 'Kembali', 'Jumlah Item', 'Kasir', 'HPP', 'Laba kotor', 'Meja', 'Nama pemesan', 'Diskon member', 'Member', 'Level member', 'Kode kartu', 'Bayar tunai', 'Bayar QRIS', 'Bayar transfer', 'Bayar saldo member']);
     const det = sheet_('Detail Item', ['Tanggal', 'No Struk', 'Menu', 'Qty', 'Harga', 'Subtotal', 'HPP satuan', 'Total HPP', 'Bagian']);
     const ada = new Set(trx.getLastRow() > 1 ? trx.getRange(2, 3, trx.getLastRow() - 1, 1).getValues().flat().map(String) : []);
     const rowsT = [], rowsD = [];
@@ -48,7 +54,7 @@ function doPost(e) {
       if (ada.has(String(t.no))) return; // cegah dobel kalau dikirim ulang
       const d = new Date(t.time);
       const tgl = Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-      rowsT.push([d, tgl, t.no, data.store, t.method, t.sub, t.tax, t.total, t.paid, t.change, t.items.reduce((a, i) => a + i.qty, 0), t.cashier || '', t.hpp || 0, t.sub - (t.hpp || 0), t.table === 'TA' ? 'Bawa pulang' : (t.table || ''), t.customer || '', t.disc || 0, t.member ? t.member.name : '', t.member ? t.member.tier : '', t.member ? t.member.code : '']);
+      rowsT.push([d, tgl, t.no, data.store, t.method, t.sub, t.tax, t.total, t.paid, t.change, t.items.reduce((a, i) => a + i.qty, 0), t.cashier || '', t.hpp || 0, t.sub - (t.hpp || 0), t.table === 'TA' ? 'Bawa pulang' : (t.table || ''), t.customer || '', t.disc || 0, t.member ? t.member.name : '', t.member ? t.member.tier : '', t.member ? t.member.code : '', ...CARA_.map(m => bayar_(t, m))]);
       t.items.forEach(i => rowsD.push([tgl, t.no, i.name, i.qty, i.price, i.qty * i.price, i.hpp || 0, (i.hpp || 0) * i.qty, i.div || 'Kafe']));
     });
     if (rowsT.length) trx.getRange(trx.getLastRow() + 1, 1, rowsT.length, rowsT[0].length).setValues(aman_(rowsT));
@@ -261,7 +267,8 @@ function buatRekap_(tanggal) {
     const v = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues();
     return { head: v[0], rows: v.slice(1).filter(r => kunci(r[3]) === tgl) }; })(); // shift yang ditutup hari itu
   const jml = (rows, i) => rows.reduce((a, r) => a + (Number(r[i]) || 0), 0);
-  const perMetode = m => trx.rows.filter(r => r[4] === m).reduce((a, r) => a + (Number(r[7]) || 0), 0);
+  // kolom 21-24 = jumlah per cara bayar; baris lama yang belum punya kolom itu dihitung dari kolom Metode
+  const perMetode = m => trx.rows.reduce((a, r) => a + (r[20] === '' || r[20] == null ? (r[4] === m ? Number(r[7]) || 0 : 0) : Number(r[20 + CARA_.indexOf(m)]) || 0), 0);
   const omzet = jml(trx.rows, 7), refund = jml(ref.rows, 9), keluar = jml(exp.rows, 7), hpp = jml(trx.rows, 12);
   const laba = jml(trx.rows, 5) - hpp - ref.rows.reduce((a, r) => a + (Number(r[7]) || 0) - (Number(r[16]) || 0), 0);
   const menu = {};
@@ -278,11 +285,11 @@ function buatRekap_(tanggal) {
   };
   const r1 = out.getSheets()[0].setName('Ringkasan');
   tulis(r1, ['Rekap ' + ss.getName(), tgl], [
-    ['Jumlah transaksi', trx.rows.length], ['Penjualan (termasuk pajak)', omzet], ['Tunai', perMetode('Tunai')], ['QRIS', perMetode('QRIS')], ['Transfer', perMetode('Transfer')],
+    ['Jumlah transaksi', trx.rows.length], ['Penjualan (termasuk pajak)', omzet], ['Tunai', perMetode('Tunai')], ['QRIS', perMetode('QRIS')], ['Transfer', perMetode('Transfer')], ['Saldo member', perMetode('Saldo member')],
     ['Refund', refund], ['Omzet bersih', omzet - refund], ['Pengeluaran', keluar], ['Bersih setelah pengeluaran', omzet - refund - keluar],
     ['HPP', hpp], ['Laba kotor', laba], ['Konsumsi staf (nilai jual)', jml(kons.rows, 6)], ['Shift ditutup', shf.rows.length], ['Selisih kas shift', jml(shf.rows, 10)],
     ['Dibuat', Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm')]]);
-  r1.getRange('B2:B15').setNumberFormat('#,##0');
+  r1.getRange('B2:B16').setNumberFormat('#,##0');
   tulis(out.insertSheet('Menu terjual'), ['Menu', 'Bagian', 'Terjual', 'Omzet'], Object.values(menu).sort((a, b) => b[3] - a[3]));
   tulis(out.insertSheet('Transaksi'), trx.head, trx.rows);
   tulis(out.insertSheet('Shift'), shf.head, shf.rows);
