@@ -424,6 +424,10 @@ td.r,th.r{text-align:right}
 #v-hpp td select{min-width:112px}#v-hpp .kpi .v{font-size:clamp(17px,2.4vw,24px)}
 /* panel samping: akun pemilik punya lebih banyak tombol, muat atau bisa digulir tanpa menggeser halaman */
 @media(min-width:861px){.app{grid-template-rows:minmax(0,1fr)}.rail{min-height:0;overflow-y:auto;scrollbar-width:none;gap:2px;padding-block:8px}.rail::-webkit-scrollbar{display:none}.rail>*{flex:none}.rail .nav{padding:6px 0 5px;gap:3px}.rail .logo{width:46px;height:46px;margin:4px 0 6px}}
+.hp-jen{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.hp-jen button{border:2px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px;min-height:56px;text-align:left;font-weight:800;font-size:16px;line-height:1.25}
+.hp-jen small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
+.hp-jen button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}.hp-jen button[aria-pressed="true"] small{color:inherit}
 .hp-how li{margin:0 0 10px;line-height:1.55}.hp-how ol,.hp-how ul{margin:0;padding-left:20px}
 .hp-fs thead{display:none}.hp-fs tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .hp-fs td{border:0;padding:0;text-align:left!important}.hp-fs td:first-child,.hp-fs td.full{grid-column:1/-1}.hp-fs td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:600;color:var(--muted)}
@@ -2640,7 +2644,7 @@ const hpDef=()=>{const bt=store.get("biayaTetap",{})||{},k=Object.keys(bt).sort(
     alat:[{n:"Mesin espresso & grinder",p:0,y:5}],
     ch:[{n:"QRIS, tagihan di atas Rp100.000",p:.7,t:0,f:0,k:0,no:1},{n:"GoFood",p:20,t:11,f:1000,k:0},{n:"GrabFood",p:30,t:0,f:0,k:0},{n:"ShopeeFood",p:20,t:0,f:0,k:0}],
     item:{},bh:{},drafts:[]}};
-let hpp=null,hpTab="hitung",hpSel="",hpPrice=null,hpQ="";
+let hpp=null,hpJ="bar",hpF="",hpTab="hitung",hpSel="",hpPrice=null,hpQ="";
 const hpLoad=()=>{const d=hpDef(),v=store.get("hpp",null);hpp=v?{...d,...v,fc:{...d.fc,...v.fc},mg:{...d.mg,...v.mg},mn:{...d.mn,...v.mn}}:d};
 const hpSave=()=>store.set("hpp",hpp);
 const hpCls=m=>m.item?"item":menuSt(m)==="dapur"?"dapur":"bar";
@@ -2669,15 +2673,18 @@ const pct=v=>(+v||0).toLocaleString("id-ID",{maximumFractionDigits:1})+"%";
 const hpFcSt=(fc,t)=>fc<=t?["g","Sehat"]:fc<=t+5?["y","Perlu diawasi"]:["r","Terlalu tinggi"];
 const hpFind=()=>hpSel.startsWith("d:")?hpp.drafts.find(d=>"d:"+d.id===hpSel):menu.find(m=>m.id===hpSel);
 // gelas berisi lapisan biaya: tinggi tiap lapisan sebanding dengan rupiahnya terhadap harga jual
-function hpCup(c,P){const laba=P-c.full,top=Math.max(P,c.full)||1,H=250,y0=290,L=[["Bahan",c.raw,"#3b1a12"],["Bumbu & susut",c.qw,"#8a4b2a"],["Kemasan",c.kem,"#d8c3ae"],["Tenaga kerja",c.lab,"#e08a62"],["Overhead",c.oh,"#f2cdb8"],["Laba",Math.max(0,laba),"#f2b705"]].filter(x=>x[1]>0);
+function hpCup(c,P,food){const W=food?"M10 34H190V274Q190 290 174 290H26Q10 290 10 274Z":"M12 34H188L160 280Q159 290 149 290H51Q41 290 40 280Z";const laba=P-c.full,top=Math.max(P,c.full)||1,H=250,y0=290,L=[["Bahan",c.raw,"#3b1a12"],["Bumbu & susut",c.qw,"#8a4b2a"],["Kemasan",c.kem,"#d8c3ae"],["Tenaga kerja",c.lab,"#e08a62"],["Overhead",c.oh,"#f2cdb8"],["Laba",Math.max(0,laba),"#f2b705"]].filter(x=>x[1]>0);
   let y=y0;const R=L.map(([n,v,col])=>{const h=v/top*H;y-=h;return{n,v,col,y,h,ly:y+h/2}});
   for(let i=1;i<R.length;i++)R[i].ly=Math.min(R[i].ly,R[i-1].ly-34);const over=22-(R.length?R[R.length-1].ly:99);if(over>0){R[R.length-1].ly+=over;for(let i=R.length-2;i>=0;i--)R[i].ly=Math.max(R[i].ly,R[i+1].ly+34)}
-  return`<svg class="hp-cup" viewBox="0 0 400 310" role="img" aria-label="Isi harga jual ${rp(P)}: ${L.map(x=>x[0]+" "+rp(x[1])).join(", ")}"><defs><clipPath id="hpClip"><path d="M12 34H188L160 280Q159 290 149 290H51Q41 290 40 280Z"/></clipPath></defs>
-  <path d="M12 34H188L160 280Q159 290 149 290H51Q41 290 40 280Z" fill="rgba(255,255,255,.1)"/>
-  <g clip-path="url(#hpClip)">${R.map(r=>`<rect x="0" y="${r.y.toFixed(1)}" width="200" height="${(r.h+.6).toFixed(1)}" fill="${r.col}"/>`).join("")}<path d="M28 34H48L68 290H52Z" fill="rgba(255,255,255,.16)"/></g>
-  <path d="M12 34H188L160 280Q159 290 149 290H51Q41 290 40 280Z" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="3"/><rect x="4" y="24" width="192" height="12" rx="6" fill="#fff"/>
+  return`<svg class="hp-cup" viewBox="0 0 400 310" role="img" aria-label="Isi harga jual ${rp(P)}: ${L.map(x=>x[0]+" "+rp(x[1])).join(", ")}"><defs><clipPath id="hpClip"><path d="${W}"/></clipPath></defs>
+  <path d="${W}" fill="rgba(255,255,255,.1)"/>
+  <g clip-path="url(#hpClip)">${R.map(r=>`<rect x="0" y="${r.y.toFixed(1)}" width="200" height="${(r.h+.6).toFixed(1)}" fill="${r.col}"/>`).join("")}<path d="${food?"M26 34H46V290H26Z":"M28 34H48L68 290H52Z"}" fill="rgba(255,255,255,.16)"/></g>
+  <path d="${W}" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="3"/><rect x="4" y="24" width="192" height="12" rx="6" fill="#fff"/>
   ${laba<0&&P>0?`<path d="M0 ${y0-P/top*H}H200" stroke="#fff" stroke-width="3" stroke-dasharray="7 5"/>`:""}
-  ${R.map(r=>{const m=r.y+r.h/2,x=188-(m-34)*28/246;return`<path d="M${x.toFixed(0)} ${m.toFixed(1)}L212 ${r.ly.toFixed(1)}H220" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.5"/><text x="226" y="${(r.ly-3).toFixed(1)}" font-size="14">${r.n}</text><text x="226" y="${(r.ly+13).toFixed(1)}" font-size="15" font-weight="800">${rp(r.v)}${P?` · ${Math.round(r.v/P*100)}%`:""}</text>`}).join("")}</svg>`}
+  ${R.map(r=>{const m=r.y+r.h/2,x=food?190:188-(m-34)*28/246;return`<path d="M${x.toFixed(0)} ${m.toFixed(1)}L212 ${r.ly.toFixed(1)}H220" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.5"/><text x="226" y="${(r.ly-3).toFixed(1)}" font-size="14">${r.n}</text><text x="226" y="${(r.ly+13).toFixed(1)}" font-size="15" font-weight="800">${rp(r.v)}${P?` · ${Math.round(r.v/P*100)}%`:""}</text>`}).join("")}</svg>`}
+// pilihan jenis: Minuman / Makanan (Barang jadi hanya tampil kalau ada). all = tambah pilihan Semua
+function hpJen(now,all){const n=k=>menu.filter(m=>hpCls(m)===k).length,L=[["bar","Minuman"],["dapur","Makanan"],...(n("item")?[["item","Barang jadi"]]:[])];
+  return`<div class="hp-jen" role="group" aria-label="Jenis menu">${all?`<button data-j="" aria-pressed="${!now}">Semua<small>${menu.length} menu</small></button>`:""}${L.map(([k,l])=>`<button data-j="${k}" aria-pressed="${k===now}">${l}<small>${n(k)} menu</small></button>`).join("")}</div>`}
 const HP_TABS=[["hitung","Hitung menu"],["semua","Semua menu"],["biaya","Biaya & target"],["cara","Cara hitung"]];
 function renderHpp(){
   if(!isOwner())return;if(!hpp)hpLoad();
@@ -2688,12 +2695,13 @@ const hpMissing=()=>{const a=[];if(!(+hpp.wage))a.push("gaji bagian produksi");i
 const hpWarn=()=>{const a=hpMissing();return a.length?`<div class="hp-warn"><b>HPP belum lengkap.</b> Isi ${a.join(", ")} supaya tenaga kerja dan overhead ikut terhitung. <button class="linkbtn" data-gob style="color:inherit;font-size:14px;font-weight:700">Isi sekarang</button></div>`:""};
 const hpGo=el=>el.querySelectorAll("[data-gob]").forEach(b=>b.onclick=()=>{hpTab="biaya";renderHpp()});
 function hpHitung(){
-  const B=$("#hpBody");let m=hpFind();if(!m){m=menu.find(x=>x.recipe?.length)||menu[0]||hpp.drafts[0];hpSel=m?(m.draft?"d:"+m.id:m.id):"";hpPrice=null}
+  const B=$("#hpBody");let m=hpFind();const J=x=>hpCls(x)===hpJ,ms=menu.filter(J);if(m)hpJ=hpCls(m);else{m=ms.find(x=>x.recipe?.length)||ms[0]||hpp.drafts.find(J);hpSel=m?(m.draft?"d:"+m.id:m.id):"";hpPrice=null}
+  const jen=()=>B.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{if(b.dataset.j===hpJ)return;hpJ=b.dataset.j;hpSel="";hpPrice=null;renderHpp()});
   const newBtn=`<button class="btn ghost" id="hpNew">+ Coba menu baru</button>`;
-  if(!m){B.innerHTML=`<div class="panel"><h2>Belum ada menu</h2><p class="hint">Tambah menu dan resepnya di halaman Menu, atau coba hitung menu baru di sini.</p><div class="row">${newBtn}</div></div>`;$("#hpNew").onclick=hpNewDraft;return}
+  if(!m){B.innerHTML=`${hpJen(hpJ)}<div class="panel"><h2>Belum ada menu ${hpJ==="dapur"?"makanan":hpJ==="item"?"barang jadi":"minuman"}</h2><p class="hint">Tambah menu dan resepnya di halaman Menu, atau coba hitung menu baru di sini.</p><div class="row">${newBtn}</div></div>`;jen();$("#hpNew").onclick=hpNewDraft;return}
   const opt=x=>`<option value="${esc(x.id)}" ${x.id===hpSel?"selected":""}>${esc(x.name)}${x.recipe?.length?"":" (belum ada resep)"}</option>`;
-  B.innerHTML=`<div class="hp-hero"><div class="hp-l">
-     <div class="field"><label for="hpM">Menu</label><select id="hpM">${DIVS.map(d=>{const l=menu.filter(x=>mDiv(x)===d);return l.length?`<optgroup label="${esc(d)}">${l.map(opt).join("")}</optgroup>`:""}).join("")}${hpp.drafts.length?`<optgroup label="Menu percobaan">${hpp.drafts.map(d=>`<option value="d:${esc(d.id)}" ${"d:"+d.id===hpSel?"selected":""}>${esc(d.name||"Tanpa nama")}</option>`).join("")}</optgroup>`:""}</select></div>
+  B.innerHTML=`${hpJen(hpJ)}<div class="hp-hero"><div class="hp-l">
+     <div class="field"><label for="hpM">Menu</label><select id="hpM">${DIVS.map(d=>{const l=menu.filter(x=>mDiv(x)===d&&J(x));return l.length?`<optgroup label="${esc(d)}">${l.map(opt).join("")}</optgroup>`:""}).join("")}${hpp.drafts.some(J)?`<optgroup label="Menu percobaan">${hpp.drafts.filter(J).map(d=>`<option value="d:${esc(d.id)}" ${"d:"+d.id===hpSel?"selected":""}>${esc(d.name||"Tanpa nama")}</option>`).join("")}</optgroup>`:""}</select></div>
      <div class="hp-big" id="hpBig"></div>
      <div class="field"><label for="hpP">Harga jual (ubah untuk mencoba)</label><input id="hpP" class="money" inputmode="numeric" value="${(hpPrice??(+m.price||0)).toLocaleString("id-ID")}"></div>
      <div class="hp-say" id="hpSay"></div><div id="hpAct"></div></div><div id="hpCupBox"></div></div>
@@ -2707,7 +2715,7 @@ function hpHitung(){
    <div style="display:grid;gap:18px;min-width:0"><div class="panel"><h2>Harga jual yang disarankan</h2><div id="hpSug"></div></div>
      <div class="panel"><h2>Kalau dijual lewat aplikasi atau QRIS</h2><div id="hpCh"></div><p class="hint">Komisi berbeda di tiap kontrak. Cocokkan dengan aplikasi merchant Anda di tab Biaya & target.</p></div></div></div>
    <div class="row">${newBtn}</div>`;
-  hpGo(B);$("#hpNew").onclick=hpNewDraft;
+  hpGo(B);jen();$("#hpNew").onclick=hpNewDraft;
   $("#hpM").onchange=e=>{hpSel=e.target.value;hpPrice=null;renderHpp()};
   $("#hpP").oninput=e=>{const v=+e.target.value.replace(/\D/g,"");if(m.draft){m.price=v;hpSave()}else hpPrice=v;hpOut(m)};
   $("#hpP").onblur=e=>{e.target.value=(+e.target.value.replace(/\D/g,"")).toLocaleString("id-ID")};
@@ -2721,7 +2729,7 @@ function hpHitung(){
       const n={id:uid(),name,cat:m.st==="dapur"?"Makanan":"Kopi",price:m.price,on:false,recipe:m.recipe.filter(r=>r.q>0).map(r=>({b:r.b,q:Math.round(r.q/(m.por||1)*1e4)/1e4})),div:"Kafe",st:m.st||"bar"};menu.push(n);saveMenu();
       if(m.min!=null)hpp.item[n.id]={min:m.min};hpp.drafts=hpp.drafts.filter(d=>d!==m);hpSel=n.id;hpPrice=null;hpSave();renderHpp();toast(`${name} masuk daftar Menu, masih dimatikan. Cek kategorinya lalu nyalakan di halaman Menu.`,6000)}}
   hpLines(m);hpOut(m)}
-function hpNewDraft(){const d={id:uid(),draft:1,name:"Menu percobaan",price:0,recipe:[],por:1,st:"bar"};hpp.drafts.push(d);hpSel="d:"+d.id;hpPrice=null;hpTab="hitung";hpSave();renderHpp()}
+function hpNewDraft(){const d={id:uid(),draft:1,name:"Menu percobaan",price:0,recipe:[],por:1,st:hpJ==="dapur"?"dapur":"bar"};hpp.drafts.push(d);hpSel="d:"+d.id;hpPrice=null;hpTab="hitung";hpSave();renderHpp()}
 function hpLines(m){const c=hpCalc(m),D=m.draft;
   $("#hpLines").innerHTML=c.gone?`<p class="hint">${c.gone} bahan di resep ini sudah dihapus dari Stok. Perbaiki resepnya.</p>`:"";
   if(!(m.recipe||[]).length){$("#hpLines").innerHTML+=`<p class="hint">${D?"Ketuk + Bahan untuk mulai menyusun resep.":"Menu ini belum punya resep, jadi HPP belum bisa dihitung. Ketuk Ubah resep."}</p>`;return}
@@ -2740,7 +2748,7 @@ function hpOut(m){
   const c=hpCalc(m),P=m.draft?+m.price||0:hpPrice??(+m.price||0),laba=P-c.full,fc=P?c.bh/P*100:0,s=hpSuggest(m,c),st=hpFcSt(fc,s.fc),por=m.draft?m.por||1:1;
   (m.recipe||[]).forEach((r,i)=>{const e=$("#hpLines").querySelector(`[data-c="${i}"]`),b=bahan.find(x=>x.id===r.b);if(e&&b)e.textContent=rp(r.q*b.cost/(hpIsKem(b)?1:hpY(b)/100)/por)});
   $("#hpBig").innerHTML=c.ok?`<span>HPP per porsi</span><b>${rp(c.full)}</b><span>${rp(c.bh)} bahan dan kemasan, ${rp(c.lab+c.oh)} tenaga dan overhead</span>`:`<span>HPP per porsi</span><b>Belum bisa dihitung</b><span>Resep atau harga bahannya masih kosong</span>`;
-  $("#hpCupBox").innerHTML=c.ok?hpCup(c,P):"";
+  $("#hpCupBox").innerHTML=c.ok?hpCup(c,P,hpCls(m)==="dapur"):"";
   $("#hpSay").innerHTML=!c.ok?"Lengkapi resep dulu.":!P?"Isi harga jual untuk melihat laba.":laba<0?`<b>Rugi ${rp(-laba)} per porsi.</b> Harga jual masih di bawah HPP.`:`<b>Laba ${rp(laba)} per porsi (${pct(laba/P*100)}).</b> Bahan memakan ${pct(fc)} dari harga, target maksimal ${pct(s.fc)}: ${st[1].toLowerCase()}.`;
   const A=$("#hpAct");A.innerHTML=!m.draft&&P>0&&P!==m.price?`<button class="btn" id="hpApply">Pakai ${rp(P)} di menu (sekarang ${rp(m.price)})</button>`:"";
   if($("#hpApply"))$("#hpApply").onclick=e=>{const b=e.currentTarget;if(!b.dataset.y){b.dataset.y=1;b.textContent=`Yakin? Harga kasir jadi ${rp(P)}`;return}m.price=P;hpPrice=null;saveMenu();renderHpp();toast(`Harga ${m.name} sekarang ${rp(P)}`)};
@@ -2756,16 +2764,18 @@ function hpAll(){const S=hpSold(),L=menu.map(m=>{const c=hpCalc(m);return{m,c,q:
   return{S,L,ok,Q,CM,avg,th,rev:ok.reduce((a,x)=>a+x.q*x.m.price,0),mat:ok.reduce((a,x)=>a+x.q*x.c.bh,0),used:ok.reduce((a,x)=>a+x.q*x.c.mn,0),
     fix:(+hpp.wage||0)+hpSumC("p")+hpSumC("u")+hpDep()}}
 function hpSemua(){const B=$("#hpBody"),d=hpAll(),n=d.L.length-d.ok.length,net=d.CM-d.fix,cr=d.rev?d.CM/d.rev:0,bep=cr>0?d.fix/cr:0,prime=d.rev?(d.mat+(+hpp.wage||0))/d.rev*100:0;
-  const list=d.L.slice().sort((a,b)=>(b.c.ok-a.c.ok)||(b.q-a.q)||(b.fc-a.fc));
+  const F=d.ok.filter(x=>hpCls(x.m)===hpF),fr=F.reduce((a,x)=>a+x.q*x.m.price,0),list=d.L.filter(x=>!hpF||hpCls(x.m)===hpF).sort((a,b)=>(b.c.ok-a.c.ok)||(b.q-a.q)||(b.fc-a.fc));
   B.innerHTML=`${hpWarn()}${d.S.any&&d.ok.length?`<div class="panel"><h2>${d.fix?net>=0?`Perkiraan laba sebulan ${rp(net)}`:`Perkiraan rugi sebulan ${rp(-net)}`:"Isi biaya bulanan untuk melihat laba sebulan"}</h2>
      <p class="hint">${d.S.days<30?`Dari penjualan ${d.S.days} hari terakhir, diperkirakan ke 30 hari.`:"Dari penjualan 30 hari terakhir."} Memakai harga menu sekarang, sebelum diskon, komisi aplikasi, dan pajak.${n?` Belum menghitung ${n} menu yang belum punya resep.`:""}</p>
      <div class="kpis"><div class="kpi"><div class="l">Penjualan</div><div class="v num">${rp(d.rev)}</div></div><div class="kpi"><div class="l">Bahan dan kemasan</div><div class="v num">${pct(d.rev?d.mat/d.rev*100:0)}</div></div>
      <div class="kpi"><div class="l">Bahan + gaji produksi (patokan maks. 60%)</div><div class="v num ${prime>60?"diff-bad":""}">${pct(prime)}</div></div><div class="kpi"><div class="l">Titik impas per hari</div><div class="v num">${d.fix&&bep?rp(bep/30):"-"}</div></div></div></div>`:`<div class="panel"><p class="hint">Belum ada penjualan 30 hari terakhir untuk menu yang punya resep, jadi laba sebulan dan kelompok menu belum bisa dihitung.</p></div>`}
    <div class="panel"><div class="row" style="justify-content:space-between;align-items:center"><h2>HPP dan laba tiap menu</h2><label class="search" style="flex:0 1 260px"><input id="hpS" type="search" placeholder="Cari menu…" value="${esc(hpQ)}" aria-label="Cari menu"></label></div>
+     ${hpJen(hpF,1)}${hpF&&fr?`<p class="hint">Penjualan ${rp(fr)} sebulan, biaya bahan rata-rata ${pct(F.reduce((a,x)=>a+x.q*x.c.bh,0)/fr*100)}, sisa setelah bahan ${rp(F.reduce((a,x)=>a+x.q*x.cm,0))}.</p>`:""}
      <table class="hp-stack"><thead><tr><th>Menu</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Laba</th><th>Biaya bahan</th><th class="r">Terjual/bln</th><th>Kelompok</th></tr></thead><tbody id="hpRows">${list.map(x=>{const s=hpSuggest(x.m,x.c),st=hpFcSt(x.fc,s.fc),g=x.mx&&HP_MX[x.mx];
       return`<tr data-n="${esc(x.m.name.toLowerCase())}"><td><button class="linkbtn" data-o="${esc(x.m.id)}" style="font-size:14px;font-weight:700;color:var(--fg);text-align:left;padding:4px 0">${esc(x.m.name)}</button>${x.c.ok&&s.top>x.m.price?`<div class="hint">Saran ${rp(s.top)}</div>`:""}</td><td class="r num" data-l="Harga">${rp(x.m.price)}</td>
-       ${x.c.ok?`<td class="r num" data-l="HPP">${rp(x.c.full)}</td><td class="r num" data-l="Laba"><b class="${x.laba<0?"diff-bad":""}">${rp(x.laba)}</b></td><td data-l="Biaya bahan"><span class="hp-st ${st[0]}">${pct(x.fc)} ${st[1]}</span></td><td class="r num" data-l="Terjual/bln">${Math.round(x.q)}</td><td data-l="Kelompok">${g?`<span class="hp-st ${g[0]}">${g[1]}</span>`:"-"}</td>`:`<td colspan="5" class="full"><span class="hint">${x.m.recipe?.length?"Harga bahannya belum diisi":"Belum ada resep"}</span></td>`}</tr>`}).join("")||`<tr><td colspan="7" class="hint">Belum ada menu.</td></tr>`}</tbody></table>
+       ${x.c.ok?`<td class="r num" data-l="HPP">${rp(x.c.full)}</td><td class="r num" data-l="Laba"><b class="${x.laba<0?"diff-bad":""}">${rp(x.laba)}</b></td><td data-l="Biaya bahan"><span class="hp-st ${st[0]}">${pct(x.fc)} ${st[1]}</span></td><td class="r num" data-l="Terjual/bln">${Math.round(x.q)}</td><td data-l="Kelompok">${g?`<span class="hp-st ${g[0]}">${g[1]}</span>`:"-"}</td>`:`<td colspan="5" class="full"><span class="hint">${x.m.recipe?.length?"Harga bahannya belum diisi":"Belum ada resep"}</span></td>`}</tr>`}).join("")||`<tr><td colspan="7" class="hint">Belum ada menu jenis ini.</td></tr>`}</tbody></table>
      ${d.Q?`<div class="recap">${Object.values(HP_MX).map(g=>`<div style="justify-content:start;align-items:baseline"><span class="hp-st ${g[0]}">${g[1]}</span><span style="font-family:inherit" class="hint">${g[2]}</span></div>`).join("")}</div>`:""}</div>`;
+  B.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{hpF=b.dataset.j;const e=$("#v-hpp .page"),y=e.scrollTop;hpSemua();e.scrollTop=y});
   hpGo(B);const f=()=>$("#hpRows").querySelectorAll("tr[data-n]").forEach(r=>r.hidden=!r.dataset.n.includes(hpQ.toLowerCase()));
   $("#hpS").oninput=e=>{hpQ=e.target.value;f()};f();
   B.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{hpSel=b.dataset.o;hpPrice=null;hpTab="hitung";renderHpp();$("#v-hpp .page").scrollTop=0})}
