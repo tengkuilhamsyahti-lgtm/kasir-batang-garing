@@ -2634,32 +2634,41 @@ $("#monthRep").onclick=()=>{
 
 // ---------- kalkulator HPP (khusus pemilik) ----------
 // Menu, resep, dan harga bahan memakai data kasir (menu, bahan). Setelan kalkulator disimpan terpisah di "hpp" (hanya di perangkat ini, ikut cadangan lengkap).
-// HPP penuh = bahan (÷ % terpakai) + bumbu kecil + susut + kemasan + (gaji produksi + overhead produksi) per menit × menit pembuatan.
-// Komisi aplikasi, QRIS, dan beban usaha TIDAK masuk HPP (PSAK 202: biaya penjualan & administrasi bukan biaya persediaan).
+// HPP penuh = bahan (÷ % terpakai) + bumbu kecil + susut + kemasan + (gaji pembuat + overhead produksi) per menit × menit pembuatan + gaji pendukung per porsi.
+// Gaji pendukung (kasir, admin, medsos) ikut dihitung atas permintaan pemilik, walau PSAK 202 menganggapnya beban usaha; ditampilkan sebagai baris tersendiri.
+// Tiap gaji dibagi dengan porsi/menit di kelompoknya saja, jadi gaji "Keduanya" tidak pernah terhitung dua kali.
+// Komisi aplikasi, QRIS, dan beban usaha tidak masuk HPP.
 const HP_KEM=/\b(cup|gelas plastik|paper ?cup|lid|tutup|sedotan|straw|box|dus|kotak|paper ?bag|kantong|plastik|kresek|sleeve|stiker|sticker|tisu|tissue|sendok plastik|garpu plastik|bungkus)\b/i;
 const HP_CLS={bar:"Minuman",dapur:"Makanan",item:"Barang jadi (es krim, botol)"};
 const hpDef=()=>{const bt=store.get("biayaTetap",{})||{},k=Object.keys(bt).sort().filter(x=>Object.values(bt[x]||{}).some(v=>+v)).pop(),f=k?bt[k]:{};
-  return{q:3,waste:3,round:500,wage:+f.gaji||0,hours:0,prod:60,fc:{bar:30,dapur:35,item:75},mg:{bar:30,dapur:30,item:10},mn:{bar:3,dapur:8,item:.5},
-    costs:[{n:"Listrik & air",a:+f.listrik||0,g:"p"},{n:"Gas",a:0,g:"p"},{n:"Sewa tempat",a:+f.sewa||0,g:"u"},{n:"Internet & pulsa",a:+f.internet||0,g:"u"},{n:"Gaji kasir & admin",a:0,g:"u"},{n:"Biaya lain",a:+f.lain||0,g:"u"}],
+  return{q:3,waste:3,round:500,prod:60,por:{bar:0,dapur:0},
+    staf:[{n:"Barista",a:0,h:0,r:"p",t:"bar"},{n:"Chef",a:0,h:0,r:"p",t:"dapur"},{n:"Kasir",a:0,h:0,r:"s",t:"all"},{n:"Admin",a:0,h:0,r:"s",t:"all"},{n:"Admin medsos",a:0,h:0,r:"s",t:"bar"}],fc:{bar:30,dapur:35,item:75},mg:{bar:30,dapur:30,item:10},mn:{bar:3,dapur:8,item:.5},
+    costs:[{n:"Listrik & air",a:+f.listrik||0,g:"p"},{n:"Gas",a:0,g:"p"},{n:"Sewa tempat",a:+f.sewa||0,g:"u"},{n:"Internet & pulsa",a:+f.internet||0,g:"u"},{n:"Biaya lain",a:+f.lain||0,g:"u"}],
     alat:[{n:"Mesin espresso & grinder",p:0,y:5}],
     ch:[{n:"QRIS, tagihan di atas Rp100.000",p:.7,t:0,f:0,k:0,no:1},{n:"GoFood",p:20,t:11,f:1000,k:0},{n:"GrabFood",p:30,t:0,f:0,k:0},{n:"ShopeeFood",p:20,t:0,f:0,k:0}],
     item:{},bh:{},drafts:[]}};
 let hpp=null,hpJ="bar",hpF="",hpTab="hitung",hpSel="",hpPrice=null,hpQ="";
-const hpLoad=()=>{const d=hpDef(),v=store.get("hpp",null);hpp=v?{...d,...v,fc:{...d.fc,...v.fc},mg:{...d.mg,...v.mg},mn:{...d.mn,...v.mn}}:d};
+const hpLoad=()=>{const d=hpDef(),v=store.get("hpp",null);hpp=v?{...d,...v,fc:{...d.fc,...v.fc},mg:{...d.mg,...v.mg},mn:{...d.mn,...v.mn},por:{...d.por,...v.por}}:d};
 const hpSave=()=>store.set("hpp",hpp);
 const hpCls=m=>m.item?"item":menuSt(m)==="dapur"?"dapur":"bar";
 const hpMin=m=>{const v=(m.draft?m:hpp.item[m.id]||{}).min;return v??hpp.mn[hpCls(m)]};
 const hpIsKem=b=>(hpp.bh[b.id]||{}).kem??HP_KEM.test(b.name),hpY=b=>(hpp.bh[b.id]||{}).y||100;
 const hpDep=()=>hpp.alat.reduce((a,x)=>a+(+x.y?(+x.p||0)/(x.y*12):0),0);
 const hpSumC=g=>hpp.costs.reduce((a,c)=>a+(c.g===g?+c.a||0:0),0);
-const hpMinutes=()=>(+hpp.hours||0)*60*(+hpp.prod||0)/100; // menit produksi normal sebulan
-const hpRate=()=>{const m=hpMinutes(),oh=hpSumC("p")+hpDep();return m?{w:(+hpp.wage||0)/m,o:oh/m}:{w:0,o:0}};
+let hpS={by:{},days:0,any:false}; // penjualan 30 hari, dihitung sekali tiap halaman dibuka
+const hpWages=()=>hpp.staf.reduce((a,x)=>a+(+x.a||0),0),hpKe=(x,k)=>x.t==="all"||x.t===k;
+const hpMinutes=()=>hpp.staf.reduce((a,x)=>a+(x.r==="p"?+x.h||0:0),0)*60*(+hpp.prod||0)/100; // menit pembuatan normal sebulan
+const hpPorAuto=k=>Math.round(menu.reduce((a,m)=>a+(hpCls(m)===k?hpS.by[m.id]||0:0),0)),hpPor=k=>+hpp.por[k]||hpPorAuto(k);
+// bagian tiap staf untuk satu porsi jenis k yang dibuat mn menit. Barang jadi memakai tarif barista dan tidak menanggung gaji pendukung.
+function hpStaf(k,mn){const g=k==="item"?"bar":k,P=hpp.staf.filter(x=>x.r==="p"&&+x.h>0&&hpKe(x,g)),M=P.reduce((a,x)=>a+ +x.h,0)*60*(+hpp.prod||0)/100;
+  return hpp.staf.map(x=>{let v=0;if(x.r==="p")v=P.includes(x)&&M?(+x.a||0)/M*mn:0;else if(k!=="item"&&hpKe(x,k)){const n=x.t==="all"?hpPor("bar")+hpPor("dapur"):hpPor(k);v=n?(+x.a||0)/n:0}return{n:x.n,r:x.r,v}}).filter(x=>x.v>0)}
+const hpOh=()=>{const m=hpMinutes();return m?(hpSumC("p")+hpDep())/m:0};
 function hpCalc(m){
   const it=!!m.item,por=m.draft?Math.max(1,+m.por||1):1;let raw=0,kem=0,gone=0;
   const lines=(m.recipe||[]).map(r=>{const b=bahan.find(x=>x.id===r.b);if(!b){gone++;return null}
     const k=!it&&hpIsKem(b),c=r.q*b.cost/(k?1:hpY(b)/100)/por;if(k)kem+=c;else raw+=c;return{b,q:r.q,c,k}}).filter(Boolean);
-  const q=it?0:raw*hpp.q/100,w=it?0:(raw+q)*hpp.waste/100,r=hpRate(),mn=hpMin(m),bh=raw+q+w+kem;
-  return{lines,gone,raw,qw:q+w,kem,lab:mn*r.w,oh:mn*r.o,bh,full:bh+mn*(r.w+r.o),mn,ok:lines.length>0&&bh>0}}
+  const q=it?0:raw*hpp.q/100,w=it?0:(raw+q)*hpp.waste/100,mn=hpMin(m),st=hpStaf(hpCls(m),mn),sum=r=>st.reduce((a,x)=>a+(x.r===r?x.v:0),0),lab=sum("p"),sup=sum("s"),oh=mn*hpOh(),bh=raw+q+w+kem;
+  return{lines,gone,raw,qw:q+w,kem,lab,sup,oh,st,bh,full:bh+lab+sup+oh,mn,ok:lines.length>0&&bh>0}}
 const hpUp=v=>{const s=+hpp.round||1;return Math.ceil(v/s-1e-9)*s};
 function hpSuggest(m,c){const k=hpCls(m),a=c.bh/(Math.min(95,hpp.fc[k])/100||1),b=c.full/(1-Math.min(90,hpp.mg[k])/100);return{a,b,top:hpUp(Math.max(a,b)),fc:hpp.fc[k],mg:hpp.mg[k]}}
 const hpChan=(ch,P)=>P*ch.p/100*(1+(+ch.t||0)/100)+(+ch.f||0)*(1+(+ch.t||0)/100)+(+ch.k||0); // total potongan kanal untuk harga P
@@ -2673,7 +2682,7 @@ const pct=v=>(+v||0).toLocaleString("id-ID",{maximumFractionDigits:1})+"%";
 const hpFcSt=(fc,t)=>fc<=t?["g","Sehat"]:fc<=t+5?["y","Perlu diawasi"]:["r","Terlalu tinggi"];
 const hpFind=()=>hpSel.startsWith("d:")?hpp.drafts.find(d=>"d:"+d.id===hpSel):menu.find(m=>m.id===hpSel);
 // gelas berisi lapisan biaya: tinggi tiap lapisan sebanding dengan rupiahnya terhadap harga jual
-function hpCup(c,P,food){const W=food?"M10 34H190V274Q190 290 174 290H26Q10 290 10 274Z":"M12 34H188L160 280Q159 290 149 290H51Q41 290 40 280Z";const laba=P-c.full,top=Math.max(P,c.full)||1,H=250,y0=290,L=[["Bahan",c.raw,"#3b1a12"],["Bumbu & susut",c.qw,"#8a4b2a"],["Kemasan",c.kem,"#d8c3ae"],["Tenaga kerja",c.lab,"#e08a62"],["Overhead",c.oh,"#f2cdb8"],["Laba",Math.max(0,laba),"#f2b705"]].filter(x=>x[1]>0);
+function hpCup(c,P,k){const food=k==="dapur",W=food?"M10 34H190V274Q190 290 174 290H26Q10 290 10 274Z":"M12 34H188L160 280Q159 290 149 290H51Q41 290 40 280Z";const laba=P-c.full,top=Math.max(P,c.full)||1,H=250,y0=290,L=[["Bahan",c.raw,"#3b1a12"],["Bumbu & susut",c.qw,"#8a4b2a"],["Kemasan",c.kem,"#d8c3ae"],[k==="dapur"?"Gaji chef":"Gaji barista",c.lab,"#e08a62"],["Gaji kasir & admin",c.sup,"#b65a4e"],["Overhead",c.oh,"#f2cdb8"],["Laba",Math.max(0,laba),"#f2b705"]].filter(x=>x[1]>0);
   let y=y0;const R=L.map(([n,v,col])=>{const h=v/top*H;y-=h;return{n,v,col,y,h,ly:y+h/2}});
   for(let i=1;i<R.length;i++)R[i].ly=Math.min(R[i].ly,R[i-1].ly-34);const over=22-(R.length?R[R.length-1].ly:99);if(over>0){R[R.length-1].ly+=over;for(let i=R.length-2;i>=0;i--)R[i].ly=Math.max(R[i].ly,R[i+1].ly+34)}
   return`<svg class="hp-cup" viewBox="0 0 400 310" role="img" aria-label="Isi harga jual ${rp(P)}: ${L.map(x=>x[0]+" "+rp(x[1])).join(", ")}"><defs><clipPath id="hpClip"><path d="${W}"/></clipPath></defs>
@@ -2687,12 +2696,14 @@ function hpJen(now,all){const n=k=>menu.filter(m=>hpCls(m)===k).length,L=[["bar"
   return`<div class="hp-jen" role="group" aria-label="Jenis menu">${all?`<button data-j="" aria-pressed="${!now}">Semua<small>${menu.length} menu</small></button>`:""}${L.map(([k,l])=>`<button data-j="${k}" aria-pressed="${k===now}">${l}<small>${n(k)} menu</small></button>`).join("")}</div>`}
 const HP_TABS=[["hitung","Hitung menu"],["semua","Semua menu"],["biaya","Biaya & target"],["cara","Cara hitung"]];
 function renderHpp(){
-  if(!isOwner())return;if(!hpp)hpLoad();
+  if(!isOwner())return;if(!hpp)hpLoad();hpS=hpSold();
   $("#hpTabs").innerHTML=HP_TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===hpTab}" data-h="${k}">${l}</button>`).join("");
   $("#hpTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{hpTab=b.dataset.h;renderHpp()});
   ({hitung:hpHitung,semua:hpSemua,biaya:hpBiaya,cara:hpCara})[hpTab]()}
-const hpMissing=()=>{const a=[];if(!(+hpp.wage))a.push("gaji bagian produksi");if(!(+hpp.hours))a.push("jam kerja sebulan");if(!(hpSumC("p")+hpDep()))a.push("listrik, gas, dan alat");return a};
-const hpWarn=()=>{const a=hpMissing();return a.length?`<div class="hp-warn"><b>HPP belum lengkap.</b> Isi ${a.join(", ")} supaya tenaga kerja dan overhead ikut terhitung. <button class="linkbtn" data-gob style="color:inherit;font-size:14px;font-weight:700">Isi sekarang</button></div>`:""};
+const hpMissing=()=>{const a=[];if(!hpWages())a.push("gaji staf");else{const h=hpp.staf.filter(x=>x.r==="p"&&+x.a>0&&!(+x.h));if(h.length)a.push("jam kerja "+h.map(x=>esc(x.n)).join(" dan "));
+    if(["bar","dapur"].some(k=>!hpPor(k)&&hpp.staf.some(x=>x.r==="s"&&+x.a>0&&x.t===k))||!(hpPor("bar")+hpPor("dapur"))&&hpp.staf.some(x=>x.r==="s"&&+x.a>0&&x.t==="all"))a.push("porsi terjual sebulan")}
+  if(!(hpSumC("p")+hpDep()))a.push("listrik, gas, dan alat");return a};
+const hpWarn=()=>{const a=hpMissing();return a.length?`<div class="hp-warn"><b>HPP belum lengkap.</b> Isi ${a.join(", ")} supaya HPP-nya lengkap. <button class="linkbtn" data-gob style="color:inherit;font-size:14px;font-weight:700">Isi sekarang</button></div>`:""};
 const hpGo=el=>el.querySelectorAll("[data-gob]").forEach(b=>b.onclick=()=>{hpTab="biaya";renderHpp()});
 function hpHitung(){
   const B=$("#hpBody");let m=hpFind();const J=x=>hpCls(x)===hpJ,ms=menu.filter(J);if(m)hpJ=hpCls(m);else{m=ms.find(x=>x.recipe?.length)||ms[0]||hpp.drafts.find(J);hpSel=m?(m.draft?"d:"+m.id:m.id):"";hpPrice=null}
@@ -2711,6 +2722,7 @@ function hpHitung(){
      <div id="hpLines"></div>
      ${m.draft?`<div class="row"><button class="btn ghost" id="hpAdd">+ Bahan</button><button class="btn primary" id="hpMk">Simpan jadi menu</button><button class="btn danger" id="hpDel">Hapus percobaan</button></div>`:""}
      <div class="field"><label for="hpMn">Waktu membuat (menit per porsi)</label><input id="hpMn" inputmode="decimal" value="${fq(hpMin(m))}"></div>
+     <div id="hpGaji"></div>
      <p class="hint">Yang terpakai: bagian bahan yang benar-benar bisa dipakai setelah dikupas, dibersihkan, atau dibuang tulangnya. Ayam 1 kg yang jadi 750 gram berarti 75%. Berlaku untuk bahan itu di semua menu.</p></div>
    <div style="display:grid;gap:18px;min-width:0"><div class="panel"><h2>Harga jual yang disarankan</h2><div id="hpSug"></div></div>
      <div class="panel"><h2>Kalau dijual lewat aplikasi atau QRIS</h2><div id="hpCh"></div><p class="hint">Komisi berbeda di tiap kontrak. Cocokkan dengan aplikasi merchant Anda di tab Biaya & target.</p></div></div></div>
@@ -2747,9 +2759,10 @@ function hpLines(m){const c=hpCalc(m),D=m.draft;
 function hpOut(m){
   const c=hpCalc(m),P=m.draft?+m.price||0:hpPrice??(+m.price||0),laba=P-c.full,fc=P?c.bh/P*100:0,s=hpSuggest(m,c),st=hpFcSt(fc,s.fc),por=m.draft?m.por||1:1;
   (m.recipe||[]).forEach((r,i)=>{const e=$("#hpLines").querySelector(`[data-c="${i}"]`),b=bahan.find(x=>x.id===r.b);if(e&&b)e.textContent=rp(r.q*b.cost/(hpIsKem(b)?1:hpY(b)/100)/por)});
-  $("#hpBig").innerHTML=c.ok?`<span>HPP per porsi</span><b>${rp(c.full)}</b><span>${rp(c.bh)} bahan dan kemasan, ${rp(c.lab+c.oh)} tenaga dan overhead</span>`:`<span>HPP per porsi</span><b>Belum bisa dihitung</b><span>Resep atau harga bahannya masih kosong</span>`;
-  $("#hpCupBox").innerHTML=c.ok?hpCup(c,P,hpCls(m)==="dapur"):"";
+  $("#hpBig").innerHTML=c.ok?`<span>HPP per porsi</span><b>${rp(c.full)}</b><span>${rp(c.bh)} bahan dan kemasan, ${rp(c.lab+c.sup+c.oh)} gaji dan overhead</span>`:`<span>HPP per porsi</span><b>Belum bisa dihitung</b><span>Resep atau harga bahannya masih kosong</span>`;
+  $("#hpCupBox").innerHTML=c.ok?hpCup(c,P,hpCls(m)):"";
   $("#hpSay").innerHTML=!c.ok?"Lengkapi resep dulu.":!P?"Isi harga jual untuk melihat laba.":laba<0?`<b>Rugi ${rp(-laba)} per porsi.</b> Harga jual masih di bawah HPP.`:`<b>Laba ${rp(laba)} per porsi (${pct(laba/P*100)}).</b> Bahan memakan ${pct(fc)} dari harga, target maksimal ${pct(s.fc)}: ${st[1].toLowerCase()}.`;
+  $("#hpGaji").innerHTML=c.st.length?`<div class="recap"><b>Gaji per porsi</b>${c.st.map(x=>`<div><span>${esc(x.n)}</span><span>${rp(x.v)}</span></div>`).join("")}<div style="border-top:1px solid var(--line);padding-top:6px"><b>Jumlah</b><span><b>${rp(c.lab+c.sup)}</b></span></div></div>`:"";
   const A=$("#hpAct");A.innerHTML=!m.draft&&P>0&&P!==m.price?`<button class="btn" id="hpApply">Pakai ${rp(P)} di menu (sekarang ${rp(m.price)})</button>`:"";
   if($("#hpApply"))$("#hpApply").onclick=e=>{const b=e.currentTarget;if(!b.dataset.y){b.dataset.y=1;b.textContent=`Yakin? Harga kasir jadi ${rp(P)}`;return}m.price=P;hpPrice=null;saveMenu();renderHpp();toast(`Harga ${m.name} sekarang ${rp(P)}`)};
   $("#hpSug").innerHTML=c.ok?`<div class="hp-price top"><span><b style="font-size:16px;text-align:left;display:block">Saran harga</b></span><b>${rp(s.top)}</b><span class="hint" style="color:inherit">Yang tertinggi dari dua cara, dibulatkan ke atas</span></div>
@@ -2759,16 +2772,16 @@ function hpOut(m){
   $("#hpCh").innerHTML=c.ok&&P?`<table class="hp-stack"><thead><tr><th>Lewat</th><th class="r">Laba di ${rp(P)}</th><th class="r">Harga agar laba sama</th></tr></thead><tbody>${hpp.ch.map(h=>{const l=laba-hpChan(h,P);return`<tr><td><b>${esc(h.n)}</b><div class="hint">Potongan ${rp(hpChan(h,P))}</div></td><td class="r num" data-l="Laba di ${rp(P)}"><b class="${l<0?"diff-bad":""}">${rp(l)}</b></td><td class="r num" data-l="Harga agar laba sama">${h.no?`<span class="hint">Tidak boleh dibebankan ke pelanggan</span>`:`<b>${rp(hpChanPrice(h,P))}</b>`}</td></tr>`}).join("")}</tbody></table>`:`<p class="hint">Isi resep dan harga jual dulu.</p>`}
 // ---------- semua menu: food cost, laba, matriks menu (Kasavana & Smith), dan perkiraan sebulan ----------
 const HP_MX={star:["g","Bintang","Laris dan untung. Jaga rasa dan stoknya."],plow:["y","Laris, untung tipis","Tekan biaya bahan atau naikkan harga sedikit."],puz:["y","Untung, kurang laris","Tawarkan lebih sering, taruh paling atas di menu."],dog:["r","Pertimbangkan ganti","Kurang laris dan untung tipis."]};
-function hpAll(){const S=hpSold(),L=menu.map(m=>{const c=hpCalc(m);return{m,c,q:S.by[m.id]||0,fc:m.price?c.bh/m.price*100:0,cm:m.price-c.bh,laba:m.price-c.full}}),ok=L.filter(x=>x.c.ok),Q=ok.reduce((a,x)=>a+x.q,0),CM=ok.reduce((a,x)=>a+x.q*x.cm,0),avg=Q?CM/Q:0,th=ok.length?.7/ok.length:0;
+function hpAll(){const S=hpS,L=menu.map(m=>{const c=hpCalc(m);return{m,c,q:S.by[m.id]||0,fc:m.price?c.bh/m.price*100:0,cm:m.price-c.bh,laba:m.price-c.full}}),ok=L.filter(x=>x.c.ok),Q=ok.reduce((a,x)=>a+x.q,0),CM=ok.reduce((a,x)=>a+x.q*x.cm,0),avg=Q?CM/Q:0,th=ok.length?.7/ok.length:0;
   ok.forEach(x=>{x.mx=!Q?null:x.q/Q>=th?(x.cm>=avg?"star":"plow"):x.cm>=avg?"puz":"dog"});
   return{S,L,ok,Q,CM,avg,th,rev:ok.reduce((a,x)=>a+x.q*x.m.price,0),mat:ok.reduce((a,x)=>a+x.q*x.c.bh,0),used:ok.reduce((a,x)=>a+x.q*x.c.mn,0),
-    fix:(+hpp.wage||0)+hpSumC("p")+hpSumC("u")+hpDep()}}
-function hpSemua(){const B=$("#hpBody"),d=hpAll(),n=d.L.length-d.ok.length,net=d.CM-d.fix,cr=d.rev?d.CM/d.rev:0,bep=cr>0?d.fix/cr:0,prime=d.rev?(d.mat+(+hpp.wage||0))/d.rev*100:0;
+    fix:hpWages()+hpSumC("p")+hpSumC("u")+hpDep()}}
+function hpSemua(){const B=$("#hpBody"),d=hpAll(),n=d.L.length-d.ok.length,net=d.CM-d.fix,cr=d.rev?d.CM/d.rev:0,bep=cr>0?d.fix/cr:0,prime=d.rev?(d.mat+hpWages())/d.rev*100:0;
   const F=d.ok.filter(x=>hpCls(x.m)===hpF),fr=F.reduce((a,x)=>a+x.q*x.m.price,0),list=d.L.filter(x=>!hpF||hpCls(x.m)===hpF).sort((a,b)=>(b.c.ok-a.c.ok)||(b.q-a.q)||(b.fc-a.fc));
   B.innerHTML=`${hpWarn()}${d.S.any&&d.ok.length?`<div class="panel"><h2>${d.fix?net>=0?`Perkiraan laba sebulan ${rp(net)}`:`Perkiraan rugi sebulan ${rp(-net)}`:"Isi biaya bulanan untuk melihat laba sebulan"}</h2>
      <p class="hint">${d.S.days<30?`Dari penjualan ${d.S.days} hari terakhir, diperkirakan ke 30 hari.`:"Dari penjualan 30 hari terakhir."} Memakai harga menu sekarang, sebelum diskon, komisi aplikasi, dan pajak.${n?` Belum menghitung ${n} menu yang belum punya resep.`:""}</p>
      <div class="kpis"><div class="kpi"><div class="l">Penjualan</div><div class="v num">${rp(d.rev)}</div></div><div class="kpi"><div class="l">Bahan dan kemasan</div><div class="v num">${pct(d.rev?d.mat/d.rev*100:0)}</div></div>
-     <div class="kpi"><div class="l">Bahan + gaji produksi (patokan maks. 60%)</div><div class="v num ${prime>60?"diff-bad":""}">${pct(prime)}</div></div><div class="kpi"><div class="l">Titik impas per hari</div><div class="v num">${d.fix&&bep?rp(bep/30):"-"}</div></div></div></div>`:`<div class="panel"><p class="hint">Belum ada penjualan 30 hari terakhir untuk menu yang punya resep, jadi laba sebulan dan kelompok menu belum bisa dihitung.</p></div>`}
+     <div class="kpi"><div class="l">Bahan + semua gaji (patokan maks. 60%)</div><div class="v num ${prime>60?"diff-bad":""}">${pct(prime)}</div></div><div class="kpi"><div class="l">Titik impas per hari</div><div class="v num">${d.fix&&bep?rp(bep/30):"-"}</div></div></div></div>`:`<div class="panel"><p class="hint">Belum ada penjualan 30 hari terakhir untuk menu yang punya resep, jadi laba sebulan dan kelompok menu belum bisa dihitung.</p></div>`}
    <div class="panel"><div class="row" style="justify-content:space-between;align-items:center"><h2>HPP dan laba tiap menu</h2><label class="search" style="flex:0 1 260px"><input id="hpS" type="search" placeholder="Cari menu…" value="${esc(hpQ)}" aria-label="Cari menu"></label></div>
      ${hpJen(hpF,1)}${hpF&&fr?`<p class="hint">Penjualan ${rp(fr)} sebulan, biaya bahan rata-rata ${pct(F.reduce((a,x)=>a+x.q*x.c.bh,0)/fr*100)}, sisa setelah bahan ${rp(F.reduce((a,x)=>a+x.q*x.cm,0))}.</p>`:""}
      <table class="hp-stack"><thead><tr><th>Menu</th><th class="r">Harga</th><th class="r">HPP</th><th class="r">Laba</th><th>Biaya bahan</th><th class="r">Terjual/bln</th><th>Kelompok</th></tr></thead><tbody id="hpRows">${list.map(x=>{const s=hpSuggest(x.m,x.c),st=hpFcSt(x.fc,s.fc),g=x.mx&&HP_MX[x.mx];
@@ -2782,43 +2795,52 @@ function hpSemua(){const B=$("#hpBody"),d=hpAll(),n=d.L.length-d.ok.length,net=d
 // ---------- biaya bulanan, target, dan potongan kanal ----------
 function hpBiaya(){const B=$("#hpBody"),mon=v=>+v?(+v).toLocaleString("id-ID"):"",F=(id,l,v,h,m)=>`<div class="field"><label for="${id}">${l}</label><input id="${id}" data-f="${id}" inputmode="${m?"numeric":"decimal"}" ${m?'class="money"':""} value="${m?mon(v):fq(v)}" placeholder="0">${h?`<p class="hint">${h}</p>`:""}</div>`;
   const row=(t,i,x,k,l,m,w)=>`<td class="r" data-l="${l}"><input data-t="${t}" data-i="${i}" data-k="${k}" ${m?"data-m":""} inputmode="${m?"numeric":"decimal"}" value="${m?mon(x[k]):fq(x[k])}" placeholder="0" aria-label="${l} ${esc(x.n)}" style="min-width:${w||70}px"></td>`,nm=(t,i,x)=>`<td><input data-t="${t}" data-i="${i}" data-k="n" data-s value="${esc(x.n)}" aria-label="Nama"></td>`,del=(t,i)=>`<td class="full"><button class="btn ghost sm" data-del="${t}" data-i="${i}">Hapus</button></td>`;
-  B.innerHTML=`<div class="hp-2"><div class="panel"><h2>Tenaga kerja produksi</h2>
-      ${F("wage","Total gaji barista dan koki sebulan (Rp)",hpp.wage,"Hanya yang membuat pesanan. Gaji kasir dan admin diisi di biaya bulanan.",1)}${F("hours","Total jam kerja mereka sebulan",hpp.hours,"Contoh: 2 barista × 8 jam × 26 hari = 416 jam.")}${F("prod","Waktu yang dipakai membuat pesanan (%)",hpp.prod,`<span id="hpUse"></span>`)}<div class="hp-warn" id="hpRateT"></div></div>
+  const bt=store.get("biayaTetap",{})||{},bg=Object.keys(bt).sort().map(k=>+(bt[k]||{}).gaji||0).filter(Boolean).pop(),
+    sel=(i,x,k,l,o)=>`<td data-l="${l}"><select data-t="staf" data-i="${i}" data-k="${k}" data-s ${k==="r"?"data-re":""} aria-label="${l} ${esc(x.n)}">${o.map(([v,t])=>`<option value="${v}" ${x[k]===v?"selected":""}>${t}</option>`).join("")}</select></td>`;
+  B.innerHTML=`<div class="panel"><h2>Gaji staf</h2><p class="hint">Pembuat pesanan (barista, chef) dihitung per menit membuat. Pendukung (kasir, admin, medsos) dibagi rata ke tiap porsi. Pilih Keduanya bila melayani minuman dan makanan: gajinya dibagi, tidak dihitung dua kali.${bg?` Total gaji di laporan bulanan: ${rp(bg)}.`:""}</p>
+     <table class="hp-stack"><thead><tr><th>Jabatan</th><th class="r">Gaji sebulan (Rp)</th><th class="r">Jam kerja sebulan</th><th>Tugas</th><th>Masuk ke</th><th></th></tr></thead><tbody>${hpp.staf.map((x,i)=>`<tr>${nm("staf",i,x)}${row("staf",i,x,"a","Gaji sebulan (Rp)",1,120)}${x.r==="p"?row("staf",i,x,"h","Jam kerja sebulan"):`<td class="r hint" data-l="Jam kerja sebulan">Tidak perlu</td>`}${sel(i,x,"r","Tugas",[["p","Membuat pesanan"],["s","Pendukung"]])}${sel(i,x,"t","Masuk ke",[["bar","Minuman"],["dapur","Makanan"],["all","Keduanya"]])}${del("staf",i)}</tr>`).join("")}</tbody></table>
+     <div class="row"><button class="btn ghost" data-add="staf">+ Jabatan</button></div><div class="hp-warn" id="hpRateT"></div></div>
+   <div class="hp-2"><div class="panel"><h2>Kapasitas normal</h2>
+      ${[["bar","Minuman terjual sebulan (porsi)"],["dapur","Makanan terjual sebulan (porsi)"]].map(([k,l])=>`<div class="field"><label for="hpPor_${k}">${l}</label><input id="hpPor_${k}" data-por="${k}" inputmode="numeric" value="${mon(hpp.por[k])}" placeholder="${hpPorAuto(k)?"Otomatis: "+hpPorAuto(k).toLocaleString("id-ID"):"mis. 1.500"}"></div>`).join("")}
+      <p class="hint">Kosongkan untuk memakai penjualan 30 hari terakhir. Isi angka bulan biasa kalau bulan ini sedang sepi atau ramai sekali.</p>
+      ${F("prod","Waktu barista dan chef untuk membuat pesanan (%)",hpp.prod,`<span id="hpUse"></span>`)}</div>
     <div class="panel"><h2>Target dan pembulatan</h2><table class="hp-stack"><thead><tr><th>Jenis</th><th class="r">Biaya bahan maks. (%)</th><th class="r">Target laba (%)</th><th class="r">Menit per porsi</th></tr></thead><tbody>${Object.entries(HP_CLS).map(([k,l])=>`<tr><td><b>${l}</b></td>${[["fc","Biaya bahan maks. (%)"],["mg","Target laba (%)"],["mn","Menit per porsi"]].map(([g,t])=>`<td class="r" data-l="${t}"><input data-g="${g}" data-k="${k}" inputmode="decimal" value="${fq(hpp[g][k])}" aria-label="${t} ${l}" style="min-width:60px"></td>`).join("")}</tr>`).join("")}</tbody></table>
       <div class="form-grid">${F("q","Bumbu kecil (%)",hpp.q,"Garam, es batu, gula meja, dan bahan yang tidak ditimbang.")}${F("waste","Susut dan gagal buat (%)",hpp.waste,"Tumpah, salah buat, bahan kedaluwarsa.")}${F("round","Bulatkan harga ke (Rp)",hpp.round,"",1)}</div></div></div>
-   <div class="panel"><h2>Biaya bulanan</h2><p class="hint">Produksi masuk ke HPP: listrik dapur, gas, air. Usaha tidak masuk HPP, tetapi dihitung di laba sebulan dan titik impas: sewa, promosi, gaji kasir.</p>
+   <div class="panel"><h2>Biaya bulanan</h2><p class="hint">Produksi masuk ke HPP: listrik dapur, gas, air. Usaha tidak masuk HPP, tetapi dihitung di laba sebulan dan titik impas: sewa, promosi, internet. Gaji jangan diisi di sini lagi.</p>
      <table class="hp-stack"><thead><tr><th>Biaya</th><th class="r">Rp per bulan</th><th>Masuk ke</th><th></th></tr></thead><tbody>${hpp.costs.map((x,i)=>`<tr>${nm("costs",i,x)}${row("costs",i,x,"a","Rp per bulan",1,120)}<td data-l="Masuk ke"><select data-t="costs" data-i="${i}" data-k="g" data-s aria-label="Masuk ke"><option value="p">Produksi</option><option value="u" ${x.g==="u"?"selected":""}>Usaha</option></select></td>${del("costs",i)}</tr>`).join("")}</tbody></table><div class="row"><button class="btn ghost" data-add="costs">+ Biaya</button></div></div>
    <div class="panel"><h2>Alat produksi</h2><p class="hint">Harga beli dibagi umur pakai, jadi biaya alat ikut masuk HPP sedikit demi sedikit.</p>
      <table class="hp-stack"><thead><tr><th>Alat</th><th class="r">Harga beli (Rp)</th><th class="r">Umur pakai (tahun)</th><th></th></tr></thead><tbody>${hpp.alat.map((x,i)=>`<tr>${nm("alat",i,x)}${row("alat",i,x,"p","Harga beli (Rp)",1,120)}${row("alat",i,x,"y","Umur pakai (tahun)")}${del("alat",i)}</tr>`).join("")}</tbody></table><div class="row"><button class="btn ghost" data-add="alat">+ Alat</button></div></div>
    <div class="panel"><h2>Potongan aplikasi dan pembayaran</h2><p class="hint">Angka awal dari riset Desember 2026. Aplikasi tidak mengumumkan tarif resmi, jadi samakan dengan kontrak Anda.</p>
      <table class="hp-stack"><thead><tr><th>Lewat</th><th class="r">Komisi (%)</th><th class="r">PPN komisi (%)</th><th class="r">Biaya tetap (Rp)</th><th class="r">Kemasan tambahan (Rp)</th><th></th></tr></thead><tbody>${hpp.ch.map((x,i)=>`<tr>${nm("ch",i,x)}${row("ch",i,x,"p","Komisi (%)")}${row("ch",i,x,"t","PPN komisi (%)")}${row("ch",i,x,"f","Biaya tetap (Rp)",1)}${row("ch",i,x,"k","Kemasan tambahan (Rp)",1)}${del("ch",i)}</tr>`).join("")}</tbody></table><div class="row"><button class="btn ghost" data-add="ch">+ Aplikasi</button></div></div>`;
-  const out=()=>{const r=hpRate(),tot=(+hpp.hours||0)*60,d=hpAll(),u=tot?Math.min(100,Math.round(d.used/tot*100)):0;
-    $("#hpRateT").innerHTML=hpMinutes()?`Biaya membuat pesanan <b>${rp(r.w+r.o)} per menit</b>: tenaga ${rp(r.w)}, overhead produksi ${rp(r.o)}.`:"Isi gaji dan jam kerja untuk melihat biaya per menit.";
+  const out=()=>{const tot=hpp.staf.reduce((a,x)=>a+(x.r==="p"?+x.h||0:0),0)*60,d=hpAll(),u=tot?Math.min(100,Math.round(d.used/tot*100)):0,g=k=>hpStaf(k,hpp.mn[k]).reduce((a,x)=>a+x.v,0);
+    $("#hpRateT").innerHTML=hpWages()?`Gaji yang masuk HPP: minuman <b>${rp(g("bar"))}</b> per porsi (${fq(hpp.mn.bar)} menit), makanan <b>${rp(g("dapur"))}</b> per porsi (${fq(hpp.mn.dapur)} menit). Total gaji sebulan ${rp(hpWages())}.`:"Isi gaji untuk melihat berapa yang masuk ke tiap porsi.";
     $("#hpUse").innerHTML=u>=1?`Dari penjualan 30 hari terakhir sekitar ${u}%. <button class="linkbtn" id="hpUseB" style="padding:0">Pakai ${u}%</button>`:"Sisanya bersih-bersih, menunggu, dan persiapan.";
     if($("#hpUseB"))$("#hpUseB").onclick=()=>{hpp.prod=u;hpSave();hpBiaya()}};
   const val=e=>e.classList.contains("money")||"m" in e.dataset?+e.value.replace(/\D/g,""):num(e.value),ch=()=>{hpSave();out()};
   B.querySelectorAll("[data-f]").forEach(e=>e.oninput=()=>{const v=val(e);hpp[e.dataset.f]=e.dataset.f==="prod"?Math.min(100,v):v;ch()});
+  B.querySelectorAll("[data-por]").forEach(e=>e.oninput=()=>{hpp.por[e.dataset.por]=+e.value.replace(/\D/g,"");ch()});
   B.querySelectorAll("[data-g]").forEach(e=>e.oninput=()=>{hpp[e.dataset.g][e.dataset.k]=num(e.value);ch()});
-  B.querySelectorAll("[data-t]").forEach(e=>e.oninput=()=>{hpp[e.dataset.t][e.dataset.i][e.dataset.k]="s" in e.dataset?e.value:val(e);ch()});
+  B.querySelectorAll("[data-t]").forEach(e=>e.oninput=()=>{hpp[e.dataset.t][e.dataset.i][e.dataset.k]="s" in e.dataset?e.value:val(e);ch();if("re" in e.dataset)hpBiaya()});
   B.querySelectorAll(".money,[data-m]").forEach(e=>e.onblur=()=>{e.value=mon(e.value.replace(/\D/g,""))});
   B.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{hpp[b.dataset.del].splice(b.dataset.i,1);hpSave();hpBiaya()});
-  B.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{hpp[b.dataset.add].push({costs:{n:"Biaya baru",a:0,g:"u"},alat:{n:"Alat baru",p:0,y:5},ch:{n:"Aplikasi baru",p:20,t:0,f:0,k:0}}[b.dataset.add]);hpSave();hpBiaya()});
+  B.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{hpp[b.dataset.add].push({staf:{n:"Jabatan baru",a:0,h:0,r:"s",t:"all"},costs:{n:"Biaya baru",a:0,g:"u"},alat:{n:"Alat baru",p:0,y:5},ch:{n:"Aplikasi baru",p:20,t:0,f:0,k:0}}[b.dataset.add]);hpSave();hpBiaya()});
   out()}
 function hpCara(){const A=(u,t)=>`<a href="${u}" target="_blank" rel="noopener" style="color:var(--brand)">${t}</a>`;
-  $("#hpBody").innerHTML=`<div class="panel hp-how"><h2>HPP dihitung dalam lima langkah</h2><ol>
+  $("#hpBody").innerHTML=`<div class="panel hp-how"><h2>HPP dihitung dalam enam langkah</h2><ol>
     <li><b>Bahan.</b> Takaran × harga per satuan ÷ persen yang terpakai. Harga bahan memakai rata-rata pembelian di halaman Stok.</li>
     <li><b>Bumbu kecil dan susut.</b> Persentase kecil dari biaya bahan, karena garam, es, tumpahan, dan salah buat tetap memakan uang.</li>
     <li><b>Kemasan.</b> Cup, tutup, sedotan, dan kotak yang ada di resep.</li>
-    <li><b>Tenaga kerja.</b> Gaji produksi ÷ menit produksi normal × menit membuat satu porsi.</li>
-    <li><b>Overhead produksi.</b> Listrik, gas, dan penyusutan alat, dibagi dengan cara yang sama.</li></ol>
+    <li><b>Gaji barista atau chef.</b> Gaji ÷ menit kerja normal × menit membuat satu porsi. Barista masuk ke minuman, chef ke makanan.</li>
+    <li><b>Gaji kasir, admin, dan medsos.</b> Gaji ÷ jumlah porsi terjual sebulan. Yang bertugas untuk keduanya dibagi ke semua porsi minuman dan makanan. Barang jadi tidak menanggung gaji ini.</li>
+    <li><b>Overhead produksi.</b> Listrik, gas, dan penyusutan alat, dibagi per menit membuat.</li></ol>
     <p class="hint">HPP di halaman Menu dan Laporan hanya menghitung bahan di resep, jadi angkanya lebih kecil daripada di sini. Laporan yang sudah berjalan tidak berubah.</p></div>
-   <div class="panel hp-how"><h2>Yang tidak masuk HPP</h2><ul><li>Komisi aplikasi dan biaya QRIS adalah biaya penjualan. Pengaruhnya terlihat di tabel laba per aplikasi.</li><li>Sewa, promosi, dan gaji kasir adalah beban usaha. Pengaruhnya terlihat di perkiraan laba sebulan dan titik impas.</li><li>Waktu menganggur di luar batas normal tidak dibebankan ke tiap gelas, tetapi tetap mengurangi laba sebulan.</li></ul></div>
+   <div class="panel hp-how"><h2>Yang tidak masuk HPP</h2><ul><li>Komisi aplikasi dan biaya QRIS adalah biaya penjualan. Pengaruhnya terlihat di tabel laba per aplikasi.</li><li>Sewa, promosi, dan internet adalah beban usaha. Pengaruhnya terlihat di perkiraan laba sebulan dan titik impas.</li><li>Waktu menganggur di luar batas normal tidak dibebankan ke tiap gelas, tetapi tetap mengurangi laba sebulan.</li></ul></div>
    <div class="panel hp-how"><h2>Standar yang dipakai</h2><ul>
-    <li>Isi HPP mengikuti ${A("https://api-elearning.pnb.ac.id/upload/post/POST-1726472318-28192c09c9.pdf","PSAK 202 Persediaan")}: pembelian, tenaga kerja langsung, dan overhead pada kapasitas normal, tanpa biaya penjualan.</li>
+    <li>Isi HPP mengikuti ${A("https://api-elearning.pnb.ac.id/upload/post/POST-1726472318-28192c09c9.pdf","PSAK 202 Persediaan")}: pembelian, tenaga kerja langsung, dan overhead pada kapasitas normal, tanpa biaya penjualan. Gaji kasir, admin, dan medsos menurut standar ini adalah beban usaha. Di sini tetap dimasukkan supaya harga jual menutup semua gaji, dan ditampilkan terpisah. Untuk laporan keuangan resmi, keluarkan bagian itu.</li>
     <li>Persen terpakai dan biaya per porsi mengikuti ${A("https://psu.pb.unizin.org/hmd329/chapter/ch7/","buku ajar Penn State")}.</li>
     <li>Bumbu kecil biasanya ${A("https://theculinarypro.com/calculating-food-cost","5 sampai 10% dari biaya bahan")} di restoran. Angka awal 3% lebih rendah karena kafe jarang menyediakan pelengkap gratis; ini perkiraan, silakan disesuaikan.</li>
     <li>Biaya bahan: minuman kopi ${A("https://calculators.coffee/drink-pricing-calculator","25 sampai 35%")}, restoran ${A("https://pos.toasttab.com/blog/on-the-line/restaurant-food-cost-percentage","30 sampai 35%")}. Ini patokan luar negeri.</li>
-    <li>Bahan ditambah gaji: ${A("https://pos.toasttab.com/blog/on-the-line/prime-cost","maksimal 60% dari penjualan")}. Di sini yang dihitung gaji produksi saja.</li>
+    <li>Bahan ditambah gaji: ${A("https://pos.toasttab.com/blog/on-the-line/prime-cost","maksimal 60% dari penjualan")}.</li>
     <li>Kelompok menu memakai ${A("https://jwu.pressbooks.pub/foodservicefinancialsystems/?p=126","metode menu engineering")}: laris bila porsinya minimal 70% dari rata-rata, untung bila sisa setelah bahan di atas rata-rata.</li>
     <li>QRIS sejak 1 Oktober 2026: ${A("https://www.pajakonline.com/bi-perluas-mdr-qris-0-persen-semua-merchant-bebas-biaya-untuk-transaksi-hingga-rp100-ribu/","0% sampai Rp100.000, lalu 0,7%")}. Usaha mikro 0% sampai Rp500.000, lalu 0,3%.</li>
     <li>Komisi aplikasi: ${A("https://www.planetbiz.org/2026/11/komisi-gofood-grabfood-shopeefood/","kisaran 20 sampai 36%, tergantung kontrak")}. GrabFood diisi 30% supaya hitungannya aman.</li>
