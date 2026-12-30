@@ -110,6 +110,15 @@ Aplikasi kasir berbasis web (PWA). Jalan di tablet Android, PC/laptop, atau HP l
 - **Rekap per orang:** tab Laporan → *Konsumsi owner & pegawai*, bisa dilihat hari ini, 7 hari terakhir, bulan ini, atau bulan lalu. Tombol **Rincian** menampilkan setiap konsumsi orang itu.
 - Rekap tutup shift (cetak dan WhatsApp) memuat konsumsi per orang. Spreadsheet mendapat sheet `Konsumsi`, dan dashboard pemilik menampilkan konsumsi staf hari ini.
 
+## Kalkulator HPP (khusus pemilik)
+
+- **Letak:** tombol **HPP** di panel samping, hanya tampil di akun pemilik. Memakai menu, resep, dan harga bahan yang sudah ada.
+- **Hitung menu:** HPP penuh per porsi = bahan (÷ % terpakai) + bumbu kecil + susut + kemasan + tenaga kerja + overhead produksi. Ada saran harga jual, laba lewat GoFood/GrabFood/ShopeeFood/QRIS, dan *Coba menu baru* tanpa memengaruhi menu kasir. Harga di menu baru berubah setelah tombol *Pakai* diketuk dua kali.
+- **Semua menu:** biaya bahan, laba, dan kelompok tiap menu (menu engineering), perkiraan laba sebulan, serta titik impas dari penjualan 30 hari terakhir.
+- **Biaya & target:** gaji dan jam kerja produksi, biaya bulanan, alat, target, dan potongan aplikasi. Isian awal diambil dari *biaya tetap* laporan bulanan bila ada.
+- HPP di halaman Menu, Laporan, dan tutup shift tetap memakai cara lama (hanya bahan di resep), jadi angkanya lebih kecil.
+- Setelan disimpan di perangkat (`bgcafe.hpp`), ikut cadangan lengkap, dan tidak dikirim ke cloud karena memuat data gaji.
+
 ## Stok bahan & HPP
 
 - **Tambah bahan** (pemilik): tab **Stok → + Tambah bahan**. Isi nama, satuan (gram, ml, pcs), harga beli per kemasan dan isi kemasannya (misalnya Rp180.000 untuk 1000 gram), stok sekarang, dan batas stok menipis. Harga per satuan dihitung otomatis.
