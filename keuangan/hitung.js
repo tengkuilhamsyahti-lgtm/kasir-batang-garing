@@ -122,7 +122,7 @@ function buku(D,now=Date.now()){
     return{G:Object.fromEntries(Object.entries(G).map(([k,o])=>[k,Object.entries(o).sort((a,b)=>b[1]-a[1])])),masuk,keluar,buka,tutup:kasSd(b1)}}
   return{J,set,akun,map,mulai,blKini,aset,utang:T("utang"),tx:T("tx"),saldo,dalam,labaRugi,neraca,arusKas,trx}}
 // ---------- potensi pajak (perkiraan, tidak dijurnal). Dasar aturan ditulis di halaman Potensi Pajak dan README.
-const PJ0={bentuk:"op",pbjt:10,batas:0,harga:"belum",awal:{}},BEBAS=500e6,MAKS=4800e6;
+const PJ0={bentuk:"op",pbjt:10,batas:2500000,harga:"belum",awal:{}},BEBAS=500e6,MAKS=4800e6;
 // D = data kasir, B = hasil buku(), y = "2026". Memakai semua transaksi kasir tahun itu, juga yang sebelum pembukuan dimulai.
 function pajak(D,B,y,now=Date.now()){
   const S={...PJ0,...(B.set.pajak||{})},kini=bl(now),op=S.bentuk==="op",umum=S.bentuk==="umum",M={},o=b=>M[b]=M[b]||{b,bruto:0,bayar:0,pungut:0,lain:0,setorPph:0,setorPbjt:0};
