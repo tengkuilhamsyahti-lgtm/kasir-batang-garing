@@ -10,7 +10,7 @@ const GRUP=[ // nama kategori sama dengan aplikasi kasir (EXP_GROUPS di src/app.
   ["Operasional & sewa",["Sewa tempat","Listrik / token","Air PDAM","Internet & pulsa","Kebersihan","Kertas struk & ATK","Biaya admin bank & QRIS"]],
   ["Penyusutan aset",["Penyusutan aset"]],
   ["Perawatan & transport",["Upah perawatan / servis","Suku cadang & alat","Perbaikan bangunan","Ongkos bensin","Parkir","Transport / ongkir","Ojek / kurir"]],
-  ["Lain-lain",["Promosi & iklan","Hadiah & event member","Iuran keamanan & sampah","Pajak & retribusi","Sumbangan","Bunga pinjaman","Selisih kas","Rugi pelepasan aset","Lainnya"]]];
+  ["Lain-lain",["Promosi & iklan","Hadiah & event member","Iuran keamanan & sampah","Pajak & retribusi","Sumbangan","Bunga pinjaman","Pajak restoran (PBJT)","PPh Final UMKM","Selisih kas","Rugi pelepasan aset","Lainnya"]]];
 const AUTO=["Perubahan persediaan","Penyusutan aset","Rugi pelepasan aset"]; // dihitung sistem, tidak bisa dipilih di form
 const grupOf=c=>(GRUP.find(g=>g[1].includes(c))||GRUP[GRUP.length-1])[0];
 const AKUN0=[{id:"tunai",n:"Kas Tunai",k:"kas",awal:0},{id:"qris",n:"Rekening QRIS",k:"bank",awal:0},{id:"bank",n:"Rekening Bank",k:"bank",awal:0}];
@@ -121,7 +121,27 @@ function buku(D,now=Date.now()){
     const buka=b0>mulai?kasSd(geser(b0,-1)):b1>=mulai?sum(akun,a=>N(a.awal)):0;
     return{G:Object.fromEntries(Object.entries(G).map(([k,o])=>[k,Object.entries(o).sort((a,b)=>b[1]-a[1])])),masuk,keluar,buka,tutup:kasSd(b1)}}
   return{J,set,akun,map,mulai,blKini,aset,utang:T("utang"),tx:T("tx"),saldo,dalam,labaRugi,neraca,arusKas,trx}}
+// ---------- potensi pajak (perkiraan, tidak dijurnal). Dasar aturan ditulis di halaman Potensi Pajak dan README.
+const PJ0={bentuk:"op",pbjt:10,batas:0,harga:"belum",awal:{}},BEBAS=500e6,MAKS=4800e6;
+// D = data kasir, B = hasil buku(), y = "2026". Memakai semua transaksi kasir tahun itu, juga yang sebelum pembukuan dimulai.
+function pajak(D,B,y,now=Date.now()){
+  const S={...PJ0,...(B.set.pajak||{})},kini=bl(now),op=S.bentuk==="op",umum=S.bentuk==="umum",M={},o=b=>M[b]=M[b]||{b,bruto:0,bayar:0,pungut:0,lain:0,setorPph:0,setorPbjt:0};
+  // PPh: penjualan sebelum potongan (diskon), tanpa pajak daerah yang dititipkan pelanggan. PBJT: jumlah yang dibayar pelanggan, tanpa pajaknya.
+  D.trx.forEach(t=>{if(t.sample||!t.time)return;const m=o(bl(t.time)),pj=N(t.tax),n=N(t.total)-pj;m.bayar+=n;m.pungut+=pj;m.bruto+=N(t.gross)||n+N(t.disc)});
+  D.refunds.forEach(r=>{if(!r.time)return;const m=o(bl(r.time)),pj=N(r.tax),n=N(r.amount)-pj;m.bayar-=n;m.pungut-=pj;m.bruto-=n});
+  B.J.forEach(j=>j.l.forEach(([a,v])=>{if(a==="p:Pendapatan lain")o(j.b).lain-=v}));
+  B.tx.forEach(x=>{if(x.pj)o(x.pj.m)[x.pj.k==="pph"?"setorPph":"setorPbjt"]+=N(x.jml)});
+  const data0=Object.values(M).filter(m=>m.bruto).map(m=>m.b).sort()[0]||kini,awal=N(S.awal&&S.awal[y]),d0=D.trx.reduce((a,t)=>!t.sample&&t.time&&Date.parse(t.time)<a?Date.parse(t.time):a,now),perluAwal=hr(d0).slice(0,4)===y&&hr(d0)>y+"-01-03";
+  const kenaPph=(a,b)=>op?Math.max(0,b-BEBAS)-Math.max(0,a-BEBAS):b-a,pbjtDari=v=>Math.round(S.harga==="sudah"?v*S.pbjt/(100+S.pbjt):v*S.pbjt/100);
+  const L=[];let k=awal,laba=0,pu=0;for(let i=1;i<=12;i++){const b=y+"-"+p2(i);if(b>kini||b<data0)continue;const m={...o(b)};m.omzet=m.bruto+m.lain;const s=k;k+=m.omzet;m.kum=k;
+    if(umum){laba+=B.labaRugi(b,b).L+m.setorPph;const t=Math.round(Math.max(0,laba)*.11);m.pph=t-pu;pu=t}else m.pph=Math.round(kenaPph(s,k)*.005);
+    m.bawah=m.bayar<=S.batas;m.pbjt=m.bawah?0:m.pungut>0?m.pungut:pbjtDari(m.bayar);L.push(m)}
+  // perkiraan 12 bulan penuh dari omzet 30 hari terakhir
+  const h30=now-30*864e5,akhir=D.trx.filter(t=>!t.sample&&Date.parse(t.time)>h30),r30=D.refunds.filter(t=>Date.parse(t.time)>h30),pr=sum(r30,r=>N(r.amount)-N(r.tax));
+  const br=sum(akhir,t=>N(t.gross)||N(t.total)-N(t.tax)+N(t.disc))-pr,by=sum(akhir,t=>N(t.total)-N(t.tax))-pr,oth=Math.round(br/30*365),bln=by/30*365/12;
+  const depan={omzet:oth,pph:umum?null:Math.round(kenaPph(0,oth)*.005),pbjt:bln<=S.batas?0:pbjtDari(bln)*12,bulanLewat:op&&oth>BEBAS?Math.min(12,Math.ceil(BEBAS/(oth/12))):0};
+  return{S,L,awal,perluAwal,sblm:d0-864e5,data0,omzet:k,pph:sum(L,m=>m.pph),pbjt:sum(L,m=>m.pbjt),setorPph:sum(L,m=>m.setorPph),setorPbjt:sum(L,m=>m.setorPbjt),depan}}
 const namaAkun=(a,akun)=>a.startsWith("kas:")?(akun.find(x=>"kas:"+x.id===a)||{n:a}).n:a[1]===":"?a.slice(2):({piutang:"Piutang",stok:"Persediaan bahan",aset:"Aset tetap",akum:"Akumulasi penyusutan",hutang:"Hutang",titip:"Saldo deposit member",pajak:"Pajak pelanggan",modal:"Modal pemilik",prive:"Prive pemilik"})[a]||a;
-const X={GRUP,AUTO,AKUN0,MAP0,SALDO,grupOf,bl,hr,geser,siang,bagian,susut,nilaiBuku,nilaiStok,sisaUtang,buku,namaAkun};
+const X={GRUP,AUTO,AKUN0,MAP0,SALDO,grupOf,bl,hr,geser,siang,bagian,susut,nilaiBuku,nilaiStok,sisaUtang,buku,pajak,BEBAS,MAKS,namaAkun};
 if(typeof module!=="undefined")module.exports=X;else root.H=X;
 })(typeof self!=="undefined"?self:this);

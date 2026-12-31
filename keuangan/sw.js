@@ -1,6 +1,6 @@
 // Aset & Keuangan: halaman diambil dari internet dulu, kalau offline pakai salinan terakhir.
 // Data Supabase tidak disimpan di sini (aplikasi menyimpan data terakhir sendiri).
-const C='keuangan-v1',F=['./','index.html','hitung.js','manifest.json','../logo-192.png'];
+const C='keuangan-v2',F=['./','index.html','hitung.js','manifest.json','../logo-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('keuangan-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

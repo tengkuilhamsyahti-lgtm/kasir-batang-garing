@@ -40,4 +40,14 @@ eq(n.tTetap,(12000000-15*200000)+(2400000-200000)+500000);
 for(const [a,b] of[["2026-10","2026-10"],["2026-11","2026-11"],["2026-12","2026-12"],["2026-01","2026-12"]]){const k=B.arusKas(a,b);eq(k.buka+k.masuk-k.keluar,k.tutup,"arus kas "+a);eq(k.tutup,B.neraca(b).kas)}
 eq(H.susut({harga:1000,sisa:0,umur:1,tgl:"2026-01-05"},"2030-01"),1000);
 eq(H.buku({trx:[],refunds:[],exps:[],deps:[],bahan:[],keu:[]},now).J.length,0);
+// --- pajak: bebas Rp500 juta, melewati batas di tengah bulan, diskon tidak mengurangi dasar PPh, refund mengurangi
+const P=(set,trx,rf=[],tx=[])=>{const D={trx,refunds:rf,exps:[],deps:[],bahan:[],keu:[{t:"set",mulai:"2026-10",pajak:set},...tx]};return H.pajak(D,H.buku(D,now),"2026",now)};
+const T=[{time:t(10,3),total:90e6,gross:100e6,disc:10e6,method:"Tunai",items:[]},{time:t(11,3),total:50e6,gross:50e6,method:"Tunai",items:[]},{time:t(12,3),total:55e6,tax:5e6,gross:50e6,method:"Tunai",items:[]}];
+let p=P({awal:{2026:380e6}},T,[{time:t(12,4),amount:2e6,method:"Tunai",items:[]}]);
+eq(p.L.length,3);eq(p.perluAwal,true);eq(p.L[0].pph,0);eq(p.L[1].pph,150000);eq(p.L[2].pph,240000);eq(p.omzet,578e6);
+eq(p.L[0].pbjt,9e6);eq(p.L[2].pbjt,5e6);                 // yang sudah dipungut kasir memakai angka pungutannya
+eq(P({harga:"sudah"},T).L[1].pbjt,Math.round(50e6/11));eq(P({batas:60e6},T).L[1].pbjt,0);
+eq(P({bentuk:"ptp"},T).pph,1e6);eq(P({bentuk:"umum"},T).pph,Math.round(190e6*.11)); // laba = penjualan setelah diskon
+p=P({},T,[],[{t:"tx",id:"x",j:"keluar",tgl:"2026-12-10",jml:9e6,cat:"Pajak restoran (PBJT)",ak:"tunai",pj:{k:"pbjt",m:"2026-10"}}]);eq(p.L[0].setorPbjt,9e6);eq(p.L[1].setorPbjt,0);
+eq(p.depan.omzet,Math.round(50e6/30*365));
 console.log("Semua uji lolos ("+B.J.length+" jurnal)");
