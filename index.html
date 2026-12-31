@@ -3206,7 +3206,7 @@ function webBarangApply(id,x){x=x||{};const end=(st,o)=>({...x,st,doneAt:new Dat
 async function webStokPull(){let rows;try{rows=await clFetch("/rest/v1/kasir_data?select=coll,id,data&coll=in.(stokreq,stokedit)&deleted=eq.false&data->>st=is.null&limit=300")}catch(e){return[]}
   const out=[];(rows||[]).sort((a,b)=>String(a.data?.time||"").localeCompare(String(b.data?.time||""))).forEach(r=>{const d=(r.coll==="stokedit"?webBarangApply:webStokApply)(r.id,r.data);if(d)out.push({coll:r.coll,id:r.id,data:d,deleted:false})});
   if(out.length){moves.sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));saveMoves()}return out}
-const expStokTxt=x=>{if(!x.stok)return x.kirim&&x.kirim.st==="jalan"?"🚚 Dibeli online, belum sampai":"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"",nm=(b&&b.name)||x.stok.name||"?";
+const expStokTxt=x=>{if(!x.stok)return x.kirim&&x.kirim.st==="jalan"?"🚚 Dibeli online"+(x.kirim.toko?" di "+x.kirim.toko:"")+", belum sampai"+(x.kirim.resi?" (resi "+x.kirim.resi+")":""):"";const b=bahan.find(y=>y.id===x.stok.b),u=(b&&b.unit)||x.stok.unit||"",nm=(b&&b.name)||x.stok.name||"?";
   return `📦 +${x.stok.packs?fq(x.stok.packs)+" kemasan ("+fq(x.stok.q)+" "+u+")":fq(x.stok.q)+" "+u} ${nm}${moves.some(m=>m.ref===x.id&&m.type==="Masuk")?"":" · menunggu"}`};
 function portions(m){if(!m.recipe||!m.recipe.length)return null;let p=Infinity;m.recipe.forEach(r=>{const b=bahan.find(x=>x.id===r.b);if(b&&r.q>0)p=Math.min(p,Math.floor(b.stock/r.q+1e-9))});return p===Infinity?null:Math.max(0,p)}
 function portionsHtml(m){const p=portions(m);return p===null?"":`<span class="stk ${p<=5?"low":""}">${p<=0?(m.item?"Stok habis":"Stok bahan habis"):"Sisa "+p+(m.item?" pcs":" porsi")}</span>`}
