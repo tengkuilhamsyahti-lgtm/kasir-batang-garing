@@ -310,6 +310,19 @@ Kode aturannya sama persis di `src/app.html`, `belanja/index.html` dan `monitor/
 - APK ditandatangani dengan kunci tetap (secret `KEYSTORE_BASE64`), jadi versi baru selalu bisa dipasang di atas versi lama.
 - APK dibangun otomatis oleh GitHub Actions (`.github/workflows/apk.yml`) dari folder `android/`: di pull request hanya dibangun untuk diperiksa, di `main` diterbitkan ke Releases.
 
+## Dashboard Aset & Keuangan (halaman `keuangan/`, khusus pemilik)
+
+- Buka https://tengkuilhamsyahti-lgtm.github.io/kasir-batang-garing/keuangan/ di laptop atau HP. Masuk dengan akun cloud kasir (sama dengan Monitor), lalu **PIN pemilik**. Terkunci sendiri setelah 15 menit. Bisa dipasang sebagai aplikasi dari menu browser.
+- **Otomatis dari kasir:** penjualan, refund, belanja (kasir dan HP belanja), deposit member, dan nilai stok bahan.
+- **Diisi pemilik:** saldo awal rekening, aset, hutang/piutang, serta biaya yang tidak lewat kasir (gaji, sewa, listrik), uang yang diambil pemilik, setoran modal, dan pindah rekening. Biaya yang sudah dicatat di kasir jangan dicatat lagi di sini.
+- **Halaman:** Dashboard, Laba Rugi, Neraca, Arus Kas, Kas & Bank, Jurnal Umum (unduh CSV), Buku Besar, Hutang & Piutang, Daftar Aset, Persediaan Bahan, Pengaturan. Laporan bisa dicetak / disimpan PDF.
+- **Cocokkan saldo:** isi uang yang sebenarnya ada, selisihnya dicatat sebagai uang diambil pemilik, biaya, selisih kas, modal, atau pendapatan lain.
+- **Aset:** disusutkan garis lurus per bulan mulai bulan pembelian: (harga beli - harga jual bekas) / umur pakai. Aset yang dibeli sebelum pembukuan dimulai masuk saldo awal. Kalau pembeliannya sudah tercatat sebagai pengeluaran kasir, pilih *Sudah tercatat sebagai pengeluaran di kasir* supaya tidak terhitung dua kali.
+- **Persediaan:** belanja bahan menjadi beban saat dibeli, lalu dikoreksi dengan naik turunnya nilai stok. Nilai akhir bulan adalah potret terakhir yang tersimpan saat halaman dibuka di bulan itu.
+- **Potensi Pajak:** perkiraan PBJT makanan dan minuman (pajak restoran daerah) dan PPh (Final 0,5% atau PPh Badan) per bulan, batas Rp500 juta dan Rp4,8 miliar, perkiraan tahun berikutnya dari omzet 30 hari terakhir, dan *Catat setoran*. Bentuk usaha, tarif, omzet bebas menurut perda, dan omzet sebelum ada kasir diisi di *Atur data pajak*. Tidak dijurnal sampai setorannya dicatat. PPh dihitung dari omzet sebelum diskon, PBJT dari jumlah yang dibayar pelanggan. Bawaan: usaha pribadi di Kabupaten Langkat (Perda 1/2024: PBJT 10%, bebas sampai Rp2,5 juta per bulan). Aturan diperiksa 31 Desember 2026 (PP 20/2026, UU 1/2022, PP 35/2023, PMK 105/2025); kalau berubah, sesuaikan `pajak()` di `hitung.js` dan `ATURAN` di `index.html`.
+- **Data:** catatan pemilik disimpan di `kasir_data` coll `keu` (`t`: set, tx, aset, utang, stok). Tablet kasir mengabaikan coll ini, dan halaman ini tidak pernah mengubah data kasir. Karena itu catatan di sini tidak ikut ke Monitor atau laporan bulanan Excel di kasir.
+- **Kode:** `keuangan/hitung.js` membuat satu daftar jurnal berpasangan, dan semua laporan berasal dari sana sehingga neraca selalu seimbang. Uji: `node keuangan/uji.js`. Kelompok kategori (`GRUP`) mengikuti `EXP_GROUPS` di `src/app.html`; kategori baru perlu ditambah di keduanya.
+
 ## Monitor pemilik (APK HP)
 
 Aplikasi terpisah untuk HP pemilik: hanya melihat, tidak bisa mengubah data kasir. Isinya penjualan (hari ini, kemarin, 7 hari, bulan ini, bulan lalu), grafik per jam/per hari, cara bayar, menu terlaris, pengeluaran per kategori, shift yang sedang berjalan beserta uang yang seharusnya di laci, riwayat shift dengan selisih laci, refund, pesanan belum dibayar, dan stok menipis. Data diperbarui otomatis tiap 1 menit.
